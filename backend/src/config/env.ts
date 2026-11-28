@@ -6,6 +6,8 @@ export const envSchema = z.object({
   PORT: z.coerce.number().int().positive().default(3344),
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"]).default("info"),
   DATABASE_URL: z.string().min(1),
+  DB_POOL_MAX: z.coerce.number().int().min(1).max(100).optional(),
+  DB_POOL_TIMEOUT_MS: z.coerce.number().int().min(1000).max(60000).optional(),
   REDIS_URL: z.string().min(1).optional(),
   SWAGGER_BASE_URL: z.url().optional(),
   CLERK_SECRET_KEY: z.string().min(1).optional(),

@@ -1,4 +1,5 @@
 import type { FastifyInstance } from "fastify";
+import { WALLET_RATE_LIMIT } from "../../plugins/rate-limit.js";
 import { WalletController } from "./wallet.controller.js";
 import { PrismaWalletRepository } from "./wallet.repository.js";
 import {
@@ -20,7 +21,8 @@ export const registerWalletRoutes = async (
     protectedApp.get(
       "/balance",
       {
-        schema: getWalletBalanceRouteSchema
+        schema: getWalletBalanceRouteSchema,
+        config: { rateLimit: WALLET_RATE_LIMIT }
       },
       walletController.getBalance
     );
@@ -28,7 +30,8 @@ export const registerWalletRoutes = async (
     protectedApp.get(
       "/history",
       {
-        schema: getWalletHistoryRouteSchema
+        schema: getWalletHistoryRouteSchema,
+        config: { rateLimit: WALLET_RATE_LIMIT }
       },
       walletController.getHistory
     );

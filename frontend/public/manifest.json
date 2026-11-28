@@ -1,0 +1,26 @@
+{
+  "name": "Rallies — Table Tennis Platform",
+  "short_name": "Rallies",
+  "description": "Multilingual web platform for table tennis players, clubs, events, and live scoreboards.",
+  "start_url": "/en",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "theme_color": "#0f172a",
+  "background_color": "#090d16",
+  "categories": ["sports", "social"],
+  "icons": [
+    {
+      "src": "/icons/icon-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/icon-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

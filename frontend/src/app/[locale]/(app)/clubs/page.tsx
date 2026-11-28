@@ -1,8 +1,10 @@
+import { Suspense } from "react";
 import { PageFrame } from "@/components/shared/page-frame";
 import {
   ClubsDirectoryClient,
   type ClubSummaryView
 } from "@/components/clubs/clubs-directory-client";
+import { PageCardsSkeleton } from "@/components/ui/skeleton";
 import { getApiBaseUrl } from "@/lib/api/config";
 
 type ClubsPageProps = {
@@ -34,8 +36,10 @@ export default async function ClubsPage({ params }: ClubsPageProps) {
   }
 
   return (
-    <PageFrame className="py-10">
-      <ClubsDirectoryClient initialClubs={initialClubs} />
-    </PageFrame>
+    <Suspense fallback={<PageCardsSkeleton />}>
+      <PageFrame className="py-10">
+        <ClubsDirectoryClient initialClubs={initialClubs} />
+      </PageFrame>
+    </Suspense>
   );
 }

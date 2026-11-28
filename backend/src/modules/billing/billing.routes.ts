@@ -1,4 +1,5 @@
 import type { FastifyInstance } from "fastify";
+import { WEBHOOK_RATE_LIMIT } from "../../plugins/rate-limit.js";
 import { PrismaWalletRepository } from "../wallet/wallet.repository.js";
 import { WalletService } from "../wallet/wallet.service.js";
 import { BillingController } from "./billing.controller.js";
@@ -84,7 +85,8 @@ export const registerStripeWebhookRoutes = async (
     {
       schema: stripeWebhookRouteSchema,
       config: {
-        rawBody: true
+        rawBody: true,
+        rateLimit: WEBHOOK_RATE_LIMIT
       }
     },
     billingController.handleStripeWebhook

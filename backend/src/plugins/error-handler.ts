@@ -25,6 +25,21 @@ export const errorHandlerPlugin = fp(async (app) => {
     }
 
     if (
+      typeof error === "object" &&
+      error !== null &&
+      "statusCode" in error &&
+      (error as { statusCode?: unknown }).statusCode === 429
+    ) {
+      return reply.status(429).send({
+        error: {
+          code: "RATE_LIMIT_EXCEEDED",
+          messageKey: "errors.rate_limit.too_many_requests"
+        },
+        requestId: request.id
+      });
+    }
+
+    if (
       error instanceof ZodError ||
       (typeof error === "object" && error !== null && "validation" in error)
     ) {

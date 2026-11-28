@@ -1,4 +1,5 @@
 import type { FastifyInstance } from "fastify";
+import { WEBHOOK_RATE_LIMIT } from "../../plugins/rate-limit.js";
 import { IdentityService } from "../identity/identity.service.js";
 import { PrismaIdentityRepository } from "../identity/identity.repository.js";
 import { ClerkWebhookController } from "./clerk.controller.js";
@@ -18,7 +19,8 @@ export const registerClerkWebhookRoutes = async (
     {
       schema: clerkWebhookRouteSchema,
       config: {
-        rawBody: true
+        rawBody: true,
+        rateLimit: WEBHOOK_RATE_LIMIT
       }
     },
     clerkWebhookController.handle

@@ -2,3 +2,4 @@
 /.pnpm-store
 *.log
 .DS_Store
+/frontend/public/sw.js*

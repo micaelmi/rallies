@@ -297,6 +297,7 @@ const server = http.createServer(async (req, res) => {
     const nameFilter = url.searchParams.get("name")?.toLowerCase() ?? "";
     const locFilter = url.searchParams.get("location")?.toLowerCase() ?? "";
     const filtered = clubsList.filter((club) => {
+      if (club.status && club.status !== "ACTIVE") return false;
       if (nameFilter && !club.name.toLowerCase().includes(nameFilter)) return false;
       if (
         locFilter &&
@@ -311,7 +312,7 @@ const server = http.createServer(async (req, res) => {
     sendJson(res, 200, {
       items: filtered.map((club) => ({
         ...club,
-        memberCount: club.members.filter((m) => m.status === "ACTIVE").length
+        memberCount: (club.members ?? []).filter((m) => m.status === "ACTIVE").length
       })),
       page: 1,
       limit: 20,
@@ -879,9 +880,14 @@ const server = http.createServer(async (req, res) => {
         id: "club_mod_e2e_1",
         name: "Clube Paulistano de Tênis de Mesa",
         slug: "clube-paulistano",
+        description: "E2E club for admin moderation testing.",
+        email: "paulistano@rallies.gg",
+        address: "Rua Augusta 100",
         city: "São Paulo",
         state: "SP",
         country: "Brazil",
+        ownerId: "user_seed_1",
+        members: [],
         status: "ACTIVE",
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString()

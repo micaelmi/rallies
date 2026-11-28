@@ -17,6 +17,8 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
+export const revalidate = 60;
+
 type PublicProfileData = {
   username: string;
   city: string | null;

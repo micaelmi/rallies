@@ -3,6 +3,7 @@ import { auth } from "@clerk/nextjs/server";
 import { setRequestLocale } from "next-intl/server";
 import { PageFrame } from "@/components/shared/page-frame";
 import { MatchHistoryClient } from "@/components/scoreboard/match-history-client";
+import { PageCardsSkeleton } from "@/components/ui/skeleton";
 
 type Props = {
   params: Promise<{ locale: string }>;
@@ -25,7 +26,7 @@ export default async function ProfileHistoryPage({ params }: Props) {
   const { locale } = await params;
 
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<PageCardsSkeleton />}>
       <ProfileHistoryContent locale={locale} />
     </Suspense>
   );

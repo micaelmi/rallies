@@ -145,6 +145,9 @@ model Profile {
   updatedAt       DateTime      @updatedAt @db.Timestamp(3)
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([country, city])
+  @@index([status])
 }
 
 model Club {
@@ -178,6 +181,8 @@ model Club {
 
   @@index([ownerId])
   @@index([city])
+  @@index([country, city])
+  @@index([status])
 }
 
 model ClubMember {
@@ -256,6 +261,7 @@ model Event {
   @@index([startAt])
   @@index([status])
   @@index([isBoosted, startAt])
+  @@index([country, city])
 }
 
 model ClubAnnouncement {

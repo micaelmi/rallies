@@ -1,5 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import cors from "@fastify/cors";
+import helmet from "@fastify/helmet";
 import sensible from "@fastify/sensible";
 import websocket from "@fastify/websocket";
 import rawBody from "fastify-raw-body";
@@ -8,15 +9,33 @@ import { authPlugin } from "./auth.js";
 import { errorHandlerPlugin } from "./error-handler.js";
 import { localeContextPlugin } from "./locale-context.js";
 import { prismaPlugin } from "./prisma.js";
+import { rateLimitPlugin } from "./rate-limit.js";
 import { swaggerPlugin } from "./swagger.js";
 
-export const registerPlugins = async (app: FastifyInstance, env: AppEnv): Promise<void> => {
+export const registerPlugins = async (
+  app: FastifyInstance,
+  env: AppEnv
+): Promise<void> => {
   app.decorate("config", env);
+
+  await app.register(helmet, {
+    contentSecurityPolicy: false,
+    crossOriginResourcePolicy: { policy: "cross-origin" },
+    frameguard: { action: "deny" },
+    referrerPolicy: { policy: "strict-origin-when-cross-origin" },
+    hsts: {
+      maxAge: 63072000,
+      includeSubDomains: true,
+      preload: true
+    }
+  });
 
   await app.register(cors, {
     origin: true,
     methods: ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
   });
+
+  await app.register(rateLimitPlugin);
 
   await app.register(rawBody, {
     field: "rawBody",

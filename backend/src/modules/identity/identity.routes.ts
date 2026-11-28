@@ -1,4 +1,5 @@
 import type { FastifyInstance } from "fastify";
+import { SENSITIVE_RATE_LIMIT } from "../../plugins/rate-limit.js";
 import { IdentityController } from "./identity.controller.js";
 import { PrismaIdentityRepository } from "./identity.repository.js";
 import {
@@ -20,7 +21,8 @@ export const registerIdentityRoutes = async (
   app.post(
     "/profiles",
     {
-      schema: createIdentityProfileRouteSchema
+      schema: createIdentityProfileRouteSchema,
+      config: { rateLimit: SENSITIVE_RATE_LIMIT }
     },
     identityController.createProfile
   );
@@ -28,7 +30,8 @@ export const registerIdentityRoutes = async (
   app.get(
     "/profiles",
     {
-      schema: listIdentityProfilesRouteSchema
+      schema: listIdentityProfilesRouteSchema,
+      config: { rateLimit: SENSITIVE_RATE_LIMIT }
     },
     identityController.listProfiles
   );
@@ -36,7 +39,8 @@ export const registerIdentityRoutes = async (
   app.get(
     "/profiles/:userId",
     {
-      schema: getIdentityProfileRouteSchema
+      schema: getIdentityProfileRouteSchema,
+      config: { rateLimit: SENSITIVE_RATE_LIMIT }
     },
     identityController.getProfileByUserId
   );
@@ -44,7 +48,8 @@ export const registerIdentityRoutes = async (
   app.patch(
     "/profiles/:userId",
     {
-      schema: updateIdentityProfileRouteSchema
+      schema: updateIdentityProfileRouteSchema,
+      config: { rateLimit: SENSITIVE_RATE_LIMIT }
     },
     identityController.updateProfile
   );
@@ -52,7 +57,8 @@ export const registerIdentityRoutes = async (
   app.delete(
     "/profiles/:userId",
     {
-      schema: deleteIdentityProfileRouteSchema
+      schema: deleteIdentityProfileRouteSchema,
+      config: { rateLimit: SENSITIVE_RATE_LIMIT }
     },
     identityController.deleteIdentity
   );

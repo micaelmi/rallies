@@ -1,4 +1,5 @@
 import type { FastifyInstance } from "fastify";
+import { SENSITIVE_RATE_LIMIT } from "../../plugins/rate-limit.js";
 import { SupportController } from "./support.controller.js";
 import { PrismaSupportRepository } from "./support.repository.js";
 import {
@@ -41,13 +42,19 @@ export const registerSupportRoutes = async (
 
     protectedApp.post(
       "/tickets",
-      { schema: createSupportTicketRouteSchema },
+      {
+        schema: createSupportTicketRouteSchema,
+        config: { rateLimit: SENSITIVE_RATE_LIMIT }
+      },
       controller.submitTicket
     );
 
     protectedApp.get(
       "/tickets/my",
-      { schema: listMySupportTicketsRouteSchema },
+      {
+        schema: listMySupportTicketsRouteSchema,
+        config: { rateLimit: SENSITIVE_RATE_LIMIT }
+      },
       controller.listMyTickets
     );
   });
