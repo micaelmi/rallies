@@ -14,7 +14,8 @@ const navItems = [
   { href: "/app", key: "app" },
   { href: "/profiles", key: "profiles" },
   { href: "/clubs", key: "clubs" },
-  { href: "/events", key: "events" }
+  { href: "/events", key: "events" },
+  { href: "/scoreboard", key: "scoreboard" }
 ] as const;
 
 export const SiteHeader = async ({ locale }: SiteHeaderProps) => {

@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import cors from "@fastify/cors";
 import sensible from "@fastify/sensible";
+import websocket from "@fastify/websocket";
 import rawBody from "fastify-raw-body";
 import type { AppEnv } from "../config/env.js";
 import { authPlugin } from "./auth.js";
@@ -24,6 +25,7 @@ export const registerPlugins = async (app: FastifyInstance, env: AppEnv): Promis
   });
 
   await app.register(sensible);
+  await app.register(websocket);
   await app.register(swaggerPlugin);
   await app.register(prismaPlugin);
   await app.register(authPlugin);

@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import http from "node:http";
 
 const PORT = Number(process.env.MOCK_API_PORT ?? 4344);
@@ -87,6 +88,122 @@ const checkoutSessions = new Map();
 const syncedSessionIds = new Set();
 const clubsList = [];
 const eventsList = [];
+const scoreboardRooms = new Map();
+const scoreboardHistory = [];
+const scoreboardClients = new Map();
+
+const computeMockServingSide = (pointsA, pointsB, initialServerSide) => {
+  const otherServer = initialServerSide === "A" ? "B" : "A";
+  const totalPoints = pointsA + pointsB;
+  if (pointsA >= 10 && pointsB >= 10) {
+    return (totalPoints - 20) % 2 === 0 ? initialServerSide : otherServer;
+  }
+  return Math.floor(totalPoints / 2) % 2 === 0 ? initialServerSide : otherServer;
+};
+
+const computeMockPointIndicators = (pointsA, pointsB, setsWonA, setsWonB, bestOf) => {
+  const isDeuce = pointsA >= 10 && pointsB >= 10 && pointsA === pointsB;
+  const setsToWin = Math.floor(bestOf / 2) + 1;
+  let gamePointSide = null;
+  if (pointsA >= 10 && pointsA - pointsB >= 1) gamePointSide = "A";
+  else if (pointsB >= 10 && pointsB - pointsA >= 1) gamePointSide = "B";
+
+  let matchPointSide = null;
+  if (gamePointSide === "A" && setsWonA + 1 >= setsToWin) matchPointSide = "A";
+  else if (gamePointSide === "B" && setsWonB + 1 >= setsToWin) matchPointSide = "B";
+
+  return { isDeuce, gamePointSide, matchPointSide };
+};
+
+const encodeWsTextFrame = (text) => {
+  const payload = Buffer.from(text, "utf8");
+  if (payload.length < 126) {
+    return Buffer.concat([Buffer.from([0x81, payload.length]), payload]);
+  }
+  if (payload.length < 65536) {
+    const header = Buffer.alloc(4);
+    header[0] = 0x81;
+    header[1] = 126;
+    header.writeUInt16BE(payload.length, 2);
+    return Buffer.concat([header, payload]);
+  }
+  return payload;
+};
+
+const broadcastScoreboard = (sessionId, payload) => {
+  const clients = scoreboardClients.get(sessionId);
+  if (!clients) {
+    return;
+  }
+  const frame = encodeWsTextFrame(JSON.stringify(payload));
+  for (const socket of clients) {
+    if (!socket.destroyed && socket.writable) {
+      socket.write(frame);
+    }
+  }
+};
+
+const applyMockPoint = (room, scoringSide, pointsDelta) => {
+  if (room.status === "FINISHED" || room.matchWinnerSide !== null) {
+    return { setFinished: false, completedSet: null };
+  }
+
+  room.pointsA = scoringSide === "A" ? Math.max(0, room.pointsA + pointsDelta) : room.pointsA;
+  room.pointsB = scoringSide === "B" ? Math.max(0, room.pointsB + pointsDelta) : room.pointsB;
+
+  let setWinner = null;
+  if (pointsDelta > 0) {
+    if (room.pointsA >= 11 && room.pointsA - room.pointsB >= 2) setWinner = "A";
+    else if (room.pointsB >= 11 && room.pointsB - room.pointsA >= 2) setWinner = "B";
+  }
+
+  if (setWinner) {
+    const completedSet = {
+      gameNumber: room.currentGameNumber,
+      team1Points: room.pointsA,
+      team2Points: room.pointsB
+    };
+    room.completedGames.push(completedSet);
+    if (setWinner === "A") room.setsWonA += 1;
+    else room.setsWonB += 1;
+
+    const setsToWin = Math.floor(room.bestOf / 2) + 1;
+    const matchWinnerSide =
+      room.setsWonA >= setsToWin ? "A" : room.setsWonB >= setsToWin ? "B" : null;
+
+    const nextInitial = room.initialServerSide === "A" ? "B" : "A";
+    room.currentGameNumber = matchWinnerSide ? room.currentGameNumber : room.currentGameNumber + 1;
+    if (!matchWinnerSide) {
+      room.pointsA = 0;
+      room.pointsB = 0;
+      room.initialServerSide = nextInitial;
+      room.currentServerSide = nextInitial;
+    }
+    room.isDeuce = false;
+    room.gamePointSide = null;
+    room.matchPointSide = null;
+    room.matchWinnerSide = matchWinnerSide;
+    room.updatedAt = new Date().toISOString();
+    broadcastScoreboard(room.sessionId, { type: "point_scored", room });
+    broadcastScoreboard(room.sessionId, { type: "set_finished", set: completedSet, room });
+    return { setFinished: true, completedSet };
+  }
+
+  const indicators = computeMockPointIndicators(
+    room.pointsA,
+    room.pointsB,
+    room.setsWonA,
+    room.setsWonB,
+    room.bestOf
+  );
+  room.currentServerSide = computeMockServingSide(room.pointsA, room.pointsB, room.initialServerSide);
+  room.isDeuce = indicators.isDeuce;
+  room.gamePointSide = indicators.gamePointSide;
+  room.matchPointSide = indicators.matchPointSide;
+  room.updatedAt = new Date().toISOString();
+  broadcastScoreboard(room.sessionId, { type: "point_scored", room });
+  return { setFinished: false, completedSet: null };
+};
 
 const setCorsHeaders = (res) => {
   res.setHeader("Access-Control-Allow-Origin", "*");
@@ -566,7 +683,287 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  if (req.method === "POST" && url.pathname === "/api/v1/e2e/scoreboard/reset") {
+    scoreboardRooms.clear();
+    scoreboardHistory.length = 0;
+    for (const clients of scoreboardClients.values()) {
+      for (const socket of clients) {
+        socket.destroy();
+      }
+    }
+    scoreboardClients.clear();
+    sendJson(res, 200, { reset: true });
+    return;
+  }
+
+  if (req.method === "GET" && url.pathname === "/api/v1/scoreboard/history") {
+    sendJson(res, 200, {
+      items: scoreboardHistory,
+      page: 1,
+      limit: 20,
+      total: scoreboardHistory.length
+    });
+    return;
+  }
+
+  if (req.method === "POST" && url.pathname === "/api/v1/scoreboard/sessions") {
+    const body = await readBody(req);
+    const sessionId = `room_e2e_${scoreboardRooms.size + 1}_${Date.now()}`;
+    const timestamp = new Date().toISOString();
+    const isPrivate = Boolean(body.isPrivate);
+    const room = {
+      sessionId,
+      ownerId: activeE2eUserId,
+      matchFormat: body.matchFormat ?? "SINGLES",
+      bestOf: body.bestOf ?? 5,
+      isPrivate,
+      broadcastUnlocked: !isPrivate,
+      status: "LIVE",
+      playerAIds: body.playerAIds ?? ["player_a_1"],
+      playerBIds: body.playerBIds ?? ["player_b_1"],
+      playerANames: body.playerANames ?? ["Player A"],
+      playerBNames: body.playerBNames ?? ["Player B"],
+      currentGameNumber: 1,
+      pointsA: 0,
+      pointsB: 0,
+      setsWonA: 0,
+      setsWonB: 0,
+      completedGames: [],
+      initialServerSide: "A",
+      currentServerSide: "A",
+      isDeuce: false,
+      gamePointSide: null,
+      matchPointSide: null,
+      matchWinnerSide: null,
+      updatedAt: timestamp
+    };
+    scoreboardRooms.set(sessionId, room);
+    sendJson(res, 201, room);
+    return;
+  }
+
+  if (
+    req.method === "POST" &&
+    url.pathname.startsWith("/api/v1/scoreboard/sessions/") &&
+    url.pathname.endsWith("/points")
+  ) {
+    const sessionId = decodeURIComponent(
+      url.pathname.replace("/api/v1/scoreboard/sessions/", "").replace(/\/points$/, "")
+    );
+    const room = scoreboardRooms.get(sessionId);
+    if (!room) {
+      sendJson(res, 404, { error: { code: "ROOM_NOT_FOUND" } });
+      return;
+    }
+    const body = await readBody(req);
+    const outcome = applyMockPoint(room, body.scoringSide, body.pointsDelta);
+    sendJson(res, 200, { room, ...outcome });
+    return;
+  }
+
+  if (
+    req.method === "POST" &&
+    url.pathname.startsWith("/api/v1/scoreboard/sessions/") &&
+    url.pathname.endsWith("/broadcast-unlock")
+  ) {
+    const sessionId = decodeURIComponent(
+      url.pathname
+        .replace("/api/v1/scoreboard/sessions/", "")
+        .replace(/\/broadcast-unlock$/, "")
+    );
+    const room = scoreboardRooms.get(sessionId);
+    if (!room) {
+      sendJson(res, 404, { error: { code: "ROOM_NOT_FOUND" } });
+      return;
+    }
+    if (!room.broadcastUnlocked) {
+      if (walletBalance < 20) {
+        sendJson(res, 409, { error: { code: "INSUFFICIENT_BALANCE" } });
+        return;
+      }
+      walletBalance -= 20;
+      room.isPrivate = false;
+      room.broadcastUnlocked = true;
+      room.updatedAt = new Date().toISOString();
+      broadcastScoreboard(sessionId, { type: "broadcast_unlocked", room });
+    }
+    sendJson(res, 200, room);
+    return;
+  }
+
+  if (
+    req.method === "POST" &&
+    url.pathname.startsWith("/api/v1/scoreboard/sessions/") &&
+    url.pathname.endsWith("/finish")
+  ) {
+    const sessionId = decodeURIComponent(
+      url.pathname.replace("/api/v1/scoreboard/sessions/", "").replace(/\/finish$/, "")
+    );
+    const room = scoreboardRooms.get(sessionId);
+    if (!room) {
+      sendJson(res, 404, { error: { code: "ROOM_NOT_FOUND" } });
+      return;
+    }
+    room.status = "FINISHED";
+    const matchId = `match_e2e_${scoreboardHistory.length + 1}`;
+    const participants = [
+      ...room.playerANames.map((displayName, idx) => ({
+        id: `part_a_${idx + 1}`,
+        team: 1,
+        position: idx + 1,
+        participantType: "GUEST",
+        userId: room.playerAIds[idx] ?? null,
+        displayName
+      })),
+      ...room.playerBNames.map((displayName, idx) => ({
+        id: `part_b_${idx + 1}`,
+        team: 2,
+        position: idx + 1,
+        participantType: "GUEST",
+        userId: room.playerBIds[idx] ?? null,
+        displayName
+      }))
+    ];
+    const saved = {
+      id: matchId,
+      format: room.matchFormat,
+      bestOf: room.bestOf,
+      status: "FINISHED",
+      createdAt: new Date().toISOString(),
+      participants,
+      games: [...room.completedGames]
+    };
+    scoreboardHistory.unshift(saved);
+    const finishResult = {
+      matchId,
+      sessionId,
+      finalScoreA: room.setsWonA,
+      finalScoreB: room.setsWonB,
+      games: [...room.completedGames]
+    };
+    broadcastScoreboard(sessionId, {
+      type: "match_finished",
+      match: finishResult
+    });
+    scoreboardRooms.delete(sessionId);
+    sendJson(res, 200, finishResult);
+    return;
+  }
+
+  if (req.method === "GET" && url.pathname.startsWith("/api/v1/scoreboard/sessions/")) {
+    const sessionId = decodeURIComponent(
+      url.pathname.replace("/api/v1/scoreboard/sessions/", "")
+    );
+    const room = scoreboardRooms.get(sessionId);
+    if (!room) {
+      sendJson(res, 404, { error: { code: "ROOM_NOT_FOUND" } });
+      return;
+    }
+    sendJson(res, 200, room);
+    return;
+  }
+
   sendJson(res, 404, { error: { code: "NOT_FOUND" } });
+});
+
+server.on("upgrade", (req, socket) => {
+  const url = new URL(req.url ?? "/", `http://127.0.0.1:${PORT}`);
+  if (!url.pathname.startsWith("/api/v1/scoreboard/live/")) {
+    socket.destroy();
+    return;
+  }
+  const sessionId = decodeURIComponent(url.pathname.replace("/api/v1/scoreboard/live/", ""));
+  const room = scoreboardRooms.get(sessionId);
+  const wsKey = req.headers["sec-websocket-key"];
+  if (!room || typeof wsKey !== "string") {
+    socket.destroy();
+    return;
+  }
+
+  const accept = crypto
+    .createHash("sha1")
+    .update(`${wsKey}258EAFA5-E914-47DA-95CA-C5AB0DC85B11`)
+    .digest("base64");
+
+  socket.write(
+    [
+      "HTTP/1.1 101 Switching Protocols",
+      "Upgrade: websocket",
+      "Connection: Upgrade",
+      `Sec-WebSocket-Accept: ${accept}`,
+      "",
+      ""
+    ].join("\r\n")
+  );
+
+  if (!scoreboardClients.has(sessionId)) {
+    scoreboardClients.set(sessionId, new Set());
+  }
+  scoreboardClients.get(sessionId).add(socket);
+
+  socket.write(encodeWsTextFrame(JSON.stringify({ type: "room_state", room })));
+
+  let buffer = Buffer.alloc(0);
+  socket.on("data", (chunk) => {
+    buffer = Buffer.concat([buffer, chunk]);
+    while (buffer.length >= 2) {
+      const opcode = buffer[0] & 0x0f;
+      const masked = (buffer[1] & 0x80) !== 0;
+      let length = buffer[1] & 0x7f;
+      let offset = 2;
+
+      if (length === 126) {
+        if (buffer.length < 4) break;
+        length = buffer.readUInt16BE(2);
+        offset = 4;
+      } else if (length === 127) {
+        socket.destroy();
+        return;
+      }
+
+      const maskLength = masked ? 4 : 0;
+      if (buffer.length < offset + maskLength + length) break;
+
+      const mask = masked ? buffer.subarray(offset, offset + 4) : null;
+      offset += maskLength;
+      const payload = Buffer.from(buffer.subarray(offset, offset + length));
+      buffer = buffer.subarray(offset + length);
+
+      if (mask) {
+        for (let i = 0; i < payload.length; i += 1) {
+          payload[i] ^= mask[i % 4];
+        }
+      }
+
+      if (opcode === 0x08) {
+        socket.end();
+        return;
+      }
+      if (opcode === 0x01) {
+        try {
+          const msg = JSON.parse(payload.toString("utf8"));
+          const currentRoom = scoreboardRooms.get(sessionId);
+          if (currentRoom && (msg.scoringSide === "A" || msg.scoringSide === "B")) {
+            applyMockPoint(currentRoom, msg.scoringSide, msg.pointsDelta === -1 ? -1 : 1);
+          }
+        } catch {
+          // Ignore malformed WS frames
+        }
+      }
+    }
+  });
+
+  const cleanup = () => {
+    const set = scoreboardClients.get(sessionId);
+    if (set) {
+      set.delete(socket);
+      if (set.size === 0) {
+        scoreboardClients.delete(sessionId);
+      }
+    }
+  };
+  socket.on("close", cleanup);
+  socket.on("error", cleanup);
 });
 
 server.listen(PORT, "127.0.0.1", () => {

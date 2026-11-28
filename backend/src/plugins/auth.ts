@@ -70,17 +70,7 @@ export const authPlugin = fp<AuthPluginOptions>(async (app, opts) => {
       return primary?.emailAddress ?? null;
     });
 
-  app.decorate("requireAuth", async (request: FastifyRequest) => {
-    const token = extractBearerToken(request.headers.authorization);
-
-    if (!token) {
-      throw new AppError({
-        code: "AUTHENTICATION_REQUIRED",
-        messageKey: "errors.auth.authentication_required",
-        statusCode: 401
-      });
-    }
-
+  const authenticateToken = async (token: string) => {
     const secretKey = app.config?.CLERK_SECRET_KEY;
     const jwtKey = app.config?.CLERK_JWT_KEY;
 
@@ -98,7 +88,7 @@ export const authPlugin = fp<AuthPluginOptions>(async (app, opts) => {
       const claims = await verifyAuthToken(token, { secretKey, jwtKey });
       clerkUserId = claims.sub;
     } catch (error) {
-      request.log.warn({ err: error }, "auth_token_verification_failed");
+      app.log.warn({ err: error }, "auth_token_verification_failed");
       throw new AppError({
         code: "INVALID_AUTH_TOKEN",
         messageKey: "errors.auth.invalid_token",
@@ -114,9 +104,33 @@ export const authPlugin = fp<AuthPluginOptions>(async (app, opts) => {
       });
     }
 
-    request.authUser = await identityService.getOrSyncUserByClerkId(
-      clerkUserId,
-      () => fetchClerkUserEmail(clerkUserId)
+    return identityService.getOrSyncUserByClerkId(clerkUserId, () =>
+      fetchClerkUserEmail(clerkUserId)
     );
+  };
+
+  app.decorate("authenticateToken", authenticateToken);
+
+  app.decorate("optionalAuth", async (request: FastifyRequest) => {
+    const token = extractBearerToken(request.headers.authorization);
+    if (!token) {
+      return;
+    }
+
+    request.authUser = await authenticateToken(token);
+  });
+
+  app.decorate("requireAuth", async (request: FastifyRequest) => {
+    const token = extractBearerToken(request.headers.authorization);
+
+    if (!token) {
+      throw new AppError({
+        code: "AUTHENTICATION_REQUIRED",
+        messageKey: "errors.auth.authentication_required",
+        statusCode: 401
+      });
+    }
+
+    request.authUser = await authenticateToken(token);
   });
 });

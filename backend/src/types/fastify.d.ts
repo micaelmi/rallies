@@ -13,6 +13,8 @@ declare module "fastify" {
     config: AppEnv;
     prisma: PrismaClient;
     requireAuth: preHandlerHookHandler;
+    optionalAuth: preHandlerHookHandler;
+    authenticateToken: (token: string) => Promise<AuthUser>;
   }
 
   interface FastifyRequest {

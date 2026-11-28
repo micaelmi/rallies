@@ -1,0 +1,201 @@
+import {
+  MatchFormat as PrismaMatchFormat,
+  MatchStatus as PrismaMatchStatus,
+  ParticipantType as PrismaParticipantType,
+  ScoreboardSessionStatus as PrismaScoreboardSessionStatus,
+  type PrismaClient
+} from "@prisma/client";
+import { mapPrismaError } from "../../infra/database/prisma-errors.js";
+import type {
+  MatchFormat,
+  MatchHistoryResponse,
+  SaveMatchData,
+  ScoreboardRepository,
+  ScoreboardSessionStatus
+} from "./scoreboard.types.js";
+
+export class PrismaScoreboardRepository implements ScoreboardRepository {
+  public constructor(private readonly prisma: PrismaClient) {}
+
+  public async saveMatchHistory(data: SaveMatchData): Promise<{
+    matchId: string;
+    sessionId: string;
+    finalScoreA: number;
+    finalScoreB: number;
+  }> {
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        const candidateIds = Array.from(
+          new Set([...data.playerAIds, ...data.playerBIds])
+        );
+        const existingUsers = await tx.user.findMany({
+          where: { id: { in: candidateIds } },
+          select: { id: true }
+        });
+        const existingUserIds = new Set(existingUsers.map((u) => u.id));
+
+        const buildParticipants = (
+          ids: string[],
+          names: string[],
+          team: number
+        ) =>
+          ids.map((playerId, index) => {
+            const isRegisteredUser = existingUserIds.has(playerId);
+            return {
+              team,
+              position: index + 1,
+              participantType: isRegisteredUser
+                ? PrismaParticipantType.USER
+                : PrismaParticipantType.GUEST,
+              userId: isRegisteredUser ? playerId : null,
+              displayName: names[index] ?? playerId
+            };
+          });
+
+        const match = await tx.match.create({
+          data: {
+            createdById: data.ownerId,
+            format: data.matchFormat as PrismaMatchFormat,
+            bestOf: data.bestOf,
+            status: PrismaMatchStatus.FINISHED,
+            participants: {
+              create: [
+                ...buildParticipants(data.playerAIds, data.playerANames, 1),
+                ...buildParticipants(data.playerBIds, data.playerBNames, 2)
+              ]
+            },
+            games: {
+              create: data.setsData.map((game) => ({
+                gameNumber: game.gameNumber,
+                team1Points: game.team1Points,
+                team2Points: game.team2Points
+              }))
+            },
+            scoreboardSession: {
+              create: {
+                id: data.sessionId,
+                createdById: data.ownerId,
+                isPublic: !data.isPrivate,
+                status: PrismaScoreboardSessionStatus.FINISHED,
+                endedAt: new Date()
+              }
+            }
+          },
+          select: {
+            id: true
+          }
+        });
+
+        let finalScoreA = 0;
+        let finalScoreB = 0;
+        for (const game of data.setsData) {
+          if (game.team1Points > game.team2Points) {
+            finalScoreA += 1;
+          } else if (game.team2Points > game.team1Points) {
+            finalScoreB += 1;
+          }
+        }
+
+        return {
+          matchId: match.id,
+          sessionId: data.sessionId,
+          finalScoreA,
+          finalScoreB
+        };
+      });
+    } catch (error) {
+      return mapPrismaError(error);
+    }
+  }
+
+  public async updateScoreboardSessionStatus(
+    sessionId: string,
+    status: ScoreboardSessionStatus
+  ): Promise<void> {
+    try {
+      await this.prisma.scoreboardSession.update({
+        where: { id: sessionId },
+        data: {
+          status: status as PrismaScoreboardSessionStatus,
+          ...(status === "FINISHED" ? { endedAt: new Date() } : {})
+        }
+      });
+    } catch (error) {
+      mapPrismaError(error);
+    }
+  }
+
+  public async getMatchHistoryByUserId(
+    userId: string,
+    page: number,
+    limit: number
+  ): Promise<MatchHistoryResponse> {
+    const where = {
+      status: PrismaMatchStatus.FINISHED,
+      OR: [
+        { createdById: userId },
+        { participants: { some: { userId } } }
+      ]
+    };
+
+    const skip = (page - 1) * limit;
+
+    const [rows, total] = await Promise.all([
+      this.prisma.match.findMany({
+        where,
+        orderBy: [{ createdAt: "desc" }],
+        skip,
+        take: limit,
+        select: {
+          id: true,
+          format: true,
+          bestOf: true,
+          status: true,
+          createdAt: true,
+          participants: {
+            orderBy: [{ team: "asc" }, { position: "asc" }],
+            select: {
+              id: true,
+              team: true,
+              position: true,
+              participantType: true,
+              userId: true,
+              displayName: true
+            }
+          },
+          games: {
+            orderBy: [{ gameNumber: "asc" }],
+            select: {
+              gameNumber: true,
+              team1Points: true,
+              team2Points: true
+            }
+          }
+        }
+      }),
+      this.prisma.match.count({ where })
+    ]);
+
+    return {
+      items: rows.map((row) => ({
+        id: row.id,
+        format: row.format as MatchFormat,
+        bestOf: row.bestOf,
+        status: row.status,
+        createdAt: row.createdAt,
+        participants: row.participants.map((p) => ({
+          id: p.id,
+          team: p.team,
+          position: p.position,
+          participantType: p.participantType,
+          userId: p.userId,
+          displayName: p.displayName
+        })),
+        games: row.games
+      })),
+      page,
+      limit,
+      total
+    };
+  }
+}

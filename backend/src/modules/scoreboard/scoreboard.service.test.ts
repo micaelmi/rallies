@@ -1,0 +1,237 @@
+import { describe, expect, it, vi } from "vitest";
+import type { WalletService } from "../wallet/wallet.service.js";
+import { InMemoryRoomManager } from "./room.manager.js";
+import { createScoreboardSessionSchema } from "./scoreboard.schemas.js";
+import {
+  ScoreboardService,
+  computeCurrentServer
+} from "./scoreboard.service.js";
+import {
+  BROADCAST_UPGRADE_COST,
+  UnauthorizedScoreboardActionError,
+  type ScoreboardRepository
+} from "./scoreboard.types.js";
+
+const createMockScoreboardRepo = (): {
+  [K in keyof ScoreboardRepository]: ReturnType<
+    typeof vi.fn<ScoreboardRepository[K]>
+  >;
+} => ({
+  saveMatchHistory: vi.fn(),
+  updateScoreboardSessionStatus: vi.fn(),
+  getMatchHistoryByUserId: vi.fn()
+});
+
+const createMockWalletService = () =>
+  ({
+    consumeCredits: vi.fn()
+  }) as unknown as WalletService & {
+    consumeCredits: ReturnType<typeof vi.fn>;
+  };
+
+describe("ScoreboardService & ITTF Table Tennis Rules", () => {
+  it("validates SINGLES (2 total) and DOUBLES (4 total) player counts via Zod schema", () => {
+    const validSingles = createScoreboardSessionSchema.safeParse({
+      matchFormat: "SINGLES",
+      playerAIds: ["u1"],
+      playerBIds: ["u2"]
+    });
+    expect(validSingles.success).toBe(true);
+
+    const invalidSingles = createScoreboardSessionSchema.safeParse({
+      matchFormat: "SINGLES",
+      playerAIds: ["u1", "u3"],
+      playerBIds: ["u2"]
+    });
+    expect(invalidSingles.success).toBe(false);
+
+    const validDoubles = createScoreboardSessionSchema.safeParse({
+      matchFormat: "DOUBLES",
+      playerAIds: ["u1", "u2"],
+      playerBIds: ["u3", "u4"]
+    });
+    expect(validDoubles.success).toBe(true);
+  });
+
+  it("triggers set victory at 11-9, continues at 11-10, and resolves deuce at 12-10", async () => {
+    const roomManager = new InMemoryRoomManager();
+    const repo = createMockScoreboardRepo();
+    const wallet = createMockWalletService();
+    const service = new ScoreboardService(roomManager, repo, wallet);
+
+    // Scenario A: 11-9 wins Set 1 immediately
+    const s1 = await service.createSession("owner_1", {
+      matchFormat: "SINGLES",
+      playerAIds: ["owner_1"],
+      playerBIds: ["player_2"],
+      bestOf: 5,
+      isPrivate: true
+    });
+
+    for (let i = 0; i < 9; i++) {
+      await service.handlePointScored(s1.sessionId, "A", 1, "owner_1");
+      await service.handlePointScored(s1.sessionId, "B", 1, "owner_1");
+    }
+    await service.handlePointScored(s1.sessionId, "A", 1, "owner_1");
+    const win11_9 = await service.handlePointScored(
+      s1.sessionId,
+      "A",
+      1,
+      "owner_1"
+    );
+
+    expect(win11_9.setFinished).toBe(true);
+    expect(win11_9.completedSet).toEqual({
+      gameNumber: 1,
+      team1Points: 11,
+      team2Points: 9
+    });
+    expect(win11_9.room.setsWonA).toBe(1);
+    expect(win11_9.room.currentGameNumber).toBe(2);
+    expect(win11_9.room.pointsA).toBe(0);
+    expect(win11_9.room.pointsB).toBe(0);
+
+    // Scenario B: 11-10 does not win; 12-10 wins Set 1
+    const s2 = await service.createSession("owner_1", {
+      matchFormat: "SINGLES",
+      playerAIds: ["owner_1"],
+      playerBIds: ["player_2"],
+      bestOf: 5,
+      isPrivate: true
+    });
+
+    for (let i = 0; i < 10; i++) {
+      await service.handlePointScored(s2.sessionId, "A", 1, "owner_1");
+      await service.handlePointScored(s2.sessionId, "B", 1, "owner_1");
+    }
+
+    const at11_10 = await service.handlePointScored(
+      s2.sessionId,
+      "A",
+      1,
+      "owner_1"
+    );
+    expect(at11_10.setFinished).toBe(false);
+    expect(at11_10.room.pointsA).toBe(11);
+    expect(at11_10.room.pointsB).toBe(10);
+    expect(at11_10.room.gamePointSide).toBe("A");
+
+    const at12_10 = await service.handlePointScored(
+      s2.sessionId,
+      "A",
+      1,
+      "owner_1"
+    );
+    expect(at12_10.setFinished).toBe(true);
+    expect(at12_10.completedSet).toEqual({
+      gameNumber: 1,
+      team1Points: 12,
+      team2Points: 10
+    });
+    // Zero DB calls during active point scoring
+    expect(repo.saveMatchHistory).not.toHaveBeenCalled();
+  });
+
+  it("rotates serve every 2 points until 10-10, then every 1 point in deuce, and flips initial server next set", async () => {
+    expect(computeCurrentServer(0, 0, "A")).toBe("A");
+    expect(computeCurrentServer(1, 0, "A")).toBe("A");
+    expect(computeCurrentServer(1, 1, "A")).toBe("B");
+    expect(computeCurrentServer(2, 1, "A")).toBe("B");
+    expect(computeCurrentServer(2, 2, "A")).toBe("A");
+    // Deuce alternation every 1 point past 10-10
+    expect(computeCurrentServer(10, 10, "A")).toBe("A");
+    expect(computeCurrentServer(11, 10, "A")).toBe("B");
+    expect(computeCurrentServer(11, 11, "A")).toBe("A");
+    expect(computeCurrentServer(12, 11, "A")).toBe("B");
+
+    const roomManager = new InMemoryRoomManager();
+    const repo = createMockScoreboardRepo();
+    const wallet = createMockWalletService();
+    const service = new ScoreboardService(roomManager, repo, wallet);
+
+    const room = await service.createSession("owner_1", {
+      matchFormat: "SINGLES",
+      playerAIds: ["owner_1"],
+      playerBIds: ["player_2"],
+      bestOf: 5,
+      isPrivate: true
+    });
+    expect(room.initialServerSide).toBe("A");
+
+    for (let i = 0; i < 11; i++) {
+      await service.handlePointScored(room.sessionId, "A", 1, "owner_1");
+    }
+    const set2Room = await roomManager.getRoomState(room.sessionId);
+    expect(set2Room?.initialServerSide).toBe("B");
+    expect(set2Room?.currentServerSide).toBe("B");
+  });
+
+  it("blocks unauthorized users from scoring points and unlocks broadcast with credit deduction", async () => {
+    const roomManager = new InMemoryRoomManager();
+    const repo = createMockScoreboardRepo();
+    const wallet = createMockWalletService();
+    wallet.consumeCredits.mockResolvedValue({
+      wallet: { balance: 80 },
+      alreadyProcessed: false
+    });
+    const service = new ScoreboardService(roomManager, repo, wallet);
+
+    const room = await service.createSession("owner_1", {
+      matchFormat: "SINGLES",
+      playerAIds: ["owner_1"],
+      playerBIds: ["player_2"],
+      bestOf: 5,
+      isPrivate: true
+    });
+
+    await expect(
+      service.handlePointScored(room.sessionId, "A", 1, "intruder_9")
+    ).rejects.toBeInstanceOf(UnauthorizedScoreboardActionError);
+
+    const unlocked = await service.unlockExtendedBroadcast(
+      room.sessionId,
+      "owner_1",
+      "550e8400-e29b-41d4-a716-446655440901"
+    );
+
+    expect(unlocked.isPrivate).toBe(false);
+    expect(unlocked.broadcastUnlocked).toBe(true);
+    expect(wallet.consumeCredits).toHaveBeenCalledWith(
+      "owner_1",
+      BROADCAST_UPGRADE_COST,
+      "BROADCAST_UNLOCK",
+      "550e8400-e29b-41d4-a716-446655440901",
+      expect.stringContaining(room.sessionId)
+    );
+  });
+
+  it("persists durable Match on finishAndSave and deletes ephemeral room", async () => {
+    const roomManager = new InMemoryRoomManager();
+    const repo = createMockScoreboardRepo();
+    repo.saveMatchHistory.mockResolvedValue({
+      matchId: "match_1",
+      sessionId: "sess_1",
+      finalScoreA: 1,
+      finalScoreB: 0
+    });
+    const wallet = createMockWalletService();
+    const service = new ScoreboardService(roomManager, repo, wallet);
+
+    const room = await service.createSession("owner_1", {
+      matchFormat: "SINGLES",
+      playerAIds: ["owner_1"],
+      playerBIds: ["player_2"],
+      bestOf: 3,
+      isPrivate: true
+    });
+
+    for (let i = 0; i < 11; i++) {
+      await service.handlePointScored(room.sessionId, "A", 1, "owner_1");
+    }
+
+    const finished = await service.finishAndSave(room.sessionId, "owner_1");
+    expect(finished.matchId).toBe("match_1");
+    expect(repo.saveMatchHistory).toHaveBeenCalledTimes(1);
+    await expect(roomManager.getRoomState(room.sessionId)).resolves.toBeNull();
+  });
+});

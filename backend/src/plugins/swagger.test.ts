@@ -1,4 +1,5 @@
 import type { PrismaClient } from "@prisma/client";
+import websocket from "@fastify/websocket";
 import Fastify from "fastify";
 import {
   serializerCompiler,
@@ -33,6 +34,7 @@ describe("OpenAPI & Swagger contract verification", () => {
     app.decorate("config", testEnv);
     app.decorate("prisma", {} as PrismaClient);
 
+    await app.register(websocket);
     await app.register(swaggerPlugin);
     await app.register(authPlugin);
     await app.register(localeContextPlugin);
@@ -67,6 +69,7 @@ describe("OpenAPI & Swagger contract verification", () => {
     expect(declaredTags.has("profiles")).toBe(true);
     expect(declaredTags.has("clubs")).toBe(true);
     expect(declaredTags.has("events")).toBe(true);
+    expect(declaredTags.has("scoreboard")).toBe(true);
     expect(declaredTags.has("identity")).toBe(true);
     expect(declaredTags.has("wallet")).toBe(true);
     expect(declaredTags.has("billing")).toBe(true);
@@ -97,6 +100,14 @@ describe("OpenAPI & Swagger contract verification", () => {
     expect(paths["/api/v1/events/{id}"]?.get).toBeDefined();
     expect(paths["/api/v1/events/{id}/publish"]?.post).toBeDefined();
     expect(paths["/api/v1/events/{id}/boost"]?.post).toBeDefined();
+    expect(paths["/api/v1/scoreboard/sessions"]?.post).toBeDefined();
+    expect(paths["/api/v1/scoreboard/sessions/{id}"]?.get).toBeDefined();
+    expect(paths["/api/v1/scoreboard/sessions/{id}/points"]?.post).toBeDefined();
+    expect(
+      paths["/api/v1/scoreboard/sessions/{id}/broadcast-unlock"]?.post
+    ).toBeDefined();
+    expect(paths["/api/v1/scoreboard/sessions/{id}/finish"]?.post).toBeDefined();
+    expect(paths["/api/v1/scoreboard/history"]?.get).toBeDefined();
     expect(paths["/api/v1/wallet/balance"]?.get).toBeDefined();
     expect(paths["/api/v1/wallet/history"]?.get).toBeDefined();
     expect(paths["/api/v1/billing/packages"]?.get).toBeDefined();
