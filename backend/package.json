@@ -15,6 +15,7 @@
     "format:write": "prettier --write .",
     "generate": "prisma generate",
     "migrate": "prisma migrate dev",
+    "seed": "tsx prisma/seed.ts",
     "studio": "prisma studio",
     "database:up": "docker compose --profile dev up -d",
     "database:stop": "docker compose --profile dev stop",
