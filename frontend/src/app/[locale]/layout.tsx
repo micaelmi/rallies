@@ -6,8 +6,9 @@ import { getMessages, getTranslations, setRequestLocale } from "next-intl/server
 import { notFound } from "next/navigation";
 import { AppProvider } from "@/providers/app-provider";
 import { routing, type AppLocale } from "@/i18n/routing";
+import { AppShell } from "@/components/shared/app-shell";
+import { AuthControls } from "@/components/shared/auth-controls";
 import { ClerkAuthTokenProvider } from "@/components/shared/client-auth-token";
-import { SiteHeader } from "@/components/shared/site-header";
 
 type LocaleLayoutProps = {
   children: ReactNode;
@@ -45,17 +46,17 @@ export default async function LocaleLayout({ children, params }: LocaleLayoutPro
   setRequestLocale(locale);
 
   const messages = await getMessages({ locale });
+  const hasClerk = Boolean(process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY);
 
   const content = (
     <AppProvider locale={locale} messages={messages}>
-      <div className="page-shell">
-        <SiteHeader locale={locale as AppLocale} />
+      <AppShell locale={locale as AppLocale} hasClerk={hasClerk} authSlot={<AuthControls />}>
         {children}
-      </div>
+      </AppShell>
     </AppProvider>
   );
 
-  if (!process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY) {
+  if (!hasClerk) {
     return content;
   }
 

@@ -5,6 +5,7 @@ import { PrismaIdentityRepository } from "./identity.repository.js";
 import {
   createIdentityProfileRouteSchema,
   deleteIdentityProfileRouteSchema,
+  getCurrentIdentityRouteSchema,
   getIdentityProfileRouteSchema,
   listIdentityProfilesRouteSchema,
   updateIdentityProfileRouteSchema
@@ -17,6 +18,15 @@ export const registerIdentityRoutes = async (
   const identityRepository = new PrismaIdentityRepository(app.prisma);
   const identityService = new IdentityService(identityRepository);
   const identityController = new IdentityController(identityService);
+
+  app.get(
+    "/me",
+    {
+      preHandler: app.requireAuth,
+      schema: getCurrentIdentityRouteSchema
+    },
+    identityController.getCurrentUser
+  );
 
   app.post(
     "/profiles",

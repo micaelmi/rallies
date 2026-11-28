@@ -85,6 +85,7 @@ const walletPackages = [
 let walletBalance = 0;
 let activeE2eUserId = "user_e2e_1";
 let activeE2eRole = "USER";
+let activeE2eSignedIn = true;
 const checkoutSessions = new Map();
 const syncedSessionIds = new Set();
 const clubsList = [];
@@ -869,6 +870,7 @@ const server = http.createServer(async (req, res) => {
 
   if (req.method === "POST" && url.pathname === "/api/v1/e2e/support-admin/reset") {
     activeE2eRole = "USER";
+    activeE2eSignedIn = true;
     supportTickets.length = 0;
     adminAuditLogs.length = 0;
     const modClub = clubsList.find((club) => club.id === "club_mod_e2e_1");
@@ -901,6 +903,32 @@ const server = http.createServer(async (req, res) => {
     const body = await readBody(req);
     activeE2eRole = body.role === "PLATFORM_ADMIN" ? "PLATFORM_ADMIN" : "USER";
     sendJson(res, 200, { role: activeE2eRole });
+    return;
+  }
+
+  if (req.method === "POST" && url.pathname === "/api/v1/e2e/auth/state") {
+    const body = await readBody(req);
+    if (typeof body.signedIn === "boolean") {
+      activeE2eSignedIn = body.signedIn;
+    }
+    if (body.role === "PLATFORM_ADMIN" || body.role === "USER") {
+      activeE2eRole = body.role;
+    }
+    sendJson(res, 200, { signedIn: activeE2eSignedIn, role: activeE2eRole });
+    return;
+  }
+
+  if (req.method === "GET" && url.pathname === "/api/v1/identity/me") {
+    if (!activeE2eSignedIn) {
+      sendJson(res, 401, { error: { code: "AUTHENTICATION_REQUIRED" } });
+      return;
+    }
+    sendJson(res, 200, {
+      userId: activeE2eUserId,
+      clerkUserId: "clerk_e2e_1",
+      email: "hugo@rallies.gg",
+      role: activeE2eRole
+    });
     return;
   }
 

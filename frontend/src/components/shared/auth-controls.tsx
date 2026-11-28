@@ -16,39 +16,19 @@ export const AuthControls = async () => {
   return (
     <Suspense fallback={null}>
       <Show when="signed-out">
-        <div className="flex items-center gap-2">
-          <Link
-            href="/sign-in"
-            className={cn(
-              buttonVariants({ variant: "ghost", size: "sm" }),
-              "font-medium"
-            )}
-          >
-            {t("signIn")}
-          </Link>
-          <Link
-            href="/sign-up"
-            className={cn(
-              buttonVariants({ variant: "default", size: "sm" }),
-              "font-medium"
-            )}
-          >
-            {t("signUp")}
-          </Link>
-        </div>
+        <Link
+          href="/sign-in"
+          className={cn(
+            buttonVariants({ variant: "default", size: "sm" }),
+            "font-medium"
+          )}
+        >
+          {t("signIn")}
+        </Link>
       </Show>
       <Show when="signed-in">
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2.5">
           <WalletBalanceBadge />
-          <Link
-            href="/profiles/me"
-            className={cn(
-              buttonVariants({ variant: "outline", size: "sm" }),
-              "font-medium"
-            )}
-          >
-            {t("myProfile")}
-          </Link>
           <UserButton />
         </div>
       </Show>

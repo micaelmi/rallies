@@ -1,4 +1,5 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
+import { AppError } from "../../shared/errors/app-error.js";
 import type { IdentityService } from "./identity.service.js";
 import type {
   CreateIdentityProfileInput,
@@ -68,5 +69,22 @@ export class IdentityController {
   ) => {
     await this.identityService.deleteIdentity(request.params.userId);
     return reply.status(204).send(null);
+  };
+
+  public getCurrentUser = async (
+    request: FastifyRequest,
+    reply: FastifyReply
+  ) => {
+    const userId = request.authUser?.userId;
+    if (!userId) {
+      throw new AppError({
+        code: "AUTHENTICATION_REQUIRED",
+        messageKey: "errors.auth.authentication_required",
+        statusCode: 401
+      });
+    }
+
+    const result = await this.identityService.getCurrentUser(userId);
+    return reply.status(200).send(result);
   };
 }

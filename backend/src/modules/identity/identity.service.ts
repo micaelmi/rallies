@@ -206,6 +206,25 @@ export class IdentityService {
     };
   }
 
+  public async getCurrentUser(userId: string) {
+    const user = await this.identityRepository.findUserById(userId);
+    if (!user) {
+      throw new AppError({
+        code: "IDENTITY_NOT_FOUND",
+        messageKey: "errors.identity.profile_not_found",
+        statusCode: 404,
+        details: { userId }
+      });
+    }
+
+    return {
+      userId: user.userId,
+      clerkUserId: user.clerkUserId,
+      email: user.email,
+      role: user.role ?? "USER"
+    };
+  }
+
   public async deleteUserSyncedFromClerk(clerkUserId: string) {
     const existingUser =
       await this.identityRepository.findUserByClerkUserId(clerkUserId);

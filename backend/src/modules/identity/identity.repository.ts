@@ -96,6 +96,7 @@ export class PrismaIdentityRepository implements IdentityRepository {
         id: true,
         clerkUserId: true,
         email: true,
+        role: true,
         profile: { select: { id: true } }
       }
     });
@@ -108,6 +109,7 @@ export class PrismaIdentityRepository implements IdentityRepository {
       userId: user.id,
       clerkUserId: user.clerkUserId,
       email: user.email,
+      role: user.role,
       hasProfile: Boolean(user.profile)
     };
   }

@@ -1,0 +1,580 @@
+"use client";
+
+import { useEffect, useState, type ReactNode } from "react";
+import { useAuth, useClerk } from "@clerk/nextjs";
+import {
+  Calendar,
+  Coins,
+  History,
+  Home,
+  LayoutDashboard,
+  LifeBuoy,
+  LogOut,
+  Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
+  ShieldCheck,
+  Trophy,
+  User,
+  Users,
+  X,
+  type LucideIcon
+} from "lucide-react";
+import { useTranslations } from "next-intl";
+import { Link, usePathname } from "@/i18n/navigation";
+import type { AppLocale } from "@/i18n/routing";
+import { Button } from "@/components/ui/button";
+import { getApiBaseUrl } from "@/lib/api/config";
+import { cn } from "@/lib/utils";
+import { ModeToggle } from "./mode-toggle";
+import { LocaleSwitcher } from "./site-locale-switcher";
+
+type NavItem = {
+  href: string;
+  key:
+    | "home"
+    | "app"
+    | "clubs"
+    | "events"
+    | "scoreboard"
+    | "myProfile"
+    | "matchHistory"
+    | "wallet"
+    | "support"
+    | "admin";
+  icon: LucideIcon;
+};
+
+type IdentitySummary = {
+  role?: "USER" | "PLATFORM_ADMIN";
+};
+
+function isRouteActive(pathname: string, href: string): boolean {
+  if (href === "/" || href === "/app") {
+    return pathname === href;
+  }
+  if (href === "/profiles/me") {
+    return pathname === "/profiles/me" || pathname === "/profiles/setup";
+  }
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
+
+function ClerkAuthObserver({
+  pathname,
+  onAuthChange
+}: {
+  pathname: string;
+  onAuthChange: (signedIn: boolean, admin: boolean) => void;
+}) {
+  const { isLoaded, isSignedIn, getToken } = useAuth();
+
+  useEffect(() => {
+    let active = true;
+
+    async function syncIdentity() {
+      if (!isLoaded) {
+        return;
+      }
+      if (!isSignedIn) {
+        if (active) {
+          onAuthChange(false, false);
+        }
+        return;
+      }
+
+      try {
+        const token = await getToken();
+        if (!token) {
+          if (active) {
+            onAuthChange(true, false);
+          }
+          return;
+        }
+        const response = await fetch(`${getApiBaseUrl()}/identity/me`, {
+          headers: { Authorization: `Bearer ${token}` },
+          cache: "no-store"
+        });
+        if (!response.ok) {
+          if (active) {
+            onAuthChange(true, false);
+          }
+          return;
+        }
+        const data = (await response.json()) as IdentitySummary;
+        if (active) {
+          onAuthChange(true, data.role === "PLATFORM_ADMIN");
+        }
+      } catch {
+        if (active) {
+          onAuthChange(true, false);
+        }
+      }
+    }
+
+    void syncIdentity();
+    return () => {
+      active = false;
+    };
+  }, [getToken, isLoaded, isSignedIn, onAuthChange, pathname]);
+
+  return null;
+}
+
+function MockAuthObserver({
+  pathname,
+  onAuthChange
+}: {
+  pathname: string;
+  onAuthChange: (signedIn: boolean, admin: boolean) => void;
+}) {
+  useEffect(() => {
+    let active = true;
+
+    async function syncMockIdentity() {
+      try {
+        const response = await fetch(`${getApiBaseUrl()}/identity/me`, {
+          cache: "no-store"
+        });
+        if (!response.ok) {
+          if (active) {
+            onAuthChange(false, false);
+          }
+          return;
+        }
+        const data = (await response.json()) as IdentitySummary;
+        if (active) {
+          onAuthChange(true, data.role === "PLATFORM_ADMIN");
+        }
+      } catch {
+        if (active) {
+          onAuthChange(false, false);
+        }
+      }
+    }
+
+    void syncMockIdentity();
+    return () => {
+      active = false;
+    };
+  }, [onAuthChange, pathname]);
+
+  return null;
+}
+
+function ClerkSignOutButton({
+  locale,
+  label,
+  collapsed = false,
+  testId,
+  onAfterClick
+}: {
+  locale: AppLocale;
+  label: string;
+  collapsed?: boolean;
+  testId: string;
+  onAfterClick?: () => void;
+}) {
+  const { signOut } = useClerk();
+
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        onAfterClick?.();
+        void signOut({ redirectUrl: `/${locale}` });
+      }}
+      title={collapsed ? label : undefined}
+      aria-label={label}
+      data-testid={testId}
+      className={cn(
+        "flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive",
+        collapsed && "justify-center px-2"
+      )}
+    >
+      <LogOut className="h-4 w-4 shrink-0" />
+      {!collapsed ? <span className="truncate">{label}</span> : null}
+    </button>
+  );
+}
+
+function MockSignOutButton({
+  label,
+  collapsed = false,
+  testId,
+  onSignOut
+}: {
+  label: string;
+  collapsed?: boolean;
+  testId: string;
+  onSignOut: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onSignOut}
+      title={collapsed ? label : undefined}
+      aria-label={label}
+      data-testid={testId}
+      className={cn(
+        "flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive",
+        collapsed && "justify-center px-2"
+      )}
+    >
+      <LogOut className="h-4 w-4 shrink-0" />
+      {!collapsed ? <span className="truncate">{label}</span> : null}
+    </button>
+  );
+}
+
+type AppShellProps = {
+  locale: AppLocale;
+  hasClerk: boolean;
+  authSlot: ReactNode;
+  children: ReactNode;
+};
+
+export function AppShell({ locale, hasClerk, authSlot, children }: AppShellProps) {
+  const t = useTranslations("nav");
+  const pathname = usePathname();
+
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [isSignedIn, setIsSignedIn] = useState<boolean>(!hasClerk);
+  const [isAdmin, setIsAdmin] = useState(false);
+
+  const handleAuthChange = useState(
+    () => (signedIn: boolean, admin: boolean) => {
+      setIsSignedIn(signedIn);
+      setIsAdmin(admin);
+    }
+  )[0];
+
+  useEffect(() => {
+    setMobileMenuOpen(false);
+  }, [pathname]);
+
+  const primaryItems: NavItem[] = isSignedIn
+    ? [
+        { href: "/app", key: "app", icon: LayoutDashboard },
+        { href: "/clubs", key: "clubs", icon: Users },
+        { href: "/events", key: "events", icon: Calendar },
+        { href: "/scoreboard", key: "scoreboard", icon: Trophy },
+        { href: "/profiles/me", key: "myProfile", icon: User }
+      ]
+    : [
+        { href: "/", key: "home", icon: Home },
+        { href: "/clubs", key: "clubs", icon: Users },
+        { href: "/events", key: "events", icon: Calendar },
+        { href: "/scoreboard", key: "scoreboard", icon: Trophy }
+      ];
+
+  const secondaryItems: NavItem[] = [
+    ...(isSignedIn
+      ? ([
+          { href: "/profiles/history", key: "matchHistory", icon: History },
+          { href: "/wallet", key: "wallet", icon: Coins }
+        ] as NavItem[])
+      : []),
+    { href: "/support", key: "support", icon: LifeBuoy },
+    ...(isSignedIn && isAdmin
+      ? ([{ href: "/admin", key: "admin", icon: ShieldCheck }] as NavItem[])
+      : [])
+  ];
+
+  const logoHref = isSignedIn ? "/app" : "/";
+
+  return (
+    <div className="page-shell flex min-h-screen flex-col">
+      {hasClerk ? (
+        <ClerkAuthObserver pathname={pathname} onAuthChange={handleAuthChange} />
+      ) : (
+        <MockAuthObserver pathname={pathname} onAuthChange={handleAuthChange} />
+      )}
+
+      {/* Minimal sticky top bar */}
+      <header className="sticky top-0 z-30 border-b border-border bg-background/85 backdrop-blur-md">
+        <div className="flex h-14 items-center justify-between px-4 md:h-16 md:px-6">
+          {/* Desktop top bar left: Logo + Sidebar Trigger */}
+          <div className="hidden items-center gap-3 md:flex">
+            <Link
+              href={logoHref}
+              className="inline-flex items-center rounded-lg border border-primary/20 bg-primary/10 px-3.5 py-1.5 text-sm font-bold tracking-wider text-primary transition-colors hover:bg-primary/15"
+              data-testid="navbar-logo-desktop"
+            >
+              RALLIES
+            </Link>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              onClick={() => setSidebarCollapsed((prev) => !prev)}
+              aria-label={t("toggleSidebar")}
+              aria-expanded={!sidebarCollapsed}
+              data-testid="desktop-sidebar-trigger"
+              className="h-9 w-9 text-muted-foreground hover:text-foreground"
+            >
+              {sidebarCollapsed ? (
+                <PanelLeftOpen className="h-5 w-5" />
+              ) : (
+                <PanelLeftClose className="h-5 w-5" />
+              )}
+            </Button>
+          </div>
+
+          {/* Mobile top bar left: Logo only */}
+          <div className="flex items-center md:hidden">
+            <Link
+              href={logoHref}
+              className="inline-flex items-center rounded-lg border border-primary/20 bg-primary/10 px-3 py-1 text-sm font-bold tracking-wider text-primary transition-colors hover:bg-primary/15"
+              data-testid="navbar-logo-mobile"
+            >
+              RALLIES
+            </Link>
+          </div>
+
+          {/* Right side: Clerk profile icon (+ mobile burger trigger on mobile only) */}
+          <div className="flex items-center gap-2">
+            <div data-testid="navbar-auth-slot">{authSlot}</div>
+
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              onClick={() => setMobileMenuOpen((prev) => !prev)}
+              aria-label={mobileMenuOpen ? t("closeMenu") : t("openMenu")}
+              aria-expanded={mobileMenuOpen}
+              data-testid="mobile-menu-trigger"
+              className="h-9 w-9 text-muted-foreground hover:text-foreground md:hidden"
+            >
+              {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+            </Button>
+          </div>
+        </div>
+
+        {/* Mobile collapsible burger dropdown */}
+        {mobileMenuOpen ? (
+          <div
+            className="border-t border-border bg-background/95 px-4 py-3 shadow-lg backdrop-blur-md md:hidden"
+            data-testid="mobile-burger-menu"
+          >
+            <nav className="space-y-1">
+              {secondaryItems.map((item) => {
+                const Icon = item.icon;
+                const active = isRouteActive(pathname, item.href);
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    onClick={() => setMobileMenuOpen(false)}
+                    aria-current={active ? "page" : undefined}
+                    data-active={active ? "true" : "false"}
+                    className={cn(
+                      "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
+                      active
+                        ? "bg-primary/15 text-primary"
+                        : "text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+                    )}
+                  >
+                    <Icon className="h-4 w-4 shrink-0" />
+                    <span>{t(item.key)}</span>
+                  </Link>
+                );
+              })}
+
+              {isSignedIn ? (
+                hasClerk ? (
+                  <ClerkSignOutButton
+                    locale={locale}
+                    label={t("signOut")}
+                    testId="mobile-signout-btn"
+                    onAfterClick={() => setMobileMenuOpen(false)}
+                  />
+                ) : (
+                  <MockSignOutButton
+                    label={t("signOut")}
+                    testId="mobile-signout-btn"
+                    onSignOut={() => {
+                      setMobileMenuOpen(false);
+                      handleAuthChange(false, false);
+                    }}
+                  />
+                )
+              ) : hasClerk ? (
+                <div className="grid grid-cols-2 gap-2 pt-2">
+                  <Link
+                    href="/sign-in"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="rounded-lg border border-border px-3 py-2 text-center text-sm font-medium text-foreground hover:bg-accent"
+                  >
+                    {t("signIn")}
+                  </Link>
+                  <Link
+                    href="/sign-up"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="rounded-lg bg-primary px-3 py-2 text-center text-sm font-medium text-primary-foreground"
+                  >
+                    {t("signUp")}
+                  </Link>
+                </div>
+              ) : null}
+            </nav>
+
+            <div className="mt-3 flex items-center justify-between border-t border-border pt-3">
+              <LocaleSwitcher locale={locale} />
+              <ModeToggle />
+            </div>
+          </div>
+        ) : null}
+      </header>
+
+      <div className="flex flex-1">
+        {/* Collapsible Desktop Sidebar */}
+        <aside
+          data-testid="desktop-sidebar"
+          data-collapsed={sidebarCollapsed ? "true" : "false"}
+          className={cn(
+            "sticky top-16 hidden h-[calc(100vh-4rem)] shrink-0 flex-col justify-between border-r border-border bg-card/40 transition-[width] duration-200 md:flex",
+            sidebarCollapsed ? "w-16" : "w-60"
+          )}
+        >
+          <nav className="space-y-1 p-2.5">
+            {primaryItems.map((item) => {
+              const Icon = item.icon;
+              const active = isRouteActive(pathname, item.href);
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  title={sidebarCollapsed ? t(item.key) : undefined}
+                  aria-label={t(item.key)}
+                  aria-current={active ? "page" : undefined}
+                  data-active={active ? "true" : "false"}
+                  className={cn(
+                    "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
+                    sidebarCollapsed && "justify-center px-2",
+                    active
+                      ? "bg-primary/15 text-primary"
+                      : "text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+                  )}
+                >
+                  <Icon className="h-4 w-4 shrink-0" />
+                  {!sidebarCollapsed ? <span className="truncate">{t(item.key)}</span> : null}
+                </Link>
+              );
+            })}
+
+            {secondaryItems.length > 0 ? (
+              <div className="my-2 border-t border-border pt-2">
+                {secondaryItems.map((item) => {
+                  const Icon = item.icon;
+                  const active = isRouteActive(pathname, item.href);
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      title={sidebarCollapsed ? t(item.key) : undefined}
+                      aria-label={t(item.key)}
+                      aria-current={active ? "page" : undefined}
+                      data-active={active ? "true" : "false"}
+                      className={cn(
+                        "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
+                        sidebarCollapsed && "justify-center px-2",
+                        active
+                          ? "bg-primary/15 text-primary"
+                          : "text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+                      )}
+                    >
+                      <Icon className="h-4 w-4 shrink-0" />
+                      {!sidebarCollapsed ? <span className="truncate">{t(item.key)}</span> : null}
+                    </Link>
+                  );
+                })}
+              </div>
+            ) : null}
+          </nav>
+
+          <div className="space-y-2 border-t border-border p-3">
+            {isSignedIn ? (
+              hasClerk ? (
+                <ClerkSignOutButton
+                  locale={locale}
+                  label={t("signOut")}
+                  collapsed={sidebarCollapsed}
+                  testId="desktop-signout-btn"
+                />
+              ) : (
+                <MockSignOutButton
+                  label={t("signOut")}
+                  collapsed={sidebarCollapsed}
+                  testId="desktop-signout-btn"
+                  onSignOut={() => handleAuthChange(false, false)}
+                />
+              )
+            ) : null}
+            <div
+              className={cn(
+                sidebarCollapsed
+                  ? "flex justify-center"
+                  : "flex items-center justify-between gap-2"
+              )}
+            >
+              {!sidebarCollapsed ? <LocaleSwitcher locale={locale} /> : null}
+              <ModeToggle />
+            </div>
+          </div>
+        </aside>
+
+        {/* Main Content Area (padded on bottom for fixed mobile tab bar) */}
+        <div className="min-w-0 flex-1 pb-20 md:pb-0">{children}</div>
+      </div>
+
+      {/* Mobile Bottom Tab Bar */}
+      <nav
+        aria-label="Mobile navigation"
+        data-testid="mobile-bottom-nav"
+        className={cn(
+          "fixed inset-x-0 bottom-0 z-30 grid border-t border-border bg-background/95 backdrop-blur-md pb-[env(safe-area-inset-bottom)] md:hidden",
+          primaryItems.length === 5 ? "grid-cols-5" : "grid-cols-4"
+        )}
+      >
+        {primaryItems.map((item) => {
+          const Icon = item.icon;
+          const active = isRouteActive(pathname, item.href);
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              aria-current={active ? "page" : undefined}
+              data-active={active ? "true" : "false"}
+              data-testid={`mobile-nav-${item.key}`}
+              className={cn(
+                "relative flex flex-col items-center justify-center gap-0.5 py-2 text-[11px] font-medium transition-colors",
+                active ? "text-primary" : "text-muted-foreground hover:text-foreground"
+              )}
+            >
+              <span
+                className={cn(
+                  "absolute top-0 h-0.5 w-7 rounded-full transition-opacity",
+                  active ? "bg-primary opacity-100" : "opacity-0"
+                )}
+              />
+              <span
+                data-testid={`mobile-nav-icon-${item.key}`}
+                data-active={active ? "true" : "false"}
+                className={cn(
+                  "flex h-7 w-11 items-center justify-center rounded-full transition-all",
+                  active
+                    ? "scale-105 bg-primary/15 text-primary ring-1 ring-primary/30"
+                    : "text-muted-foreground"
+                )}
+              >
+                <Icon className="h-4 w-4" strokeWidth={active ? 2.5 : 1.75} />
+              </span>
+              <span className="max-w-full truncate px-1">{t(item.key)}</span>
+            </Link>
+          );
+        })}
+      </nav>
+    </div>
+  );
+}

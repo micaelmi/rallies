@@ -79,6 +79,7 @@ describe("OpenAPI & Swagger contract verification", () => {
     expect(declaredTags.has("webhooks")).toBe(true);
 
     const paths = spec.paths ?? {};
+    expect(paths["/api/v1/identity/me"]?.get).toBeDefined();
     expect(paths["/api/v1/profiles"]?.post).toBeDefined();
     expect(paths["/api/v1/profiles/me"]?.get).toBeDefined();
     expect(paths["/api/v1/profiles/me"]?.put).toBeDefined();

@@ -152,3 +152,25 @@ export const deleteIdentityProfileRouteSchema = {
     500: errorResponseSchema
   }
 };
+
+export const currentIdentityResponseSchema = z.object({
+  userId: z.string(),
+  clerkUserId: z.string(),
+  email: z.email(),
+  role: z.enum(["USER", "PLATFORM_ADMIN"])
+});
+
+export const getCurrentIdentityRouteSchema = {
+  tags: ["identity"],
+  headers: localeHeaderSchema.extend({
+    authorization: z.string().min(1).optional()
+  }),
+  security: [{ bearerAuth: [] }],
+  summary: "Get current authenticated identity summary and role",
+  response: {
+    200: currentIdentityResponseSchema,
+    401: errorResponseSchema,
+    404: errorResponseSchema,
+    500: errorResponseSchema
+  }
+};
