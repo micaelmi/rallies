@@ -10,6 +10,7 @@
     "clubs": "Clubs",
     "events": "Events",
     "scoreboard": "Scoreboard",
+    "support": "Support",
     "locale": "Language",
     "signIn": "Sign in",
     "signUp": "Sign up",
@@ -348,5 +349,70 @@
     "winnerTag": "Winner",
     "vs": "vs",
     "unknownError": "Something went wrong. Please try again."
+  },
+  "support": {
+    "submitTitle": "Support & Feedback",
+    "submitDescription": "Need help, spotted a bug, or want to suggest a feature? Send a message directly to the Rallies team.",
+    "ticketType": "Request Type",
+    "history": "My Submitted Tickets",
+    "historyDescription": "Track responses and status updates for your requests.",
+    "historyEmpty": "You have not submitted any tickets yet.",
+    "subjectLabel": "Subject",
+    "subjectPlaceholder": "Brief summary (e.g. Scoreboard sync issue)",
+    "messageLabel": "Message",
+    "messagePlaceholder": "Describe your issue, feedback, or suggestion in detail...",
+    "submitButton": "Submit Ticket",
+    "submittingButton": "Submitting...",
+    "submitSuccess": "Your ticket has been submitted and is now tracked below.",
+    "adminResponseLabel": "Team Response",
+    "unknownError": "Could not process your support request. Please try again.",
+    "types": {
+      "SUPPORT": "Help Request",
+      "FEEDBACK": "Feedback",
+      "SUGGESTION": "Feature Suggestion"
+    },
+    "statuses": {
+      "OPEN": "Open",
+      "IN_PROGRESS": "In Progress",
+      "ANSWERED": "Answered",
+      "CLOSED": "Closed"
+    }
+  },
+  "admin": {
+    "title": "Platform Admin & Moderation",
+    "description": "Manage player support tickets, moderate reported clubs and events, and inspect audit trails.",
+    "tabs": {
+      "tickets": "Support Tickets",
+      "moderation": "Moderation",
+      "audit": "Ledger & Audit Logs"
+    },
+    "ticketsTitle": "Ticket Triage Queue",
+    "ticketsDescription": "Review incoming user tickets, update statuses, and leave official replies.",
+    "filterStatus": "Filter by status",
+    "allStatuses": "All Statuses",
+    "ticketStatusLabel": "Status",
+    "adminNotePlaceholder": "Add admin response note...",
+    "saveTicket": "Save Update",
+    "savingTicket": "Saving...",
+    "ticketUpdated": "Ticket status updated.",
+    "moderationTitle": "Entity Moderation",
+    "moderationDescription": "Search clubs or events and archive or restore items with an audited reason.",
+    "entityTypeLabel": "Entity Type",
+    "entityClub": "Clubs",
+    "entityEvent": "Events",
+    "searchPlaceholder": "Search by name, title, slug, or city...",
+    "searchButton": "Search",
+    "reasonLabel": "Moderation Reason",
+    "reasonPlaceholder": "Document why this action is being taken...",
+    "archiveAction": "Archive",
+    "restoreAction": "Restore",
+    "moderationSuccess": "Moderation action applied and recorded in the audit log.",
+    "auditTitle": "Financial Ledger & Admin Audit Trail",
+    "auditDescription": "Immutable wallet transactions and administrative moderation events.",
+    "ledgerSectionTitle": "Recent Wallet Ledger Entries",
+    "auditLogSectionTitle": "Admin Action Audit Logs",
+    "emptyList": "No records found.",
+    "reasonRequired": "Please enter a reason (at least 3 characters) before moderating.",
+    "unknownError": "Administrative action failed. Please try again."
   }
 }

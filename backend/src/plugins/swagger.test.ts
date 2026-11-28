@@ -70,6 +70,8 @@ describe("OpenAPI & Swagger contract verification", () => {
     expect(declaredTags.has("clubs")).toBe(true);
     expect(declaredTags.has("events")).toBe(true);
     expect(declaredTags.has("scoreboard")).toBe(true);
+    expect(declaredTags.has("support")).toBe(true);
+    expect(declaredTags.has("Admin")).toBe(true);
     expect(declaredTags.has("identity")).toBe(true);
     expect(declaredTags.has("wallet")).toBe(true);
     expect(declaredTags.has("billing")).toBe(true);
@@ -108,6 +110,13 @@ describe("OpenAPI & Swagger contract verification", () => {
     ).toBeDefined();
     expect(paths["/api/v1/scoreboard/sessions/{id}/finish"]?.post).toBeDefined();
     expect(paths["/api/v1/scoreboard/history"]?.get).toBeDefined();
+    expect(paths["/api/v1/support/tickets"]?.post).toBeDefined();
+    expect(paths["/api/v1/support/tickets/my"]?.get).toBeDefined();
+    expect(paths["/api/v1/admin/tickets"]?.get).toBeDefined();
+    expect(paths["/api/v1/admin/tickets/{id}"]?.put).toBeDefined();
+    expect(paths["/api/v1/admin/moderate"]?.post).toBeDefined();
+    expect(paths["/api/v1/admin/moderation/entities"]?.get).toBeDefined();
+    expect(paths["/api/v1/admin/ledger-audit"]?.get).toBeDefined();
     expect(paths["/api/v1/wallet/balance"]?.get).toBeDefined();
     expect(paths["/api/v1/wallet/history"]?.get).toBeDefined();
     expect(paths["/api/v1/billing/packages"]?.get).toBeDefined();

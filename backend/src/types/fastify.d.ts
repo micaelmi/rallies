@@ -6,6 +6,7 @@ import type { SupportedLocale } from "../shared/i18n/locale-context.js";
 export type AuthUser = {
   userId: string;
   clerkUserId: string;
+  role?: "USER" | "PLATFORM_ADMIN";
 };
 
 declare module "fastify" {
@@ -14,6 +15,7 @@ declare module "fastify" {
     prisma: PrismaClient;
     requireAuth: preHandlerHookHandler;
     optionalAuth: preHandlerHookHandler;
+    requirePlatformAdmin: preHandlerHookHandler;
     authenticateToken: (token: string) => Promise<AuthUser>;
   }
 

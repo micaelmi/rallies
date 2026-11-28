@@ -84,10 +84,13 @@ const walletPackages = [
 
 let walletBalance = 0;
 let activeE2eUserId = "user_e2e_1";
+let activeE2eRole = "USER";
 const checkoutSessions = new Map();
 const syncedSessionIds = new Set();
 const clubsList = [];
 const eventsList = [];
+const supportTickets = [];
+const adminAuditLogs = [];
 const scoreboardRooms = new Map();
 const scoreboardHistory = [];
 const scoreboardClients = new Map();
@@ -861,6 +864,216 @@ const server = http.createServer(async (req, res) => {
     }
     sendJson(res, 200, room);
     return;
+  }
+
+  if (req.method === "POST" && url.pathname === "/api/v1/e2e/support-admin/reset") {
+    activeE2eRole = "USER";
+    supportTickets.length = 0;
+    adminAuditLogs.length = 0;
+    const modClub = clubsList.find((club) => club.id === "club_mod_e2e_1");
+    if (modClub) {
+      modClub.status = "ACTIVE";
+      modClub.updatedAt = new Date().toISOString();
+    } else {
+      clubsList.push({
+        id: "club_mod_e2e_1",
+        name: "Clube Paulistano de Tênis de Mesa",
+        slug: "clube-paulistano",
+        city: "São Paulo",
+        state: "SP",
+        country: "Brazil",
+        status: "ACTIVE",
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString()
+      });
+    }
+    sendJson(res, 200, { reset: true });
+    return;
+  }
+
+  if (req.method === "POST" && url.pathname === "/api/v1/e2e/auth/role") {
+    const body = await readBody(req);
+    activeE2eRole = body.role === "PLATFORM_ADMIN" ? "PLATFORM_ADMIN" : "USER";
+    sendJson(res, 200, { role: activeE2eRole });
+    return;
+  }
+
+  if (req.method === "POST" && url.pathname === "/api/v1/support/tickets") {
+    const body = await readBody(req);
+    const clean = (val) =>
+      String(val ?? "")
+        .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "")
+        .replace(/<\/?[^>]+>/g, "")
+        .trim();
+    const now = new Date().toISOString();
+    const ticket = {
+      id: `ticket_e2e_${supportTickets.length + 1}`,
+      createdById: activeE2eUserId,
+      type: body.type ?? "SUPPORT",
+      subject: clean(body.subject),
+      message: clean(body.message),
+      status: "OPEN",
+      adminNote: null,
+      answeredById: null,
+      answeredAt: null,
+      createdAt: now,
+      updatedAt: now
+    };
+    supportTickets.unshift(ticket);
+    sendJson(res, 201, ticket);
+    return;
+  }
+
+  if (req.method === "GET" && url.pathname === "/api/v1/support/tickets/my") {
+    const items = supportTickets.filter((ticket) => ticket.createdById === activeE2eUserId);
+    sendJson(res, 200, {
+      items,
+      page: 1,
+      limit: 20,
+      total: items.length
+    });
+    return;
+  }
+
+  if (url.pathname.startsWith("/api/v1/admin/")) {
+    if (activeE2eRole !== "PLATFORM_ADMIN") {
+      sendJson(res, 403, { error: { code: "ADMIN_FORBIDDEN" } });
+      return;
+    }
+
+    if (req.method === "GET" && url.pathname === "/api/v1/admin/tickets") {
+      const statusFilter = url.searchParams.get("status");
+      const filtered = supportTickets
+        .filter((ticket) => !statusFilter || ticket.status === statusFilter)
+        .map((ticket) => ({
+          ...ticket,
+          creatorEmail: "hugo@rallies.gg",
+          creatorUsername: "hugo_calderano"
+        }));
+      sendJson(res, 200, {
+        items: filtered,
+        page: 1,
+        limit: 30,
+        total: filtered.length
+      });
+      return;
+    }
+
+    if (req.method === "PUT" && url.pathname.startsWith("/api/v1/admin/tickets/")) {
+      const ticketId = decodeURIComponent(
+        url.pathname.replace("/api/v1/admin/tickets/", "")
+      );
+      const ticket = supportTickets.find((item) => item.id === ticketId);
+      if (!ticket) {
+        sendJson(res, 404, { error: { code: "SUPPORT_TICKET_NOT_FOUND" } });
+        return;
+      }
+      const body = await readBody(req);
+      ticket.status = body.status ?? ticket.status;
+      if (body.adminNote !== undefined) {
+        ticket.adminNote = String(body.adminNote).trim();
+      }
+      if (ticket.status === "ANSWERED") {
+        ticket.answeredById = activeE2eUserId;
+        ticket.answeredAt = new Date().toISOString();
+      }
+      ticket.updatedAt = new Date().toISOString();
+      adminAuditLogs.unshift({
+        id: `audit_e2e_${adminAuditLogs.length + 1}`,
+        actorUserId: activeE2eUserId,
+        actorEmail: "admin@rallies.gg",
+        action: `TICKET_${ticket.status}`,
+        entityType: "SUPPORT_TICKET",
+        entityId: ticket.id,
+        reason: ticket.adminNote,
+        metadata: null,
+        createdAt: new Date().toISOString()
+      });
+      sendJson(res, 200, {
+        ...ticket,
+        creatorEmail: "hugo@rallies.gg",
+        creatorUsername: "hugo_calderano"
+      });
+      return;
+    }
+
+    if (req.method === "GET" && url.pathname === "/api/v1/admin/moderation/entities") {
+      const entityType = url.searchParams.get("entityType") === "EVENT" ? "EVENT" : "CLUB";
+      const query = (url.searchParams.get("query") ?? "").trim().toLowerCase();
+      const source = entityType === "CLUB" ? clubsList : eventsList;
+      const matched = source
+        .filter((entry) => {
+          const title = String(entry.name ?? entry.title ?? "").toLowerCase();
+          const city = String(entry.city ?? "").toLowerCase();
+          return !query || title.includes(query) || city.includes(query);
+        })
+        .map((entry) => ({
+          entityType,
+          id: entry.id,
+          title: entry.name ?? entry.title,
+          status: entry.status ?? "ACTIVE",
+          city: entry.city ?? null,
+          state: entry.state ?? null,
+          updatedAt: entry.updatedAt ?? new Date().toISOString()
+        }));
+      sendJson(res, 200, {
+        items: matched,
+        page: 1,
+        limit: 25,
+        total: matched.length
+      });
+      return;
+    }
+
+    if (req.method === "POST" && url.pathname === "/api/v1/admin/moderate") {
+      const body = await readBody(req);
+      const source = body.entityType === "EVENT" ? eventsList : clubsList;
+      const entity = source.find((item) => item.id === body.entityId);
+      if (!entity) {
+        sendJson(res, 404, { error: { code: "MODERATION_TARGET_NOT_FOUND" } });
+        return;
+      }
+      const newStatus =
+        body.action === "ARCHIVE"
+          ? "ARCHIVED"
+          : body.entityType === "EVENT"
+            ? "PUBLISHED"
+            : "ACTIVE";
+      entity.status = newStatus;
+      entity.updatedAt = new Date().toISOString();
+      const auditLogId = `audit_e2e_${adminAuditLogs.length + 1}`;
+      adminAuditLogs.unshift({
+        id: auditLogId,
+        actorUserId: activeE2eUserId,
+        actorEmail: "admin@rallies.gg",
+        action: `${body.entityType}_${body.action}`,
+        entityType: body.entityType,
+        entityId: body.entityId,
+        reason: body.reason ?? null,
+        metadata: { newStatus },
+        createdAt: new Date().toISOString()
+      });
+      sendJson(res, 200, {
+        entityType: body.entityType,
+        entityId: body.entityId,
+        action: body.action,
+        newStatus,
+        auditLogId
+      });
+      return;
+    }
+
+    if (req.method === "GET" && url.pathname === "/api/v1/admin/ledger-audit") {
+      sendJson(res, 200, {
+        ledgerEntries: [],
+        auditLogs: adminAuditLogs,
+        page: 1,
+        limit: 30,
+        totalLedgerEntries: 0,
+        totalAuditLogs: adminAuditLogs.length
+      });
+      return;
+    }
   }
 
   sendJson(res, 404, { error: { code: "NOT_FOUND" } });

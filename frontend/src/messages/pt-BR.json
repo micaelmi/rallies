@@ -10,6 +10,7 @@
     "clubs": "Clubes",
     "events": "Eventos",
     "scoreboard": "Placar",
+    "support": "Suporte",
     "locale": "Idioma",
     "signIn": "Entrar",
     "signUp": "Criar conta",
@@ -348,5 +349,70 @@
     "winnerTag": "Vencedor",
     "vs": "vs",
     "unknownError": "Algo deu errado. Tente novamente."
+  },
+  "support": {
+    "submitTitle": "Suporte e Feedback",
+    "submitDescription": "Precisa de ajuda, encontrou um erro ou quer sugerir uma melhoria? Envie uma mensagem para a equipe Rallies.",
+    "ticketType": "Tipo de Solicitação",
+    "history": "Meus Chamados",
+    "historyDescription": "Acompanhe as respostas e atualizações das suas solicitações.",
+    "historyEmpty": "Você ainda não enviou nenhum chamado.",
+    "subjectLabel": "Assunto",
+    "subjectPlaceholder": "Resumo breve (ex: Erro no placar ao vivo)",
+    "messageLabel": "Mensagem",
+    "messagePlaceholder": "Descreva sua dúvida, feedback ou sugestão em detalhes...",
+    "submitButton": "Enviar Chamado",
+    "submittingButton": "Enviando...",
+    "submitSuccess": "Seu chamado foi enviado e já aparece na lista abaixo.",
+    "adminResponseLabel": "Resposta da Equipe",
+    "unknownError": "Não foi possível processar seu chamado. Tente novamente.",
+    "types": {
+      "SUPPORT": "Pedido de Ajuda",
+      "FEEDBACK": "Feedback",
+      "SUGGESTION": "Sugestão de Recurso"
+    },
+    "statuses": {
+      "OPEN": "Aberto",
+      "IN_PROGRESS": "Em Andamento",
+      "ANSWERED": "Respondido",
+      "CLOSED": "Encerrado"
+    }
+  },
+  "admin": {
+    "title": "Administração e Moderação",
+    "description": "Gerencie chamados de suporte, modere clubes e eventos e consulte registros de auditoria.",
+    "tabs": {
+      "tickets": "Chamados de Suporte",
+      "moderation": "Moderação",
+      "audit": "Financeiro e Auditoria"
+    },
+    "ticketsTitle": "Fila de Chamados",
+    "ticketsDescription": "Analise solicitações dos usuários, atualize o status e registre respostas oficiais.",
+    "filterStatus": "Filtrar por status",
+    "allStatuses": "Todos os Status",
+    "ticketStatusLabel": "Status",
+    "adminNotePlaceholder": "Adicionar nota de resposta...",
+    "saveTicket": "Salvar Atualização",
+    "savingTicket": "Salvando...",
+    "ticketUpdated": "Status do chamado atualizado.",
+    "moderationTitle": "Moderação de Entidades",
+    "moderationDescription": "Pesquise clubes ou eventos e arquive ou restaure itens com justificativa auditada.",
+    "entityTypeLabel": "Tipo de Entidade",
+    "entityClub": "Clubes",
+    "entityEvent": "Eventos",
+    "searchPlaceholder": "Buscar por nome, título, slug ou cidade...",
+    "searchButton": "Buscar",
+    "reasonLabel": "Motivo da Moderação",
+    "reasonPlaceholder": "Registre o motivo desta ação...",
+    "archiveAction": "Arquivar",
+    "restoreAction": "Restaurar",
+    "moderationSuccess": "Ação de moderação aplicada e registrada no log de auditoria.",
+    "auditTitle": "Extrato Financeiro e Log de Auditoria",
+    "auditDescription": "Transações imutáveis da carteira e ações administrativas registradas.",
+    "ledgerSectionTitle": "Lançamentos Recentes da Carteira",
+    "auditLogSectionTitle": "Registros de Auditoria Administrativa",
+    "emptyList": "Nenhum registro encontrado.",
+    "reasonRequired": "Informe um motivo (mínimo 3 caracteres) antes de moderar.",
+    "unknownError": "Falha na ação administrativa. Tente novamente."
   }
 }

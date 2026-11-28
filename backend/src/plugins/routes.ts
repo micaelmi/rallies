@@ -1,4 +1,5 @@
 import type { FastifyInstance } from "fastify";
+import { registerAdminRoutes } from "../modules/admin/admin.routes.js";
 import {
   registerBillingRoutes,
   registerStripeWebhookRoutes
@@ -8,6 +9,7 @@ import { registerEventsRoutes } from "../modules/events/events.routes.js";
 import { registerIdentityRoutes } from "../modules/identity/identity.routes.js";
 import { registerProfilesRoutes } from "../modules/profiles/profiles.routes.js";
 import { registerScoreboardRoutes } from "../modules/scoreboard/scoreboard.routes.js";
+import { registerSupportRoutes } from "../modules/support/support.routes.js";
 import { registerWalletRoutes } from "../modules/wallet/wallet.routes.js";
 import { registerClerkWebhookRoutes } from "../modules/webhooks/clerk.routes.js";
 import { registerHealthRoutes } from "../shared/http/health.routes.js";
@@ -19,6 +21,8 @@ export const registerRoutes = async (app: FastifyInstance): Promise<void> => {
   await app.register(registerClubsRoutes, { prefix: "/api/v1/clubs" });
   await app.register(registerEventsRoutes, { prefix: "/api/v1/events" });
   await app.register(registerScoreboardRoutes, { prefix: "/api/v1/scoreboard" });
+  await app.register(registerSupportRoutes, { prefix: "/api/v1/support" });
+  await app.register(registerAdminRoutes, { prefix: "/api/v1/admin" });
   await app.register(registerWalletRoutes, { prefix: "/api/v1/wallet" });
   await app.register(registerBillingRoutes, { prefix: "/api/v1/billing" });
   await app.register(registerClerkWebhookRoutes, { prefix: "/api/v1/webhooks" });

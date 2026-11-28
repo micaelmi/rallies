@@ -1,4 +1,4 @@
-import type { ProfileStatus } from "@prisma/client";
+import type { ProfileStatus, UserRole } from "@prisma/client";
 import type { z } from "zod";
 import type {
   createIdentityProfileBodySchema,
@@ -48,6 +48,7 @@ export type IdentityUserRecord = {
   userId: string;
   clerkUserId: string;
   email: string;
+  role?: UserRole;
   hasProfile: boolean;
 };
 

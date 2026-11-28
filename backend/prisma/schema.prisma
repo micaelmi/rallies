@@ -101,10 +101,16 @@ enum AnnouncementStatus {
   ARCHIVED
 }
 
+enum UserRole {
+  USER
+  PLATFORM_ADMIN
+}
+
 model User {
   id          String   @id @default(cuid()) @db.VarChar(191)
   clerkUserId String   @unique @db.VarChar(191)
   email       String   @unique @db.VarChar(320)
+  role        UserRole @default(USER)
   createdAt   DateTime @default(now()) @db.Timestamp(3)
   updatedAt   DateTime @updatedAt @db.Timestamp(3)
 
@@ -121,6 +127,7 @@ model User {
   wallet                 Wallet?
   createdSupportTickets  SupportTicket[]     @relation("SupportTicketCreatedBy")
   answeredSupportTickets SupportTicket[]     @relation("SupportTicketAnsweredBy")
+  adminAuditLogs         AdminAuditLog[]     @relation("AdminAuditActor")
 }
 
 model Profile {
@@ -395,4 +402,21 @@ model SupportTicket {
 
   @@index([createdById, status])
   @@index([answeredById])
+}
+
+model AdminAuditLog {
+  id          String   @id @default(cuid()) @db.VarChar(191)
+  actorUserId String   @db.VarChar(191)
+  action      String   @db.VarChar(80)
+  entityType  String   @db.VarChar(40)
+  entityId    String   @db.VarChar(191)
+  reason      String?
+  metadata    Json?
+  createdAt   DateTime @default(now()) @db.Timestamp(3)
+
+  actorUser User @relation("AdminAuditActor", fields: [actorUserId], references: [id], onDelete: Restrict)
+
+  @@index([actorUserId, createdAt])
+  @@index([entityType, entityId])
+  @@index([createdAt])
 }

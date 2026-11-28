@@ -133,4 +133,35 @@ export const authPlugin = fp<AuthPluginOptions>(async (app, opts) => {
 
     request.authUser = await authenticateToken(token);
   });
+
+  app.decorate("requirePlatformAdmin", async (request: FastifyRequest) => {
+    const token = extractBearerToken(request.headers.authorization);
+
+    if (!token) {
+      throw new AppError({
+        code: "AUTHENTICATION_REQUIRED",
+        messageKey: "errors.auth.authentication_required",
+        statusCode: 401
+      });
+    }
+
+    const authUser = await authenticateToken(token);
+    const dbUser = await app.prisma.user.findUnique({
+      where: { id: authUser.userId },
+      select: { id: true, role: true }
+    });
+
+    if (!dbUser || dbUser.role !== "PLATFORM_ADMIN") {
+      throw new AppError({
+        code: "ADMIN_FORBIDDEN",
+        messageKey: "errors.auth.admin_forbidden",
+        statusCode: 403
+      });
+    }
+
+    request.authUser = {
+      ...authUser,
+      role: "PLATFORM_ADMIN"
+    };
+  });
 });

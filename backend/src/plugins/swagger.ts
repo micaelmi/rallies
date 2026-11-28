@@ -25,6 +25,8 @@ export const swaggerPlugin = fp(async (app) => {
         { name: "clubs", description: "Club discovery, creation, and membership management routes" },
         { name: "events", description: "Tournament and event discovery, drafting, publication, and boosting routes" },
         { name: "scoreboard", description: "Ephemeral live scoreboard rooms, WebSocket broadcast, and durable match history" },
+        { name: "support", description: "User support requests, feedback, and suggestion ticketing routes" },
+        { name: "Admin", description: "Restricted platform administration, ticket triage, moderation, and audit log routes" },
         { name: "wallet", description: "Authenticated coin wallet and ledger history routes" },
         { name: "billing", description: "Stripe checkout and coin package catalog routes" },
         { name: "webhooks", description: "Third-party provider webhook endpoints" }

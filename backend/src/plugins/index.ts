@@ -14,7 +14,8 @@ export const registerPlugins = async (app: FastifyInstance, env: AppEnv): Promis
   app.decorate("config", env);
 
   await app.register(cors, {
-    origin: true
+    origin: true,
+    methods: ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
   });
 
   await app.register(rawBody, {
