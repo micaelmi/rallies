@@ -28,13 +28,53 @@
     "eyebrow": "Table tennis, connected",
     "title": "The home court for players, clubs and live match stories.",
     "description": "Rallies brings discovery, public player presence and match-day tooling into one multilingual platform built for mobile first.",
-    "primaryCta": "Open the app",
-    "secondaryCta": "Browse events",
+    "primaryCta": "Sign up for free",
+    "secondaryCta": "Try free scoreboard",
     "highlightsTitle": "Foundation priorities",
     "highlights": {
       "profiles": "Public profiles with locale-aware presentation",
       "clubs": "Clubs and events built for discovery",
       "scoreboard": "Private-first scoreboard with room for broadcast later"
+    },
+    "badges": {
+      "scoreboard": "Live Touch Scoreboard",
+      "tryItNow": "Try it now",
+      "clubs": "Active Clubs",
+      "events": "Local Tournaments",
+      "profiles": "Player Cards"
+    },
+    "eventsPreview": {
+      "title": "Upcoming Events",
+      "subtitle": "Discover tournaments, open leagues, and local meetups near your table.",
+      "seeMore": "See more",
+      "empty": "No public events published right now. Sign up to create or discover upcoming tournaments.",
+      "boosted": "Featured"
+    },
+    "clubsPreview": {
+      "title": "Featured Clubs",
+      "subtitle": "Find training centers, schedules, and communities across the table tennis ecosystem.",
+      "seeMore": "See more",
+      "empty": "No clubs listed right now. Sign up to explore and register your club.",
+      "members": "{count} members"
+    },
+    "demoScoreboard": {
+      "eyebrow": "FREE SCOREBOARD",
+      "title": "Count points & sets right from your phone.",
+      "subtitle": "Tap to score points, track alternating serves and sets, or start an official match.",
+      "unlockCta": "Unlock advanced features by signing up for free — custom player names, live spectator rooms, and saved match history.",
+      "unlockButton": "Sign up for free",
+      "sideA": "Side A",
+      "sideB": "Side B",
+      "serve": "Serve",
+      "deuce": "Deuce",
+      "setPoint": "Set Point",
+      "matchPoint": "Match Point",
+      "bestOf": "Best of",
+      "tapToScore": "Tap to score +1",
+      "undo": "Undo -1",
+      "reset": "Reset Demo",
+      "completedSets": "Completed Sets",
+      "sessionOnlyNote": "Session-only demo — scores clear on page reload and are not saved."
     }
   },
   "appHome": {

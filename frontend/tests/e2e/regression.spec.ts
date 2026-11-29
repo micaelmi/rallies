@@ -33,7 +33,9 @@ test.describe.serial("Unified End-to-End Platform Regression (Phases 1-6)", () =
     await page.setViewportSize({ width: 1280, height: 800 });
 
     await page.goto("/en/profiles/hugo_calderano");
-    await expect(page.getByText("hugo_calderano")).toBeVisible({ timeout: 15000 });
+    await expect(
+      page.getByRole("heading", { name: "@hugo_calderano" })
+    ).toBeVisible({ timeout: 15000 });
 
     await page.goto("/en/wallet");
     await expect(

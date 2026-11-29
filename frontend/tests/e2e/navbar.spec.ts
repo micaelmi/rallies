@@ -46,14 +46,20 @@ test.describe.serial("Responsive Navbar, Collapsible Sidebar & Mobile Bottom Nav
     await page.reload();
     await expect(sidebar.getByRole("link", { name: "Admin" })).toBeVisible();
 
-    // Signed-out user sees Home and hides signed-in-only links
+    // Signed-out user has no sidebar, no bottom nav, no burger dropdown — only logo, locale switcher, Sign in, Sign up
     await request.post(`${MOCK_API_BASE}/e2e/auth/state`, {
       data: { signedIn: false, role: "USER" }
     });
     await page.reload();
-    await expect(sidebar.getByRole("link", { name: "Home" })).toBeVisible();
-    await expect(sidebar.getByRole("link", { name: "Wallet" })).toHaveCount(0);
-    await expect(sidebar.getByRole("link", { name: "Admin" })).toHaveCount(0);
+    await expect(page.getByTestId("desktop-sidebar")).toHaveCount(0);
+    await expect(page.getByTestId("desktop-sidebar-trigger")).toHaveCount(0);
+    await expect(page.getByTestId("mobile-menu-trigger")).toHaveCount(0);
+    await expect(page.getByTestId("mobile-bottom-nav")).toHaveCount(0);
+
+    const signedOutActions = page.getByTestId("signed-out-nav-actions");
+    await expect(signedOutActions).toBeVisible();
+    await expect(signedOutActions.getByRole("link", { name: "Sign in" })).toBeVisible();
+    await expect(signedOutActions.getByRole("link", { name: "Sign up" })).toBeVisible();
   });
 
   test("mobile renders bottom tab bar with active icon state and burger dropdown for remaining links", async ({

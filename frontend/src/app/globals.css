@@ -125,3 +125,87 @@
   min-height: 100vh;
   background-color: hsl(var(--background));
 }
+
+@keyframes rallies-ball-bounce {
+  0%,
+  100% {
+    transform: translateY(0px) scaleX(1.08) scaleY(0.9);
+  }
+  12% {
+    transform: translateY(-22px) scaleX(0.95) scaleY(1.06);
+  }
+  50% {
+    transform: translateY(-96px) scale(1);
+  }
+  88% {
+    transform: translateY(-20px) scaleX(0.95) scaleY(1.06);
+  }
+}
+
+@keyframes rallies-racket-hit {
+  0%,
+  100% {
+    transform: rotate(-10deg) translateY(3px);
+  }
+  15%,
+  85% {
+    transform: rotate(-16deg) translateY(0px);
+  }
+  50% {
+    transform: rotate(-18deg) translateY(-4px);
+  }
+}
+
+@keyframes rallies-ripple {
+  0% {
+    transform: scale(0.4);
+    opacity: 0.75;
+  }
+  45%,
+  100% {
+    transform: scale(1.65);
+    opacity: 0;
+  }
+}
+
+@keyframes rallies-float {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+.animate-rallies-ball {
+  animation: rallies-ball-bounce 1.35s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+
+.animate-rallies-racket {
+  transform-origin: 65% 75%;
+  animation: rallies-racket-hit 1.35s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+
+.animate-rallies-ripple {
+  transform-origin: center;
+  animation: rallies-ripple 1.35s ease-out infinite;
+}
+
+.animate-rallies-float {
+  animation: rallies-float 4s ease-in-out infinite;
+}
+
+.animate-rallies-float-delayed {
+  animation: rallies-float 4.6s ease-in-out 0.9s infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-rallies-ball,
+  .animate-rallies-racket,
+  .animate-rallies-ripple,
+  .animate-rallies-float,
+  .animate-rallies-float-delayed {
+    animation: none;
+  }
+}

@@ -28,13 +28,53 @@
     "eyebrow": "Tênis de mesa conectado",
     "title": "O ponto de encontro para jogadores, clubes e histórias de partidas ao vivo.",
     "description": "Rallies reúne descoberta, presença pública do atleta e ferramentas de dia de jogo em uma plataforma multilíngue pensada para mobile primeiro.",
-    "primaryCta": "Abrir o app",
-    "secondaryCta": "Ver eventos",
+    "primaryCta": "Criar conta grátis",
+    "secondaryCta": "Testar placar grátis",
     "highlightsTitle": "Prioridades da base",
     "highlights": {
       "profiles": "Perfis públicos com apresentação adaptada ao idioma",
       "clubs": "Clubes e eventos preparados para descoberta",
       "scoreboard": "Placar privado por padrão, com espaço para broadcast depois"
+    },
+    "badges": {
+      "scoreboard": "Placar ao Vivo Tátil",
+      "tryItNow": "Testar agora",
+      "clubs": "Clubes Ativos",
+      "events": "Torneios Locais",
+      "profiles": "Perfis de Atleta"
+    },
+    "eventsPreview": {
+      "title": "Próximos Eventos",
+      "subtitle": "Descubra torneios, ligas abertas e encontros próximos da sua mesa.",
+      "seeMore": "Ver mais",
+      "empty": "Nenhum evento público disponível no momento. Crie sua conta para descobrir ou publicar torneios.",
+      "boosted": "Destaque"
+    },
+    "clubsPreview": {
+      "title": "Clubes em Destaque",
+      "subtitle": "Encontre centros de treinamento, horários e comunidades do tênis de mesa.",
+      "seeMore": "Ver mais",
+      "empty": "Nenhum clube listado no momento. Crie sua conta para explorar ou cadastrar seu clube.",
+      "members": "{count} membros"
+    },
+    "demoScoreboard": {
+      "eyebrow": "PLACAR GRÁTIS",
+      "title": "Marque pontos e sets direto pelo celular.",
+      "subtitle": "Toque para pontuar, acompanhe saque alternado e sets sem complicação.",
+      "unlockCta": "Desbloqueie recursos avançados criando uma conta gratuita — nomes personalizados, transmissão ao vivo para espectadores e histórico salvo.",
+      "unlockButton": "Criar conta grátis",
+      "sideA": "Lado A",
+      "sideB": "Lado B",
+      "serve": "Saque",
+      "deuce": "Vai a 2",
+      "setPoint": "Set Point",
+      "matchPoint": "Match Point",
+      "bestOf": "Melhor de",
+      "tapToScore": "Toque para marcar +1",
+      "undo": "Desfazer -1",
+      "reset": "Reiniciar Demo",
+      "completedSets": "Sets Concluídos",
+      "sessionOnlyNote": "Demonstração temporária — os pontos são perdidos ao recarregar a página."
     }
   },
   "appHome": {
