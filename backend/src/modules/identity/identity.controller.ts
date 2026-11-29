@@ -2,8 +2,10 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import { AppError } from "../../shared/errors/app-error.js";
 import type { IdentityService } from "./identity.service.js";
 import type {
+  ClerkProfileFieldsUpdate,
   CreateIdentityProfileInput,
   IdentityProfileListQuery,
+  SyncCurrentIdentityInput,
   UpdateIdentityProfileInput
 } from "./identity.types.js";
 
@@ -28,8 +30,19 @@ type UpdateIdentityProfileRequest = FastifyRequest<{
   Body: UpdateIdentityProfileInput;
 }>;
 
+type SyncCurrentIdentityRequest = FastifyRequest<{
+  Body: SyncCurrentIdentityInput;
+}>;
+
+export type FetchClerkProfileFieldsFn = (
+  clerkUserId: string
+) => Promise<ClerkProfileFieldsUpdate | null>;
+
 export class IdentityController {
-  public constructor(private readonly identityService: IdentityService) {}
+  public constructor(
+    private readonly identityService: IdentityService,
+    private readonly fetchClerkProfileFields?: FetchClerkProfileFieldsFn
+  ) {}
 
   public createProfile = async (
     request: CreateIdentityProfileRequest,
@@ -85,6 +98,27 @@ export class IdentityController {
     }
 
     const result = await this.identityService.getCurrentUser(userId);
+    return reply.status(200).send(result);
+  };
+
+  public syncCurrentUser = async (
+    request: SyncCurrentIdentityRequest,
+    reply: FastifyReply
+  ) => {
+    const userId = request.authUser?.userId;
+    if (!userId) {
+      throw new AppError({
+        code: "AUTHENTICATION_REQUIRED",
+        messageKey: "errors.auth.authentication_required",
+        statusCode: 401
+      });
+    }
+
+    const result = await this.identityService.syncCurrentUserProfile(
+      userId,
+      request.body,
+      this.fetchClerkProfileFields
+    );
     return reply.status(200).send(result);
   };
 }

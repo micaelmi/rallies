@@ -1,6 +1,7 @@
 import type { PrismaClient, Prisma } from "@prisma/client";
 import { ProfileStatus } from "@prisma/client";
 import type {
+  ClerkProfileFieldsUpdate,
   ClerkSyncUserInput,
   CreateIdentityProfileInput,
   IdentityConflicts,
@@ -96,6 +97,10 @@ export class PrismaIdentityRepository implements IdentityRepository {
         id: true,
         clerkUserId: true,
         email: true,
+        firstName: true,
+        lastName: true,
+        fullName: true,
+        avatarUrl: true,
         role: true,
         profile: { select: { id: true } }
       }
@@ -109,6 +114,10 @@ export class PrismaIdentityRepository implements IdentityRepository {
       userId: user.id,
       clerkUserId: user.clerkUserId,
       email: user.email,
+      firstName: user.firstName,
+      lastName: user.lastName,
+      fullName: user.fullName,
+      avatarUrl: user.avatarUrl,
       role: user.role,
       hasProfile: Boolean(user.profile)
     };
@@ -123,6 +132,10 @@ export class PrismaIdentityRepository implements IdentityRepository {
         id: true,
         clerkUserId: true,
         email: true,
+        firstName: true,
+        lastName: true,
+        fullName: true,
+        avatarUrl: true,
         role: true,
         profile: { select: { id: true } }
       }
@@ -136,6 +149,10 @@ export class PrismaIdentityRepository implements IdentityRepository {
       userId: user.id,
       clerkUserId: user.clerkUserId,
       email: user.email,
+      firstName: user.firstName,
+      lastName: user.lastName,
+      fullName: user.fullName,
+      avatarUrl: user.avatarUrl,
       role: user.role,
       hasProfile: Boolean(user.profile)
     };
@@ -150,6 +167,10 @@ export class PrismaIdentityRepository implements IdentityRepository {
         id: true,
         clerkUserId: true,
         email: true,
+        firstName: true,
+        lastName: true,
+        fullName: true,
+        avatarUrl: true,
         role: true,
         profile: { select: { id: true } }
       }
@@ -163,6 +184,10 @@ export class PrismaIdentityRepository implements IdentityRepository {
       userId: user.id,
       clerkUserId: user.clerkUserId,
       email: user.email,
+      firstName: user.firstName,
+      lastName: user.lastName,
+      fullName: user.fullName,
+      avatarUrl: user.avatarUrl,
       role: user.role,
       hasProfile: Boolean(user.profile)
     };
@@ -446,17 +471,58 @@ export class PrismaIdentityRepository implements IdentityRepository {
   }
 
   public async upsertUserFromClerk(input: ClerkSyncUserInput): Promise<void> {
+    const updateData: Prisma.UserUpdateInput = {
+      email: input.email,
+      ...(input.firstName !== undefined ? { firstName: input.firstName } : {}),
+      ...(input.lastName !== undefined ? { lastName: input.lastName } : {}),
+      ...(input.fullName !== undefined ? { fullName: input.fullName } : {}),
+      ...(input.avatarUrl !== undefined ? { avatarUrl: input.avatarUrl } : {})
+    };
+
+    const createData: Prisma.UserCreateInput = {
+      clerkUserId: input.clerkUserId,
+      email: input.email,
+      ...(input.firstName !== undefined ? { firstName: input.firstName } : {}),
+      ...(input.lastName !== undefined ? { lastName: input.lastName } : {}),
+      ...(input.fullName !== undefined ? { fullName: input.fullName } : {}),
+      ...(input.avatarUrl !== undefined ? { avatarUrl: input.avatarUrl } : {})
+    };
+
     await this.prisma.user.upsert({
       where: {
         clerkUserId: input.clerkUserId
       },
-      update: {
-        email: input.email
-      },
-      create: {
-        clerkUserId: input.clerkUserId,
-        email: input.email
-      }
+      update: updateData,
+      create: createData
+    });
+  }
+
+  public async updateClerkProfileFields(
+    userId: string,
+    input: ClerkProfileFieldsUpdate
+  ): Promise<void> {
+    const data: Prisma.UserUpdateInput = {};
+
+    if (input.firstName !== undefined) {
+      data.firstName = input.firstName;
+    }
+    if (input.lastName !== undefined) {
+      data.lastName = input.lastName;
+    }
+    if (input.fullName !== undefined) {
+      data.fullName = input.fullName;
+    }
+    if (input.avatarUrl !== undefined) {
+      data.avatarUrl = input.avatarUrl;
+    }
+
+    if (Object.keys(data).length === 0) {
+      return;
+    }
+
+    await this.prisma.user.update({
+      where: { id: userId },
+      data
     });
   }
 

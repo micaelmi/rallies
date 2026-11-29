@@ -1,12 +1,38 @@
 import { AppError } from "../../shared/errors/app-error.js";
 import { mapPrismaError } from "../../infra/database/prisma-errors.js";
 import type {
+  ClerkProfileFieldsUpdate,
   ClerkSyncUserInput,
   CreateIdentityProfileInput,
   IdentityProfileListQuery,
   IdentityRepository,
+  SyncCurrentIdentityInput,
   UpdateIdentityProfileInput
 } from "./identity.types.js";
+
+export type ClerkUserSyncProfile = {
+  email: string | null;
+  firstName?: string | null | undefined;
+  lastName?: string | null | undefined;
+  fullName?: string | null | undefined;
+  avatarUrl?: string | null | undefined;
+};
+
+export const normalizeClerkFullName = (
+  firstName?: string | null,
+  lastName?: string | null,
+  fullName?: string | null
+): string | null => {
+  const explicit = fullName?.trim();
+  if (explicit) {
+    return explicit;
+  }
+  const combined = [firstName?.trim(), lastName?.trim()]
+    .filter(Boolean)
+    .join(" ")
+    .trim();
+  return combined || null;
+};
 
 export class IdentityService {
   public constructor(private readonly identityRepository: IdentityRepository) {}
@@ -158,12 +184,36 @@ export class IdentityService {
 
   public async getOrSyncUserByClerkId(
     clerkUserId: string,
-    fetchEmail: () => Promise<string | null>
+    fetchClerkUser: () => Promise<string | ClerkUserSyncProfile | null>
   ): Promise<{ userId: string; clerkUserId: string; role: "USER" | "PLATFORM_ADMIN" }> {
     const existingUser =
       await this.identityRepository.findUserByClerkUserId(clerkUserId);
 
     if (existingUser) {
+      // Backfill Clerk display name / avatar once for accounts created prior to sync support
+      if (existingUser.fullName === null && existingUser.avatarUrl === null) {
+        try {
+          const fetched = await fetchClerkUser();
+          if (fetched && typeof fetched === "object") {
+            const normalizedFull = normalizeClerkFullName(
+              fetched.firstName,
+              fetched.lastName,
+              fetched.fullName
+            );
+            if (normalizedFull || fetched.avatarUrl) {
+              await this.identityRepository.updateClerkProfileFields(existingUser.userId, {
+                firstName: fetched.firstName ?? null,
+                lastName: fetched.lastName ?? null,
+                fullName: normalizedFull,
+                avatarUrl: fetched.avatarUrl ?? null
+              });
+            }
+          }
+        } catch {
+          // Best-effort backfill: never block request authentication
+        }
+      }
+
       return {
         userId: existingUser.userId,
         clerkUserId: existingUser.clerkUserId,
@@ -171,7 +221,8 @@ export class IdentityService {
       };
     }
 
-    const email = await fetchEmail();
+    const fetched = await fetchClerkUser();
+    const email = typeof fetched === "string" ? fetched : (fetched?.email ?? null);
 
     if (!email) {
       throw new AppError({
@@ -181,11 +232,24 @@ export class IdentityService {
       });
     }
 
+    const syncInput: ClerkSyncUserInput =
+      typeof fetched === "object" && fetched !== null
+        ? {
+            clerkUserId,
+            email,
+            firstName: fetched.firstName ?? null,
+            lastName: fetched.lastName ?? null,
+            fullName: normalizeClerkFullName(
+              fetched.firstName,
+              fetched.lastName,
+              fetched.fullName
+            ),
+            avatarUrl: fetched.avatarUrl ?? null
+          }
+        : { clerkUserId, email };
+
     try {
-      await this.identityRepository.upsertUserFromClerk({
-        clerkUserId,
-        email
-      });
+      await this.identityRepository.upsertUserFromClerk(syncInput);
     } catch (error) {
       mapPrismaError(error);
     }
@@ -223,8 +287,67 @@ export class IdentityService {
       userId: user.userId,
       clerkUserId: user.clerkUserId,
       email: user.email,
-      role: user.role ?? "USER"
+      role: user.role ?? "USER",
+      firstName: user.firstName ?? null,
+      lastName: user.lastName ?? null,
+      fullName: user.fullName ?? null,
+      avatarUrl: user.avatarUrl ?? null
     };
+  }
+
+  public async syncCurrentUserProfile(
+    userId: string,
+    input?: SyncCurrentIdentityInput,
+    fetchFromClerk?: (clerkUserId: string) => Promise<ClerkProfileFieldsUpdate | null>
+  ) {
+    const user = await this.identityRepository.findUserById(userId);
+    if (!user) {
+      throw new AppError({
+        code: "IDENTITY_NOT_FOUND",
+        messageKey: "errors.identity.profile_not_found",
+        statusCode: 404,
+        details: { userId }
+      });
+    }
+
+    let clerkSnapshot: ClerkProfileFieldsUpdate | null = null;
+    if (fetchFromClerk) {
+      try {
+        clerkSnapshot = await fetchFromClerk(user.clerkUserId);
+      } catch {
+        clerkSnapshot = null;
+      }
+    }
+
+    const firstName =
+      clerkSnapshot?.firstName !== undefined
+        ? clerkSnapshot.firstName
+        : input?.firstName;
+    const lastName =
+      clerkSnapshot?.lastName !== undefined
+        ? clerkSnapshot.lastName
+        : input?.lastName;
+    const rawFullName =
+      clerkSnapshot?.fullName !== undefined
+        ? clerkSnapshot.fullName
+        : input?.fullName;
+    const fullName =
+      firstName !== undefined || lastName !== undefined || rawFullName !== undefined
+        ? normalizeClerkFullName(firstName ?? null, lastName ?? null, rawFullName ?? null)
+        : undefined;
+    const avatarUrl =
+      clerkSnapshot?.avatarUrl !== undefined
+        ? clerkSnapshot.avatarUrl
+        : input?.avatarUrl;
+
+    await this.identityRepository.updateClerkProfileFields(userId, {
+      ...(firstName !== undefined ? { firstName } : {}),
+      ...(lastName !== undefined ? { lastName } : {}),
+      ...(fullName !== undefined ? { fullName } : {}),
+      ...(avatarUrl !== undefined ? { avatarUrl } : {})
+    });
+
+    return this.getCurrentUser(userId);
   }
 
   public async deleteUserSyncedFromClerk(clerkUserId: string) {

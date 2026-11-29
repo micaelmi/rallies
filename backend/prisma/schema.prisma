@@ -11,6 +11,48 @@ enum ProfileStatus {
   ACTIVE
 }
 
+enum ProfileVisibility {
+  PUBLIC
+  CLUB_MATES
+}
+
+enum GripStyle {
+  SHAKEHAND
+  PENHOLD_CHINESE
+  PENHOLD_JAPANESE
+}
+
+enum DominantHand {
+  RIGHT
+  LEFT
+  AMBIDEXTROUS
+}
+
+enum PlayStyle {
+  OFFENSIVE
+  ALLROUND
+  DEFENSIVE
+}
+
+enum RatingSystem {
+  CBTM
+  ITTF
+  RATINGS_CENTRAL
+  USATT
+  TTR
+  OTHER
+}
+
+enum ResultPlacement {
+  CHAMPION
+  FINALIST
+  THIRD_PLACE
+  SEMIFINALIST
+  QUARTERFINALIST
+  ROUND_OF_16
+  PARTICIPANT
+}
+
 enum ClubStatus {
   ACTIVE
   INACTIVE
@@ -111,6 +153,10 @@ model User {
   id          String   @id @default(cuid()) @db.VarChar(191)
   clerkUserId String   @unique @db.VarChar(191)
   email       String   @unique @db.VarChar(320)
+  firstName   String?  @db.VarChar(120)
+  lastName    String?  @db.VarChar(120)
+  fullName    String?  @db.VarChar(240)
+  avatarUrl   String?  @db.VarChar(2048)
   role        UserRole @default(USER)
   createdAt   DateTime @default(now()) @db.Timestamp(3)
   updatedAt   DateTime @updatedAt @db.Timestamp(3)
@@ -129,26 +175,84 @@ model User {
   createdSupportTickets  SupportTicket[]     @relation("SupportTicketCreatedBy")
   answeredSupportTickets SupportTicket[]     @relation("SupportTicketAnsweredBy")
   adminAuditLogs         AdminAuditLog[]     @relation("AdminAuditActor")
+  following              UserFollow[]        @relation("UserFollowing")
+  followers              UserFollow[]        @relation("UserFollowers")
+
+  @@index([fullName])
+}
+
+model UserFollow {
+  id          String   @id @default(cuid()) @db.VarChar(191)
+  followerId  String   @db.VarChar(191)
+  followingId String   @db.VarChar(191)
+  createdAt   DateTime @default(now()) @db.Timestamp(3)
+
+  follower  User @relation("UserFollowing", fields: [followerId], references: [id], onDelete: Cascade)
+  following User @relation("UserFollowers", fields: [followingId], references: [id], onDelete: Cascade)
+
+  @@unique([followerId, followingId])
+  @@index([followerId, createdAt])
+  @@index([followingId, createdAt])
 }
 
 model Profile {
-  id              String        @id @default(cuid()) @db.VarChar(191)
-  userId          String        @unique @db.VarChar(191)
-  username        String        @unique @db.VarChar(30)
-  city            String?       @db.VarChar(120)
-  state           String?       @db.VarChar(120)
-  country         String        @db.VarChar(120)
-  instagramUrl    String?       @db.VarChar(2048)
-  description     String?
-  preferredLocale String        @db.VarChar(10)
-  status          ProfileStatus @default(PENDING)
-  createdAt       DateTime      @default(now()) @db.Timestamp(3)
-  updatedAt       DateTime      @updatedAt @db.Timestamp(3)
+  id                        String            @id @default(cuid()) @db.VarChar(191)
+  userId                    String            @unique @db.VarChar(191)
+  username                  String            @unique @db.VarChar(30)
+  city                      String?           @db.VarChar(120)
+  state                     String?           @db.VarChar(120)
+  country                   String            @db.VarChar(120)
+  instagramUrl              String?           @db.VarChar(2048)
+  description               String?
+  preferredLocale           String            @db.VarChar(10)
+  status                    ProfileStatus     @default(PENDING)
+  visibility                ProfileVisibility @default(PUBLIC)
+  gripStyle                 GripStyle?
+  dominantHand              DominantHand?
+  playStyle                 PlayStyle?
+  category                  String?           @db.VarChar(80)
+  hasNoRating               Boolean           @default(false)
+  completionRewardGrantedAt DateTime?         @db.Timestamp(3)
+  createdAt                 DateTime          @default(now()) @db.Timestamp(3)
+  updatedAt                 DateTime          @updatedAt @db.Timestamp(3)
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user        User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  ratings     ProfileRating[]
+  bestResults ProfileResult[]
 
   @@index([country, city])
   @@index([status])
+  @@index([visibility, status])
+}
+
+model ProfileRating {
+  id               String       @id @default(cuid()) @db.VarChar(191)
+  profileId        String       @db.VarChar(191)
+  system           RatingSystem
+  customSystemName String?      @db.VarChar(60)
+  points           Int
+  createdAt        DateTime     @default(now()) @db.Timestamp(3)
+  updatedAt        DateTime     @updatedAt @db.Timestamp(3)
+
+  profile Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@index([profileId])
+}
+
+model ProfileResult {
+  id             String          @id @default(cuid()) @db.VarChar(191)
+  profileId      String          @db.VarChar(191)
+  placement      ResultPlacement
+  tournamentName String          @db.VarChar(160)
+  category       String?         @db.VarChar(80)
+  year           Int
+  count          Int             @default(1)
+  createdAt      DateTime        @default(now()) @db.Timestamp(3)
+  updatedAt      DateTime        @updatedAt @db.Timestamp(3)
+
+  profile Profile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  @@index([profileId])
 }
 
 model Club {

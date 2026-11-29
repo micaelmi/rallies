@@ -2,7 +2,11 @@ import { createClerkClient, verifyToken } from "@clerk/backend";
 import type { FastifyRequest } from "fastify";
 import fp from "fastify-plugin";
 import { PrismaIdentityRepository } from "../modules/identity/identity.repository.js";
-import { IdentityService } from "../modules/identity/identity.service.js";
+import {
+  IdentityService,
+  normalizeClerkFullName,
+  type ClerkUserSyncProfile
+} from "../modules/identity/identity.service.js";
 import { AppError } from "../shared/errors/app-error.js";
 
 export type VerifyAuthTokenFn = (
@@ -14,9 +18,14 @@ export type FetchClerkUserEmailFn = (
   clerkUserId: string
 ) => Promise<string | null>;
 
+export type FetchClerkUserProfileFn = (
+  clerkUserId: string
+) => Promise<ClerkUserSyncProfile | null>;
+
 export type AuthPluginOptions = {
   verifyAuthToken?: VerifyAuthTokenFn;
   fetchClerkUserEmail?: FetchClerkUserEmailFn;
+  fetchClerkUserProfile?: FetchClerkUserProfileFn;
 };
 
 const extractBearerToken = (
@@ -52,23 +61,34 @@ export const authPlugin = fp<AuthPluginOptions>(async (app, opts) => {
   const identityService = new IdentityService(identityRepository);
   const verifyAuthToken = opts.verifyAuthToken ?? defaultVerifyAuthToken;
 
-  const fetchClerkUserEmail: FetchClerkUserEmailFn =
-    opts.fetchClerkUserEmail ??
-    (async (clerkUserId: string) => {
-      const secretKey = app.config?.CLERK_SECRET_KEY;
-      if (!secretKey) {
-        return null;
-      }
+  const fetchClerkUserProfile: FetchClerkUserProfileFn =
+    opts.fetchClerkUserProfile ??
+    (opts.fetchClerkUserEmail
+      ? async (clerkUserId: string) => {
+          const email = await opts.fetchClerkUserEmail!(clerkUserId);
+          return email ? { email } : null;
+        }
+      : async (clerkUserId: string) => {
+          const secretKey = app.config?.CLERK_SECRET_KEY;
+          if (!secretKey) {
+            return null;
+          }
 
-      const clerk = createClerkClient({ secretKey });
-      const user = await clerk.users.getUser(clerkUserId);
-      const primary =
-        user.emailAddresses.find(
-          (entry) => entry.id === user.primaryEmailAddressId
-        ) ?? user.emailAddresses[0];
+          const clerk = createClerkClient({ secretKey });
+          const user = await clerk.users.getUser(clerkUserId);
+          const primary =
+            user.emailAddresses.find(
+              (entry) => entry.id === user.primaryEmailAddressId
+            ) ?? user.emailAddresses[0];
 
-      return primary?.emailAddress ?? null;
-    });
+          return {
+            email: primary?.emailAddress ?? null,
+            firstName: user.firstName ?? null,
+            lastName: user.lastName ?? null,
+            fullName: normalizeClerkFullName(user.firstName, user.lastName, null),
+            avatarUrl: user.imageUrl ?? null
+          };
+        });
 
   const authenticateToken = async (token: string) => {
     const secretKey = app.config?.CLERK_SECRET_KEY;
@@ -105,7 +125,7 @@ export const authPlugin = fp<AuthPluginOptions>(async (app, opts) => {
     }
 
     return identityService.getOrSyncUserByClerkId(clerkUserId, () =>
-      fetchClerkUserEmail(clerkUserId)
+      fetchClerkUserProfile(clerkUserId)
     );
   };
 

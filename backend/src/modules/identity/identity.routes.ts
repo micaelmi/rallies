@@ -1,6 +1,7 @@
+import { createClerkClient } from "@clerk/backend";
 import type { FastifyInstance } from "fastify";
 import { SENSITIVE_RATE_LIMIT } from "../../plugins/rate-limit.js";
-import { IdentityController } from "./identity.controller.js";
+import { IdentityController, type FetchClerkProfileFieldsFn } from "./identity.controller.js";
 import { PrismaIdentityRepository } from "./identity.repository.js";
 import {
   createIdentityProfileRouteSchema,
@@ -8,16 +9,37 @@ import {
   getCurrentIdentityRouteSchema,
   getIdentityProfileRouteSchema,
   listIdentityProfilesRouteSchema,
+  syncCurrentIdentityRouteSchema,
   updateIdentityProfileRouteSchema
 } from "./identity.schemas.js";
-import { IdentityService } from "./identity.service.js";
+import { IdentityService, normalizeClerkFullName } from "./identity.service.js";
+import type { SyncCurrentIdentityInput } from "./identity.types.js";
 
 export const registerIdentityRoutes = async (
   app: FastifyInstance
 ): Promise<void> => {
   const identityRepository = new PrismaIdentityRepository(app.prisma);
   const identityService = new IdentityService(identityRepository);
-  const identityController = new IdentityController(identityService);
+  const fetchClerkProfileFields: FetchClerkProfileFieldsFn | undefined =
+    app.config?.CLERK_SECRET_KEY
+      ? async (clerkUserId: string) => {
+          const clerk = createClerkClient({
+            secretKey: app.config.CLERK_SECRET_KEY!
+          });
+          const user = await clerk.users.getUser(clerkUserId);
+          return {
+            firstName: user.firstName ?? null,
+            lastName: user.lastName ?? null,
+            fullName: normalizeClerkFullName(user.firstName, user.lastName, null),
+            avatarUrl: user.imageUrl ?? null
+          };
+        }
+      : undefined;
+
+  const identityController = new IdentityController(
+    identityService,
+    fetchClerkProfileFields
+  );
 
   app.get(
     "/me",
@@ -26,6 +48,15 @@ export const registerIdentityRoutes = async (
       schema: getCurrentIdentityRouteSchema
     },
     identityController.getCurrentUser
+  );
+
+  app.post<{ Body: SyncCurrentIdentityInput }>(
+    "/me/sync",
+    {
+      preHandler: app.requireAuth,
+      schema: syncCurrentIdentityRouteSchema
+    },
+    identityController.syncCurrentUser
   );
 
   app.post(

@@ -1,6 +1,9 @@
 import { verifyWebhook } from "@clerk/backend/webhooks";
 import { AppError } from "../../shared/errors/app-error.js";
-import type { IdentityService } from "../identity/identity.service.js";
+import {
+  normalizeClerkFullName,
+  type IdentityService
+} from "../identity/identity.service.js";
 import type { ClerkWebhookResult } from "./clerk.types.js";
 
 type VerifyClerkWebhookInput = {
@@ -109,6 +112,12 @@ export class ClerkWebhookService {
       case "user.updated": {
         const email = getPrimaryEmailAddress(event.data);
         const clerkUserId = resolveClerkUserId(event.data);
+        const firstName =
+          typeof event.data.first_name === "string" ? event.data.first_name : null;
+        const lastName =
+          typeof event.data.last_name === "string" ? event.data.last_name : null;
+        const avatarUrl =
+          typeof event.data.image_url === "string" ? event.data.image_url : null;
 
         if (!email || !clerkUserId) {
           return {
@@ -120,7 +129,11 @@ export class ClerkWebhookService {
 
         await this.identityService.syncUserFromClerk({
           clerkUserId,
-          email
+          email,
+          firstName,
+          lastName,
+          fullName: normalizeClerkFullName(firstName, lastName, null),
+          avatarUrl
         });
 
         return {

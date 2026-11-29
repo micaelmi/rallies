@@ -153,11 +153,28 @@ export const deleteIdentityProfileRouteSchema = {
   }
 };
 
+export const syncCurrentIdentityBodySchema = z
+  .object({
+    firstName: z.string().trim().max(120).nullable().optional(),
+    lastName: z.string().trim().max(120).nullable().optional(),
+    fullName: z.string().trim().max(240).nullable().optional(),
+    avatarUrl: z
+      .url({ protocol: /^https?$/ })
+      .max(2048)
+      .nullable()
+      .optional()
+  })
+  .strict();
+
 export const currentIdentityResponseSchema = z.object({
   userId: z.string(),
   clerkUserId: z.string(),
   email: z.email(),
-  role: z.enum(["USER", "PLATFORM_ADMIN"])
+  role: z.enum(["USER", "PLATFORM_ADMIN"]),
+  firstName: z.string().nullable().optional(),
+  lastName: z.string().nullable().optional(),
+  fullName: z.string().nullable().optional(),
+  avatarUrl: z.string().nullable().optional()
 });
 
 export const getCurrentIdentityRouteSchema = {
@@ -169,6 +186,23 @@ export const getCurrentIdentityRouteSchema = {
   summary: "Get current authenticated identity summary and role",
   response: {
     200: currentIdentityResponseSchema,
+    401: errorResponseSchema,
+    404: errorResponseSchema,
+    500: errorResponseSchema
+  }
+};
+
+export const syncCurrentIdentityRouteSchema = {
+  tags: ["identity"],
+  headers: localeHeaderSchema.extend({
+    authorization: z.string().min(1).optional()
+  }),
+  security: [{ bearerAuth: [] }],
+  summary: "Synchronize current user name and avatar from Clerk",
+  body: syncCurrentIdentityBodySchema,
+  response: {
+    200: currentIdentityResponseSchema,
+    400: errorResponseSchema,
     401: errorResponseSchema,
     404: errorResponseSchema,
     500: errorResponseSchema

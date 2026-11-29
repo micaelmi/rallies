@@ -3,6 +3,7 @@ import type { z } from "zod";
 import type {
   createIdentityProfileBodySchema,
   identityProfileListQuerySchema,
+  syncCurrentIdentityBodySchema,
   updateIdentityProfileBodySchema
 } from "./identity.schemas.js";
 
@@ -11,6 +12,8 @@ export type CreateIdentityProfileInput = z.infer<typeof createIdentityProfileBod
 export type UpdateIdentityProfileInput = z.infer<typeof updateIdentityProfileBodySchema>;
 
 export type IdentityProfileListQuery = z.infer<typeof identityProfileListQuerySchema>;
+
+export type SyncCurrentIdentityInput = z.infer<typeof syncCurrentIdentityBodySchema>;
 
 export type IdentityProfile = {
   userId: string;
@@ -48,6 +51,10 @@ export type IdentityUserRecord = {
   userId: string;
   clerkUserId: string;
   email: string;
+  firstName?: string | null | undefined;
+  lastName?: string | null | undefined;
+  fullName?: string | null | undefined;
+  avatarUrl?: string | null | undefined;
   role?: UserRole;
   hasProfile: boolean;
 };
@@ -55,6 +62,17 @@ export type IdentityUserRecord = {
 export type ClerkSyncUserInput = {
   clerkUserId: string;
   email: string;
+  firstName?: string | null | undefined;
+  lastName?: string | null | undefined;
+  fullName?: string | null | undefined;
+  avatarUrl?: string | null | undefined;
+};
+
+export type ClerkProfileFieldsUpdate = {
+  firstName?: string | null | undefined;
+  lastName?: string | null | undefined;
+  fullName?: string | null | undefined;
+  avatarUrl?: string | null | undefined;
 };
 
 export interface IdentityRepository {
@@ -74,5 +92,6 @@ export interface IdentityRepository {
   updateProfile(userId: string, input: UpdateIdentityProfileInput): Promise<IdentityProfile>;
   deleteIdentity(userId: string): Promise<void>;
   upsertUserFromClerk(input: ClerkSyncUserInput): Promise<void>;
+  updateClerkProfileFields(userId: string, input: ClerkProfileFieldsUpdate): Promise<void>;
   deleteUserByClerkUserId(clerkUserId: string): Promise<void>;
 }
