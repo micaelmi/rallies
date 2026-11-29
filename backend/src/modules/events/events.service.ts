@@ -9,6 +9,7 @@ import {
   type CreateEventDraftInput,
   type EventRecord,
   type EventsRepository,
+  type OwnedEventsResponse,
   type SearchEventsFilters,
   type SearchEventsResponse,
   type UpdateEventInput
@@ -34,6 +35,11 @@ export class EventsService {
     requesterUserId?: string
   ): Promise<SearchEventsResponse> {
     return this.eventsRepository.search(filters, requesterUserId);
+  }
+
+  public async listOwnedEvents(ownerId: string): Promise<OwnedEventsResponse> {
+    const items = await this.eventsRepository.listOwned(ownerId);
+    return { items };
   }
 
   public async getEventById(

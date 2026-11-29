@@ -196,6 +196,16 @@ export class PrismaClubsRepository implements ClubsRepository {
     return club ? toClubDetail(club) : null;
   }
 
+  public async listOwnedClubs(ownerId: string): Promise<ClubDetailResponse[]> {
+    const clubs = await this.prisma.club.findMany({
+      where: { ownerId },
+      orderBy: [{ updatedAt: "desc" }],
+      select: clubSelect
+    });
+
+    return clubs.map(toClubDetail);
+  }
+
   public async searchClubs(
     filters: SearchClubsFilters
   ): Promise<SearchClubsResponse> {

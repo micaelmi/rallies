@@ -4,6 +4,7 @@ import type {
   boostEventBodySchema,
   createEventDraftSchema,
   eventRecordSchema,
+  ownedEventsResponseSchema,
   publishEventBodySchema,
   searchEventsQuerySchema,
   searchEventsResponseSchema,
@@ -64,10 +65,12 @@ export type BoostEventInput = z.infer<typeof boostEventBodySchema>;
 export type UpdateEventInput = z.infer<typeof updateEventBodySchema>;
 export type EventRecord = z.infer<typeof eventRecordSchema>;
 export type SearchEventsResponse = z.infer<typeof searchEventsResponseSchema>;
+export type OwnedEventsResponse = z.infer<typeof ownedEventsResponseSchema>;
 
 export interface EventsRepository {
   create(ownerId: string, data: CreateEventDraftInput): Promise<EventRecord>;
   findById(eventId: string): Promise<EventRecord | null>;
+  listOwned(ownerId: string): Promise<EventRecord[]>;
   search(
     filters: SearchEventsFilters,
     requesterUserId?: string

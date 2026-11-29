@@ -57,6 +57,7 @@ const createMockClubsRepository = (): {
 } => ({
   createClub: vi.fn(),
   findClubById: vi.fn(),
+  listOwnedClubs: vi.fn(),
   updateClub: vi.fn(),
   searchClubs: vi.fn(),
   getClubMember: vi.fn(),
@@ -298,5 +299,21 @@ describe("ClubsService", () => {
     await expect(
       service.archiveClub("club_1", { userId: "user_other", role: "USER" })
     ).rejects.toBeInstanceOf(UnauthorizedClubActionError);
+  });
+
+  it("lists all owned clubs across active and inactive statuses", async () => {
+    const repo = createMockClubsRepository();
+    const wallet = createMockWalletService();
+    const activeClub = makeClub({ id: "club_active", status: "ACTIVE" });
+    const inactiveClub = makeClub({ id: "club_inactive", status: "INACTIVE" });
+    const archivedClub = makeClub({ id: "club_archived", status: "ARCHIVED" });
+    repo.listOwnedClubs.mockResolvedValue([activeClub, inactiveClub, archivedClub]);
+
+    const service = new ClubsService(repo, wallet);
+    const result = await service.listOwnedClubs("user_owner");
+
+    expect(repo.listOwnedClubs).toHaveBeenCalledWith("user_owner");
+    expect(result.items).toHaveLength(3);
+    expect(result.items.map((c) => c.status)).toEqual(["ACTIVE", "INACTIVE", "ARCHIVED"]);
   });
 });

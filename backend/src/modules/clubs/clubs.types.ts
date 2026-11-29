@@ -5,6 +5,7 @@ import type {
   clubMemberViewSchema,
   clubSummarySchema,
   createClubRequestSchema,
+  ownedClubsResponseSchema,
   searchClubsQuerySchema,
   searchClubsResponseSchema,
   updateClubBodySchema,
@@ -63,6 +64,7 @@ export type ClubSummary = z.infer<typeof clubSummarySchema>;
 export type ClubMemberView = z.infer<typeof clubMemberViewSchema>;
 export type ClubDetailResponse = z.infer<typeof clubDetailResponseSchema>;
 export type SearchClubsResponse = z.infer<typeof searchClubsResponseSchema>;
+export type OwnedClubsResponse = z.infer<typeof ownedClubsResponseSchema>;
 
 export type CreateClubPersistenceInput = Omit<
   CreateClubInput,
@@ -77,6 +79,7 @@ export interface ClubsRepository {
     data: CreateClubPersistenceInput
   ): Promise<ClubDetailResponse>;
   findClubById(clubId: string): Promise<ClubDetailResponse | null>;
+  listOwnedClubs(ownerId: string): Promise<ClubDetailResponse[]>;
   updateClub(
     clubId: string,
     data: UpdateClubInput

@@ -647,4 +647,53 @@ describe("Events discovery & credit spending integration", () => {
     expect(listRes.statusCode).toBe(200);
     expect(listRes.json().items).toHaveLength(0);
   });
+
+  it("lists both active and inactive events owned by the authenticated user via GET /events/mine", async () => {
+    db.seedWalletBalance("user_1", 100);
+
+    const draftRes = await app.inject({
+      method: "POST",
+      url: "/api/v1/events",
+      headers: { authorization: "Bearer token_user_1" },
+      payload: { ...sampleDraft(), title: "User 1 Draft Event" }
+    });
+    const pubDraftRes = await app.inject({
+      method: "POST",
+      url: "/api/v1/events",
+      headers: { authorization: "Bearer token_user_1" },
+      payload: { ...sampleDraft(), title: "User 1 Published Event" }
+    });
+    await app.inject({
+      method: "POST",
+      url: "/api/v1/events",
+      headers: { authorization: "Bearer token_user_2" },
+      payload: { ...sampleDraft(), title: "User 2 Draft Event" }
+    });
+
+    await app.inject({
+      method: "POST",
+      url: `/api/v1/events/${pubDraftRes.json().id}/publish`,
+      headers: { authorization: "Bearer token_user_1" },
+      payload: { idempotencyKey: "550e8400-e29b-41d4-a716-446655440611" }
+    });
+
+    await app.inject({
+      method: "DELETE",
+      url: `/api/v1/events/${draftRes.json().id}`,
+      headers: { authorization: "Bearer token_user_1" }
+    });
+
+    const mineRes = await app.inject({
+      method: "GET",
+      url: "/api/v1/events/mine",
+      headers: { authorization: "Bearer token_user_1" }
+    });
+    expect(mineRes.statusCode).toBe(200);
+    const mineBody = mineRes.json();
+    expect(mineBody.items).toHaveLength(2);
+    expect(mineBody.items.map((item: { status: string }) => item.status).sort()).toEqual([
+      "ARCHIVED",
+      "PUBLISHED"
+    ]);
+  });
 });

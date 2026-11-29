@@ -91,7 +91,8 @@ export const updateEventBodySchema = z
       .nullable()
       .optional(),
     startDate: z.iso.datetime().optional(),
-    endDate: z.iso.datetime().optional()
+    endDate: z.iso.datetime().optional(),
+    status: z.enum(["DRAFT", "CANCELLED", "ARCHIVED"]).optional()
   })
   .strict()
   .refine((value) => Object.keys(value).length > 0, {
@@ -137,10 +138,26 @@ export const searchEventsResponseSchema = z.object({
   total: z.number().int().nonnegative()
 });
 
+export const ownedEventsResponseSchema = z.object({
+  items: z.array(eventRecordSchema)
+});
+
 const protectedEventsRouteBaseSchema = {
   tags: ["events"],
   headers: eventAuthenticatedHeadersSchema,
   security: [{ bearerAuth: [] }]
+};
+
+export const listOwnedEventsRouteSchema = {
+  ...protectedEventsRouteBaseSchema,
+  summary: "List events created by the authenticated user",
+  description:
+    "Returns all events created by the authenticated user across draft, published, cancelled, and archived statuses.",
+  response: {
+    200: ownedEventsResponseSchema,
+    401: errorResponseSchema,
+    500: errorResponseSchema
+  }
 };
 
 export const searchEventsRouteSchema = {

@@ -104,6 +104,16 @@ export class PrismaEventsRepository implements EventsRepository {
     return event ? toEventRecord(event) : null;
   }
 
+  public async listOwned(ownerId: string): Promise<EventRecord[]> {
+    const events = await this.prisma.event.findMany({
+      where: { createdById: ownerId },
+      orderBy: [{ updatedAt: "desc" }],
+      select: eventSelect
+    });
+
+    return events.map(toEventRecord);
+  }
+
   public async search(
     filters: SearchEventsFilters,
     requesterUserId?: string
@@ -188,6 +198,9 @@ export class PrismaEventsRepository implements EventsRepository {
       }
       if (data.endDate !== undefined) {
         updateData.endAt = new Date(data.endDate);
+      }
+      if (data.status !== undefined) {
+        updateData.status = data.status as PrismaEventStatus;
       }
 
       const updated = await this.prisma.event.update({

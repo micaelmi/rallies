@@ -55,6 +55,16 @@ export class ClubsController {
     return reply.status(200).send(result);
   };
 
+  public listOwnedClubs = async (
+    request: FastifyRequest,
+    reply: FastifyReply
+  ) => {
+    const result = await this.clubsService.listOwnedClubs(
+      getAuthenticatedUserId(request)
+    );
+    return reply.status(200).send(result);
+  };
+
   public getClubById = async (request: ClubIdRequest, reply: FastifyReply) => {
     const result = await this.clubsService.getClubById(request.params.id);
     return reply.status(200).send(result);

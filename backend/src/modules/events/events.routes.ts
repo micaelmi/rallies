@@ -8,6 +8,7 @@ import {
   boostEventRouteSchema,
   createEventDraftRouteSchema,
   getEventByIdRouteSchema,
+  listOwnedEventsRouteSchema,
   publishEventRouteSchema,
   searchEventsRouteSchema,
   updateEventRouteSchema
@@ -32,6 +33,15 @@ export const registerEventsRoutes = async (
       schema: searchEventsRouteSchema
     },
     eventsController.searchEvents
+  );
+
+  app.get(
+    "/mine",
+    {
+      preHandler: app.requireAuth,
+      schema: listOwnedEventsRouteSchema
+    },
+    eventsController.listOwnedEvents
   );
 
   app.get<{ Params: { id: string } }>(

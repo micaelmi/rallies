@@ -8,6 +8,7 @@ import {
   createClubRouteSchema,
   getClubByIdRouteSchema,
   joinClubRouteSchema,
+  listOwnedClubsRouteSchema,
   searchClubsRouteSchema,
   updateClubMemberRouteSchema,
   updateClubRouteSchema
@@ -29,6 +30,15 @@ export const registerClubsRoutes = async (
       schema: searchClubsRouteSchema
     },
     clubsController.searchClubs
+  );
+
+  app.get(
+    "/mine",
+    {
+      preHandler: app.requireAuth,
+      schema: listOwnedClubsRouteSchema
+    },
+    clubsController.listOwnedClubs
   );
 
   app.get(

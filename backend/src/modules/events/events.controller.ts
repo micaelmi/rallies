@@ -64,6 +64,16 @@ export class EventsController {
     return reply.status(200).send(result);
   };
 
+  public listOwnedEvents = async (
+    request: FastifyRequest,
+    reply: FastifyReply
+  ) => {
+    const result = await this.eventsService.listOwnedEvents(
+      getAuthenticatedUserId(request)
+    );
+    return reply.status(200).send(result);
+  };
+
   public getEventById = async (
     request: EventIdRequest,
     reply: FastifyReply

@@ -152,10 +152,26 @@ export const searchClubsResponseSchema = z.object({
   total: z.number().int().nonnegative()
 });
 
+export const ownedClubsResponseSchema = z.object({
+  items: z.array(clubDetailResponseSchema)
+});
+
 const protectedClubsRouteBaseSchema = {
   tags: ["clubs"],
   headers: clubAuthenticatedHeadersSchema,
   security: [{ bearerAuth: [] }]
+};
+
+export const listOwnedClubsRouteSchema = {
+  ...protectedClubsRouteBaseSchema,
+  summary: "List clubs owned by the authenticated user",
+  description:
+    "Returns all clubs created/owned by the authenticated user across active and inactive statuses.",
+  response: {
+    200: ownedClubsResponseSchema,
+    401: errorResponseSchema,
+    500: errorResponseSchema
+  }
 };
 
 export const searchClubsRouteSchema = {

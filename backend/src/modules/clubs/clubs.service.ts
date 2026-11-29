@@ -10,6 +10,7 @@ import {
   type ClubMemberView,
   type ClubsRepository,
   type CreateClubInput,
+  type OwnedClubsResponse,
   type SearchClubsFilters,
   type SearchClubsResponse,
   type UpdateClubInput,
@@ -60,6 +61,11 @@ export class ClubsService {
     filters: SearchClubsFilters
   ): Promise<SearchClubsResponse> {
     return this.clubsRepository.searchClubs(filters);
+  }
+
+  public async listOwnedClubs(ownerId: string): Promise<OwnedClubsResponse> {
+    const items = await this.clubsRepository.listOwnedClubs(ownerId);
+    return { items };
   }
 
   public async getClubById(clubId: string): Promise<ClubDetailResponse> {
