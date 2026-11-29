@@ -83,7 +83,24 @@
     "viewPublicProfile": "View Public Profile",
     "myProfile": "My Profile Settings",
     "browseClubs": "Browse Clubs",
-    "browseEvents": "Browse Events"
+    "browseEvents": "Browse Events",
+    "locationLabel": "Preferred area / location",
+    "locationPlaceholder": "Filter events and clubs by city, state, or country...",
+    "locationSavedHint": "Saved in this browser for your next visit",
+    "clearLocation": "Clear",
+    "eventsTitle": "Events near you",
+    "eventsSubtitle": "Upcoming tournaments and open sessions.",
+    "seeAllEvents": "See all events",
+    "eventsEmpty": "No upcoming events match your area right now.",
+    "clubsTitle": "Clubs to explore",
+    "clubsSubtitle": "Active table tennis clubs and communities.",
+    "seeAllClubs": "See all clubs",
+    "clubsEmpty": "No clubs match your area right now.",
+    "scoreboardEyebrow": "Match tools",
+    "scoreboardTitle": "Start a live scoreboard session",
+    "scoreboardDescription": "Keep score for singles or doubles, share a live broadcast link, and save finished matches straight to your history.",
+    "openScoreboard": "Open Scoreboard",
+    "viewHistory": "Match History"
   },
   "placeholders": {
     "profilesIndex": {

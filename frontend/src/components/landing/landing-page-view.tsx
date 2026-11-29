@@ -6,7 +6,6 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { FreeScoreboardDemo } from "./free-scoreboard-demo";
-import { RacketBounceAnimation } from "./racket-bounce-animation";
 
 export type LandingEventItem = {
   id: string;
@@ -86,9 +85,18 @@ export async function LandingPageView({ locale, events, clubs }: LandingPageView
             </div>
           </div>
 
-          {/* 2D Racket & Bouncing Ball Animation + Floating Feature Badges */}
+          {/* Pingo Mascot Hero Visual + Floating Feature Badges */}
           <div className="relative flex min-h-[320px] items-center justify-center sm:min-h-[360px]">
-            <RacketBounceAnimation />
+            <div
+              data-testid="landing-hero-mascot"
+              className="relative flex h-64 w-64 items-center justify-center rounded-full border border-sky-400/20 bg-gradient-to-br from-sky-500/15 via-emerald-500/10 to-transparent shadow-2xl shadow-sky-950/50 sm:h-72 sm:w-72"
+            >
+              <img
+                src="/mascot-1.svg"
+                alt="Pingo — Rallies table tennis mascot"
+                className="relative h-56 w-56 object-contain drop-shadow-2xl sm:h-64 sm:w-64"
+              />
+            </div>
 
             {/* Floating badge: Clubs */}
             <div className="animate-rallies-float absolute left-0 top-3 rounded-full border border-border bg-background/90 px-3.5 py-1.5 text-xs font-medium text-foreground shadow-md backdrop-blur sm:left-2">

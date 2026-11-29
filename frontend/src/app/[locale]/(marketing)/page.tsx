@@ -1,3 +1,5 @@
+import { auth } from "@clerk/nextjs/server";
+import { redirect } from "next/navigation";
 import { setRequestLocale } from "next-intl/server";
 import { PageFrame } from "@/components/shared/page-frame";
 import {
@@ -6,8 +8,6 @@ import {
   type LandingEventItem
 } from "@/components/landing/landing-page-view";
 import { getApiBaseUrl } from "@/lib/api/config";
-
-export const revalidate = 60;
 
 type LandingPageProps = {
   params: Promise<{
@@ -34,6 +34,13 @@ async function fetchPublicList<T>(path: string, locale: string): Promise<T[]> {
 export default async function LandingPage({ params }: LandingPageProps) {
   const { locale } = await params;
   setRequestLocale(locale);
+
+  if (process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY) {
+    const { userId } = await auth();
+    if (userId) {
+      redirect(`/${locale}/app`);
+    }
+  }
 
   const [events, clubs] = await Promise.all([
     fetchPublicList<LandingEventItem>("/events?page=1&limit=4", locale),

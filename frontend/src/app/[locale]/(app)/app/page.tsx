@@ -1,14 +1,11 @@
 import { Suspense } from "react";
 import { auth } from "@clerk/nextjs/server";
-import { getTranslations } from "next-intl/server";
 import { redirect } from "next/navigation";
-import { Link } from "@/i18n/navigation";
+import { AppDashboardClient } from "@/components/app/app-dashboard-client";
+import type { LandingClubItem, LandingEventItem } from "@/components/landing/landing-page-view";
 import { PageFrame } from "@/components/shared/page-frame";
-import { PlaceholderPage } from "@/components/shared/placeholder-page";
-import { buttonVariants } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { PageCardsSkeleton } from "@/components/ui/skeleton";
 import { getApiBaseUrl } from "@/lib/api/config";
-import { cn } from "@/lib/utils";
 
 type AppHomePageProps = {
   params: Promise<{
@@ -23,86 +20,72 @@ type OwnProfileSummary = {
   state: string | null;
 };
 
-async function AuthenticatedAppHome({ locale }: { locale: string }) {
-  const t = await getTranslations({ locale, namespace: "appHome" });
-
-  if (!process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY) {
-    return (
-      <PlaceholderPage
-        eyebrow="Rallies"
-        title={t("title", { username: "player" })}
-        description={t("description")}
-      />
-    );
-  }
-
-  const { getToken } = await auth.protect();
-  const token = await getToken();
-
-  let profile: OwnProfileSummary | null = null;
-
-  if (token) {
-    const res = await fetch(`${getApiBaseUrl()}/profiles/me`, {
-      headers: {
-        Authorization: `Bearer ${token}`,
-        "x-locale": locale
-      },
+async function fetchPublicDashboardList<T>(path: string): Promise<T[]> {
+  try {
+    const res = await fetch(`${getApiBaseUrl()}${path}`, {
       cache: "no-store"
-    }).catch(() => null);
+    });
+    if (!res.ok) {
+      return [];
+    }
+    const payload = (await res.json()) as { items?: T[] };
+    return Array.isArray(payload.items) ? payload.items : [];
+  } catch {
+    return [];
+  }
+}
 
-    if (res && res.status === 404) {
+async function AuthenticatedAppHome({ locale }: { locale: string }) {
+  let username = "player";
+  let defaultLocation = "";
+
+  if (process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY) {
+    const { getToken } = await auth.protect();
+    const token = await getToken();
+
+    let profile: OwnProfileSummary | null = null;
+
+    if (token) {
+      const res = await fetch(`${getApiBaseUrl()}/profiles/me`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "x-locale": locale
+        },
+        cache: "no-store"
+      }).catch(() => null);
+
+      if (res && res.status === 404) {
+        redirect(`/${locale}/profiles/setup`);
+      }
+
+      if (res && res.ok) {
+        profile = (await res.json()) as OwnProfileSummary;
+      }
+    }
+
+    if (!profile) {
       redirect(`/${locale}/profiles/setup`);
     }
 
-    if (res && res.ok) {
-      profile = (await res.json()) as OwnProfileSummary;
-    }
+    username = profile.username;
+    defaultLocation = [profile.city, profile.state, profile.country]
+      .filter(Boolean)
+      .join(", ");
   }
 
-  if (!profile) {
-    redirect(`/${locale}/profiles/setup`);
-  }
+  const [events, clubs] = await Promise.all([
+    fetchPublicDashboardList<LandingEventItem>("/events?page=1&limit=24"),
+    fetchPublicDashboardList<LandingClubItem>("/clubs?page=1&limit=24")
+  ]);
 
   return (
-    <PageFrame className="py-10">
-      <Card className="p-6 sm:p-10">
-        <p className="font-semibold text-primary text-xs uppercase tracking-[0.2em]">
-          Rallies
-        </p>
-        <h1 className="mt-3 font-bold text-foreground text-3xl tracking-tight">
-          {t("title", { username: profile.username })}
-        </h1>
-        <p className="mt-3 max-w-2xl text-muted-foreground leading-relaxed">
-          {t("description")}
-        </p>
-        <div className="flex flex-wrap gap-3 mt-6">
-          <Link
-            href={`/profiles/${encodeURIComponent(profile.username)}`}
-            className={cn(buttonVariants({ variant: "default" }))}
-          >
-            {t("viewPublicProfile")}
-          </Link>
-          <Link
-            href="/profiles/me"
-            className={cn(buttonVariants({ variant: "outline" }))}
-          >
-            {t("myProfile")}
-          </Link>
-          <Link
-            href="/clubs"
-            className={cn(buttonVariants({ variant: "secondary" }))}
-          >
-            {t("browseClubs")}
-          </Link>
-          <Link
-            href="/events"
-            className={cn(buttonVariants({ variant: "secondary" }))}
-          >
-            {t("browseEvents")}
-          </Link>
-        </div>
-      </Card>
-    </PageFrame>
+    <AppDashboardClient
+      username={username}
+      defaultLocation={defaultLocation}
+      locale={locale}
+      initialEvents={events}
+      initialClubs={clubs}
+    />
   );
 }
 
@@ -110,8 +93,10 @@ export default async function AppHomePage({ params }: AppHomePageProps) {
   const { locale } = await params;
 
   return (
-    <Suspense fallback={null}>
-      <AuthenticatedAppHome locale={locale} />
-    </Suspense>
+    <PageFrame className="py-10">
+      <Suspense fallback={<PageCardsSkeleton />}>
+        <AuthenticatedAppHome locale={locale} />
+      </Suspense>
+    </PageFrame>
   );
 }

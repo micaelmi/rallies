@@ -28,8 +28,10 @@ test.describe.serial("Public Landing Page & Free Scoreboard Demo", () => {
     await expect(navActions.getByRole("link", { name: "Sign up" })).toBeVisible();
     await expect(navActions.getByRole("link", { name: "English" })).toBeVisible();
 
-    // Hero animation and floating "Try it now" scoreboard anchor
-    await expect(page.getByTestId("racket-bounce-animation")).toBeVisible();
+    // Hero mascot image and floating "Try it now" scoreboard anchor
+    const heroMascot = page.getByTestId("landing-hero-mascot");
+    await expect(heroMascot).toBeVisible();
+    await expect(heroMascot.locator("img")).toHaveAttribute("src", "/mascot-1.svg");
     await expect(page.getByTestId("hero-try-scoreboard-link")).toHaveAttribute(
       "href",
       "#free-scoreboard"
@@ -77,5 +79,45 @@ test.describe.serial("Public Landing Page & Free Scoreboard Demo", () => {
     await expect(page.getByTestId("demo-score-value-A")).toHaveText("0");
     await expect(page.getByTestId("demo-score-value-B")).toHaveText("0");
     await expect(page.getByTestId("demo-sets-A")).toHaveText("0");
+  });
+
+  test("renders /app dashboard with Pingo mascots, events & clubs rows, scoreboard link, and browser-persisted location filter", async ({
+    page,
+    request
+  }) => {
+    await request.post(`${MOCK_API_BASE}/e2e/support-admin/reset`);
+    await request.post(`${MOCK_API_BASE}/e2e/auth/state`, {
+      data: { signedIn: true, role: "USER" }
+    });
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto("/en/app");
+
+    const welcomeMascot = page.getByTestId("app-welcome-mascot");
+    await expect(welcomeMascot).toBeVisible();
+    await expect(welcomeMascot).toHaveAttribute("src", "/mascot-4.png");
+
+    await expect(page.getByTestId("app-events-section")).toBeVisible();
+    expect(await page.getByTestId("app-event-card").count()).toBeLessThanOrEqual(4);
+
+    await expect(page.getByTestId("app-clubs-section")).toBeVisible();
+    expect(await page.getByTestId("app-club-card").count()).toBeLessThanOrEqual(4);
+
+    await expect(page.getByTestId("app-scoreboard-section")).toBeVisible();
+    await expect(page.getByTestId("app-scoreboard-mascot")).toBeVisible();
+    await expect(page.getByTestId("app-scoreboard-link")).toHaveAttribute("href", "/en/scoreboard");
+
+    const locationInput = page.getByTestId("app-location-input");
+    await locationInput.fill("São Paulo");
+    await expect(locationInput).toHaveValue("São Paulo");
+
+    await page.reload();
+    await expect(page.getByTestId("app-location-input")).toHaveValue("São Paulo");
+
+    await page.getByTestId("app-location-clear").click();
+    await expect(page.getByTestId("app-location-input")).toHaveValue("");
+
+    await page.reload();
+    await expect(page.getByTestId("app-location-input")).toHaveValue("");
   });
 });

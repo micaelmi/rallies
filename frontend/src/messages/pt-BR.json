@@ -83,7 +83,24 @@
     "viewPublicProfile": "Ver Perfil Público",
     "myProfile": "Meu Perfil",
     "browseClubs": "Explorar Clubes",
-    "browseEvents": "Ver Eventos"
+    "browseEvents": "Ver Eventos",
+    "locationLabel": "Região / localização preferida",
+    "locationPlaceholder": "Filtrar eventos e clubes por cidade, estado ou país...",
+    "locationSavedHint": "Salvo neste navegador para sua próxima visita",
+    "clearLocation": "Limpar",
+    "eventsTitle": "Eventos na sua região",
+    "eventsSubtitle": "Próximos torneios e sessões abertas.",
+    "seeAllEvents": "Ver todos os eventos",
+    "eventsEmpty": "Nenhum evento próximo encontrado para essa região.",
+    "clubsTitle": "Clubes para conhecer",
+    "clubsSubtitle": "Clubes e comunidades ativas de tênis de mesa.",
+    "seeAllClubs": "Ver todos os clubes",
+    "clubsEmpty": "Nenhum clube encontrado para essa região.",
+    "scoreboardEyebrow": "Ferramentas de partida",
+    "scoreboardTitle": "Inicie um placar ao vivo",
+    "scoreboardDescription": "Marque pontos para simples ou duplas, compartilhe um link ao vivo e salve partidas concluídas no seu histórico.",
+    "openScoreboard": "Abrir Placar",
+    "viewHistory": "Histórico de Partidas"
   },
   "placeholders": {
     "profilesIndex": {
