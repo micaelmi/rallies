@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { auth } from "@clerk/nextjs/server";
+import { auth, currentUser } from "@clerk/nextjs/server";
 import { redirect } from "next/navigation";
 import { AppDashboardClient } from "@/components/app/app-dashboard-client";
 import type { LandingClubItem, LandingEventItem } from "@/components/landing/landing-page-view";
@@ -37,11 +37,15 @@ async function fetchPublicDashboardList<T>(path: string): Promise<T[]> {
 
 async function AuthenticatedAppHome({ locale }: { locale: string }) {
   let username = "player";
+  let firstName = "Player";
   let defaultLocation = "";
 
   if (process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY) {
     const { getToken } = await auth.protect();
-    const token = await getToken();
+    const [token, clerkUser] = await Promise.all([
+      getToken(),
+      currentUser().catch(() => null)
+    ]);
 
     let profile: OwnProfileSummary | null = null;
 
@@ -68,6 +72,7 @@ async function AuthenticatedAppHome({ locale }: { locale: string }) {
     }
 
     username = profile.username;
+    firstName = clerkUser?.firstName?.trim() || profile.username;
     defaultLocation = [profile.city, profile.state, profile.country]
       .filter(Boolean)
       .join(", ");
@@ -81,6 +86,7 @@ async function AuthenticatedAppHome({ locale }: { locale: string }) {
   return (
     <AppDashboardClient
       username={username}
+      firstName={firstName}
       defaultLocation={defaultLocation}
       locale={locale}
       initialEvents={events}

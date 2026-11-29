@@ -15,6 +15,7 @@ const PREFERRED_LOCATION_STORAGE_KEY = "rallies:preferred-location";
 
 type AppDashboardClientProps = {
   username: string;
+  firstName?: string;
   defaultLocation: string;
   locale: string;
   initialEvents: LandingEventItem[];
@@ -47,6 +48,7 @@ function matchesLocationFilter(
 
 export function AppDashboardClient({
   username,
+  firstName,
   defaultLocation,
   locale,
   initialEvents,
@@ -54,6 +56,7 @@ export function AppDashboardClient({
 }: AppDashboardClientProps) {
   const t = useTranslations("appHome");
   const tLanding = useTranslations("landing");
+  const displayName = firstName?.trim() || username;
 
   const [preferredLocation, setPreferredLocation] = useState(defaultLocation);
 
@@ -112,7 +115,7 @@ export function AppDashboardClient({
               Rallies
             </p>
             <h1 className="mt-3 font-bold text-foreground text-3xl tracking-tight sm:text-4xl">
-              {t("title", { username })}
+              {t("title", { name: displayName, username: displayName })}
             </h1>
             <p className="mt-3 max-w-2xl text-muted-foreground leading-relaxed">
               {t("description")}
