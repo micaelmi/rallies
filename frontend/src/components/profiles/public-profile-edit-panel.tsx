@@ -7,7 +7,8 @@ import { useRouter } from "@/i18n/navigation";
 import { useOptionalAuthToken } from "@/components/shared/client-auth-token";
 import { Button } from "@/components/ui/button";
 import { getApiBaseUrl } from "@/lib/api/config";
-import { ProfileEditForm, type EditableProfileData } from "./profile-edit-form";
+import { ProfileEditForm } from "./profile-edit-form";
+import type { EditableProfileData } from "./profile-types";
 
 type PublicProfileEditPanelProps = {
   profile: EditableProfileData;

@@ -80,14 +80,23 @@ describe("OpenAPI & Swagger contract verification", () => {
 
     const paths = spec.paths ?? {};
     expect(paths["/api/v1/identity/me"]?.get).toBeDefined();
+    expect(paths["/api/v1/identity/me/sync"]?.post).toBeDefined();
+    expect(paths["/api/v1/profiles"]?.get).toBeDefined();
     expect(paths["/api/v1/profiles"]?.post).toBeDefined();
+    expect(paths["/api/v1/profiles/username-availability"]?.get).toBeDefined();
     expect(paths["/api/v1/profiles/me"]?.get).toBeDefined();
     expect(paths["/api/v1/profiles/me"]?.put).toBeDefined();
     expect(paths["/api/v1/profiles/me"]?.patch).toBeDefined();
+    expect(paths["/api/v1/profiles/me/followers/{username}"]?.delete).toBeDefined();
     expect(paths["/api/v1/profiles/{username}"]?.get).toBeDefined();
+    expect(paths["/api/v1/profiles/{username}/follow"]?.post).toBeDefined();
+    expect(paths["/api/v1/profiles/{username}/follow"]?.delete).toBeDefined();
+    expect(paths["/api/v1/profiles/{username}/followers"]?.get).toBeDefined();
+    expect(paths["/api/v1/profiles/{username}/following"]?.get).toBeDefined();
     expect(
       paths["/api/v1/clubs/"]?.get ?? paths["/api/v1/clubs"]?.get
     ).toBeDefined();
+    expect(paths["/api/v1/clubs/mine"]?.get).toBeDefined();
     expect(
       paths["/api/v1/clubs/"]?.post ?? paths["/api/v1/clubs"]?.post
     ).toBeDefined();
@@ -97,6 +106,7 @@ describe("OpenAPI & Swagger contract verification", () => {
     expect(
       paths["/api/v1/events/"]?.get ?? paths["/api/v1/events"]?.get
     ).toBeDefined();
+    expect(paths["/api/v1/events/mine"]?.get).toBeDefined();
     expect(
       paths["/api/v1/events/"]?.post ?? paths["/api/v1/events"]?.post
     ).toBeDefined();
@@ -199,19 +209,33 @@ describe("OpenAPI & Swagger contract verification", () => {
         ?.content?.["application/json"]?.schema?.properties ?? {};
 
     expect(Object.keys(publicResponseProps).sort()).toEqual([
+      "avatarUrl",
+      "bestResults",
+      "category",
       "city",
       "country",
       "createdAt",
       "description",
+      "dominantHand",
+      "followersCount",
+      "followingCount",
+      "fullName",
+      "gripStyle",
+      "hasNoRating",
       "instagramUrl",
+      "isFollowing",
+      "playStyle",
+      "ratings",
       "state",
       "updatedAt",
-      "username"
+      "username",
+      "visibility"
     ]);
     expect(publicResponseProps).not.toHaveProperty("userId");
     expect(publicResponseProps).not.toHaveProperty("preferredLocale");
     expect(publicResponseProps).not.toHaveProperty("status");
     expect(publicResponseProps).not.toHaveProperty("address");
+    expect(publicResponseProps).not.toHaveProperty("completionRewardGrantedAt");
   });
 
   it("serves OpenAPI JSON and Swagger UI from /docs", async () => {

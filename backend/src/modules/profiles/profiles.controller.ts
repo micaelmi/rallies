@@ -5,7 +5,9 @@ import type {
   CreateProfileInput,
   ProfileAuthenticatedHeaders,
   PublicProfileParams,
-  UpdateProfileInput
+  SearchPublicProfilesQuery,
+  UpdateProfileInput,
+  UsernameAvailabilityQuery
 } from "./profiles.types.js";
 
 type AuthenticatedProfileRequest = FastifyRequest<{
@@ -29,7 +31,17 @@ type UpdateProfileByUsernameRequest = FastifyRequest<{
 }>;
 
 type PublicProfileRequest = FastifyRequest<{
+  Headers: ProfileAuthenticatedHeaders;
   Params: PublicProfileParams;
+}>;
+
+type SearchProfilesRequest = FastifyRequest<{
+  Querystring: SearchPublicProfilesQuery;
+}>;
+
+type UsernameAvailabilityRequest = FastifyRequest<{
+  Headers: ProfileAuthenticatedHeaders;
+  Querystring: UsernameAvailabilityQuery;
 }>;
 
 const getAuthenticatedUserId = (
@@ -108,7 +120,103 @@ export class ProfilesController {
     reply: FastifyReply
   ) => {
     const result = await this.profilesService.getPublicProfileByUsername(
-      request.params.username
+      request.params.username,
+      {
+        userId: request.authUser?.userId,
+        role: request.authUser?.role
+      }
+    );
+
+    return reply.status(200).send(result);
+  };
+
+  public searchPublicProfiles = async (
+    request: SearchProfilesRequest,
+    reply: FastifyReply
+  ) => {
+    const result = await this.profilesService.searchPublicProfiles(
+      request.query
+    );
+
+    return reply.status(200).send(result);
+  };
+
+  public checkUsernameAvailability = async (
+    request: UsernameAvailabilityRequest,
+    reply: FastifyReply
+  ) => {
+    const result = await this.profilesService.checkUsernameAvailability(
+      request.query.username,
+      request.authUser?.userId
+    );
+
+    return reply.status(200).send(result);
+  };
+
+  public followProfile = async (
+    request: PublicProfileRequest,
+    reply: FastifyReply
+  ) => {
+    const result = await this.profilesService.followProfile(
+      request.params.username,
+      {
+        userId: getAuthenticatedUserId(request),
+        role: request.authUser?.role
+      }
+    );
+
+    return reply.status(200).send(result);
+  };
+
+  public unfollowProfile = async (
+    request: PublicProfileRequest,
+    reply: FastifyReply
+  ) => {
+    const result = await this.profilesService.unfollowProfile(
+      request.params.username,
+      getAuthenticatedUserId(request)
+    );
+
+    return reply.status(200).send(result);
+  };
+
+  public removeFollower = async (
+    request: PublicProfileRequest,
+    reply: FastifyReply
+  ) => {
+    const result = await this.profilesService.removeFollower(
+      request.params.username,
+      getAuthenticatedUserId(request)
+    );
+
+    return reply.status(200).send(result);
+  };
+
+  public listFollowers = async (
+    request: PublicProfileRequest,
+    reply: FastifyReply
+  ) => {
+    const result = await this.profilesService.listProfileFollowers(
+      request.params.username,
+      {
+        userId: request.authUser?.userId,
+        role: request.authUser?.role
+      }
+    );
+
+    return reply.status(200).send(result);
+  };
+
+  public listFollowing = async (
+    request: PublicProfileRequest,
+    reply: FastifyReply
+  ) => {
+    const result = await this.profilesService.listProfileFollowing(
+      request.params.username,
+      {
+        userId: request.authUser?.userId,
+        role: request.authUser?.role
+      }
     );
 
     return reply.status(200).send(result);

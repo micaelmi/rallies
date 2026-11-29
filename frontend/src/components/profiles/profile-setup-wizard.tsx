@@ -20,10 +20,25 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { getApiBaseUrl } from "@/lib/api/config";
+import { WALLET_UPDATED_EVENT } from "@/components/wallet/wallet-balance-badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
+import {
+  CATEGORY_PRESETS_BY_LOCALE,
+  DOMINANT_HANDS,
+  GRIP_STYLES,
+  PLAY_STYLES,
+  PROFILE_VISIBILITIES,
+  RATING_SYSTEMS,
+  type DominantHand,
+  type GripStyle,
+  type OwnProfileData,
+  type PlayStyle,
+  type ProfileVisibility,
+  type RatingSystem
+} from "./profile-types";
 
 const InstagramIcon = ({ className }: { className?: string }) => (
   <svg
@@ -44,10 +59,6 @@ const InstagramIcon = ({ className }: { className?: string }) => (
 
 type SetupStep = 1 | 2 | 3;
 
-type GripStyle = "shakehand" | "penhold_traditional" | "penhold_modern" | "seemiller" | "";
-type DominantHand = "right" | "left" | "ambidextrous" | "";
-type RatingLevel = "beginner" | "intermediate" | "advanced" | "pro" | "";
-
 interface ProfileSetupWizardProps {
   userId?: string;
 }
@@ -58,6 +69,8 @@ const ProfileSetupWizardInner: React.FC<
   ProfileSetupWizardProps & { getToken?: () => Promise<string | null> }
 > = ({ userId, getToken }) => {
   const t = useTranslations("profiles.setup");
+  const tEnums = useTranslations("profiles.enums");
+  const tMe = useTranslations("profiles.me");
   const locale = useLocale();
   const router = useRouter();
 
@@ -67,9 +80,14 @@ const ProfileSetupWizardInner: React.FC<
   // Form State
   const [username, setUsername] = useState("");
   const [displayName, setDisplayName] = useState("");
-  const [gripStyle, setGripStyle] = useState<GripStyle>("");
-  const [dominantHand, setDominantHand] = useState<DominantHand>("");
-  const [ratingLevel, setRatingLevel] = useState<RatingLevel>("");
+  const [visibility, setVisibility] = useState<ProfileVisibility>("PUBLIC");
+  const [gripStyle, setGripStyle] = useState<GripStyle | "">("");
+  const [dominantHand, setDominantHand] = useState<DominantHand | "">("");
+  const [playStyle, setPlayStyle] = useState<PlayStyle | "">("");
+  const [category, setCategory] = useState("");
+  const [hasNoRating, setHasNoRating] = useState(false);
+  const [ratingSystem, setRatingSystem] = useState<RatingSystem>("CBTM");
+  const [ratingPoints, setRatingPoints] = useState<string>("");
   const [bio, setBio] = useState("");
   const [instagramUrl, setInstagramUrl] = useState("");
   const [country, setCountry] = useState("Brazil");
@@ -81,6 +99,7 @@ const ProfileSetupWizardInner: React.FC<
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isSuccess, setIsSuccess] = useState(false);
+  const [coinsAwarded, setCoinsAwarded] = useState(0);
 
   // Debounced username checking
   useEffect(() => {
@@ -98,9 +117,12 @@ const ProfileSetupWizardInner: React.FC<
     setUsernameStatus("checking");
     const timer = setTimeout(async () => {
       try {
-        const res = await fetch(`${getApiBaseUrl()}/profiles/${encodeURIComponent(cleanUsername)}`);
-        if (res.status === 200) {
-          setUsernameStatus("taken");
+        const res = await fetch(
+          `${getApiBaseUrl()}/profiles/username-availability?username=${encodeURIComponent(cleanUsername)}`
+        );
+        if (res.ok) {
+          const data = (await res.json()) as { available: boolean };
+          setUsernameStatus(data.available ? "available" : "taken");
         } else {
           setUsernameStatus("available");
         }
@@ -146,23 +168,8 @@ const ProfileSetupWizardInner: React.FC<
     setIsSubmitting(true);
     setSubmitError(null);
 
-    // Format description / sport metadata
-    const sportMetadataTags = [
-      gripStyle ? t(`gripStyles.${gripStyle}`) : null,
-      dominantHand ? t(`dominantHands.${dominantHand}`) : null,
-      ratingLevel ? t(`ratings.${ratingLevel}`) : null
-    ]
-      .filter(Boolean)
-      .join(" | ");
-
-    const fullDescription = [
-      displayName ? `[${displayName}]` : null,
-      sportMetadataTags ? `🏆 ${sportMetadataTags}` : null,
-      bio.trim() ? `\n${bio.trim()}` : null
-    ]
-      .filter(Boolean)
-      .join("\n")
-      .trim();
+    const parsedPoints = Number(ratingPoints);
+    const hasRatingEntry = !hasNoRating && ratingPoints.trim() !== "" && Number.isFinite(parsedPoints) && parsedPoints >= 0;
 
     const payload = {
       username: username.trim(),
@@ -170,8 +177,24 @@ const ProfileSetupWizardInner: React.FC<
       state: stateRegion.trim() || undefined,
       country: country.trim() || "Brazil",
       instagramUrl: instagramUrl.trim() || undefined,
-      description: fullDescription || undefined,
-      preferredLocale: locale === "pt-BR" ? "pt-BR" : "en"
+      description: bio.trim() || undefined,
+      preferredLocale: locale === "pt-BR" ? "pt-BR" : "en",
+      visibility,
+      ...(gripStyle ? { gripStyle } : {}),
+      ...(dominantHand ? { dominantHand } : {}),
+      ...(playStyle ? { playStyle } : {}),
+      ...(category.trim() ? { category: category.trim() } : {}),
+      hasNoRating,
+      ...(hasRatingEntry
+        ? {
+            ratings: [
+              {
+                system: ratingSystem,
+                points: Math.round(parsedPoints)
+              }
+            ]
+          }
+        : {})
     };
 
     try {
@@ -200,6 +223,14 @@ const ProfileSetupWizardInner: React.FC<
         return;
       }
 
+      const created = (await res.json()) as OwnProfileData;
+      if (created.coinsAwardedNow && created.coinsAwardedNow > 0) {
+        setCoinsAwarded(created.coinsAwardedNow);
+        if (typeof window !== "undefined") {
+          window.dispatchEvent(new Event(WALLET_UPDATED_EVENT));
+        }
+      }
+
       setIsSuccess(true);
       setIsSubmitting(false);
     } catch {
@@ -219,6 +250,11 @@ const ProfileSetupWizardInner: React.FC<
             {t("successTitle")}
           </h2>
           <p className="mt-3 text-muted-foreground leading-relaxed">{t("successDescription")}</p>
+          {coinsAwarded > 0 && (
+            <p className="mt-4 rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-2.5 font-medium text-amber-700 text-sm dark:text-amber-300">
+              {tMe("rewardJustAwardedToast")}
+            </p>
+          )}
           <Button
             onClick={() => router.push(`/${locale}/profiles/${username.trim()}`)}
             size="lg"
@@ -231,6 +267,11 @@ const ProfileSetupWizardInner: React.FC<
       </div>
     );
   }
+
+  const categoryPresets =
+    locale === "pt-BR"
+      ? CATEGORY_PRESETS_BY_LOCALE["pt-BR"]
+      : CATEGORY_PRESETS_BY_LOCALE.en;
 
   return (
     <div className="mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 max-w-6xl">
@@ -325,12 +366,17 @@ const ProfileSetupWizardInner: React.FC<
                 displayName={displayName}
                 gripStyle={gripStyle}
                 dominantHand={dominantHand}
-                ratingLevel={ratingLevel}
+                playStyle={playStyle}
+                category={category}
+                hasNoRating={hasNoRating}
+                ratingSystem={ratingSystem}
+                ratingPoints={ratingPoints}
                 bio={bio}
                 country={country}
                 stateRegion={stateRegion}
                 city={city}
                 t={t}
+                tEnums={tEnums}
               />
             </div>
           )}
@@ -429,13 +475,15 @@ const ProfileSetupWizardInner: React.FC<
                       </label>
                       <select
                         value={gripStyle}
-                        onChange={(e) => setGripStyle(e.target.value as GripStyle)}
+                        onChange={(e) => setGripStyle(e.target.value as GripStyle | "")}
                         className="flex bg-background mt-2 px-3 py-2 border border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-ring w-full h-10 text-foreground text-sm transition-colors"
                       >
                         <option value="">{t("gripStylePlaceholder")}</option>
-                        <option value="shakehand">{t("gripStyles.shakehand")}</option>
-                        <option value="penhold_traditional">{t("gripStyles.penhold_traditional")}</option>
-                        <option value="penhold_modern">{t("gripStyles.penhold_modern")}</option>
+                        {GRIP_STYLES.map((style) => (
+                          <option key={style} value={style}>
+                            {tEnums(`gripStyle.${style}`)}
+                          </option>
+                        ))}
                       </select>
                     </div>
 
@@ -445,32 +493,119 @@ const ProfileSetupWizardInner: React.FC<
                       </label>
                       <select
                         value={dominantHand}
-                        onChange={(e) => setDominantHand(e.target.value as DominantHand)}
+                        onChange={(e) => setDominantHand(e.target.value as DominantHand | "")}
                         className="flex bg-background mt-2 px-3 py-2 border border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-ring w-full h-10 text-foreground text-sm transition-colors"
                       >
                         <option value="">--</option>
-                        <option value="right">{t("dominantHands.right")}</option>
-                        <option value="left">{t("dominantHands.left")}</option>
-                        <option value="ambidextrous">{t("dominantHands.ambidextrous")}</option>
+                        {DOMINANT_HANDS.map((hand) => (
+                          <option key={hand} value={hand}>
+                            {tEnums(`dominantHand.${hand}`)}
+                          </option>
+                        ))}
                       </select>
+                    </div>
+
+                    <div>
+                      <label className="block font-medium text-foreground text-sm">
+                        {t("playStyleLabel")}
+                      </label>
+                      <select
+                        value={playStyle}
+                        onChange={(e) => setPlayStyle(e.target.value as PlayStyle | "")}
+                        className="flex bg-background mt-2 px-3 py-2 border border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-ring w-full h-10 text-foreground text-sm transition-colors"
+                      >
+                        <option value="">--</option>
+                        {PLAY_STYLES.map((style) => (
+                          <option key={style} value={style}>
+                            {tEnums(`playStyle.${style}`)}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block font-medium text-foreground text-sm">
+                        {t("categoryLabel")}
+                      </label>
+                      <Input
+                        type="text"
+                        maxLength={80}
+                        list="wizard-category-presets"
+                        value={category}
+                        onChange={(e) => setCategory(e.target.value)}
+                        placeholder={t("categoryPlaceholder")}
+                        className="mt-2"
+                      />
+                      <datalist id="wizard-category-presets">
+                        {categoryPresets.map((preset) => (
+                          <option key={preset} value={preset} />
+                        ))}
+                      </datalist>
                     </div>
                   </div>
 
                   <div>
                     <label className="block font-medium text-foreground text-sm">
-                      {t("ratingLabel")}
+                      {t("visibilityLabel")}
                     </label>
                     <select
-                      value={ratingLevel}
-                      onChange={(e) => setRatingLevel(e.target.value as RatingLevel)}
+                      value={visibility}
+                      onChange={(e) => setVisibility(e.target.value as ProfileVisibility)}
                       className="flex bg-background mt-2 px-3 py-2 border border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-ring w-full h-10 text-foreground text-sm transition-colors"
                     >
-                      <option value="">--</option>
-                      <option value="beginner">{t("ratings.beginner")}</option>
-                      <option value="intermediate">{t("ratings.intermediate")}</option>
-                      <option value="advanced">{t("ratings.advanced")}</option>
-                      <option value="pro">{t("ratings.pro")}</option>
+                      {PROFILE_VISIBILITIES.map((vis) => (
+                        <option key={vis} value={vis}>
+                          {tEnums(`visibility.${vis}`)}
+                        </option>
+                      ))}
                     </select>
+                  </div>
+
+                  <div className="space-y-3">
+                    <label className="flex items-center gap-2.5 text-sm font-medium text-foreground cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={hasNoRating}
+                        onChange={(e) => setHasNoRating(e.target.checked)}
+                        className="h-4 w-4 accent-primary"
+                      />
+                      <span>{t("hasNoRatingLabel")}</span>
+                    </label>
+
+                    {!hasNoRating && (
+                      <div className="gap-4 grid grid-cols-1 sm:grid-cols-2">
+                        <div>
+                          <label className="block font-medium text-foreground text-sm">
+                            {t("ratingSystemLabel")}
+                          </label>
+                          <select
+                            value={ratingSystem}
+                            onChange={(e) => setRatingSystem(e.target.value as RatingSystem)}
+                            className="flex bg-background mt-2 px-3 py-2 border border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-ring w-full h-10 text-foreground text-sm transition-colors"
+                          >
+                            {RATING_SYSTEMS.filter((s) => s !== "OTHER").map((sys) => (
+                              <option key={sys} value={sys}>
+                                {tEnums(`ratingSystem.${sys}`)}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                        <div>
+                          <label className="block font-medium text-foreground text-sm">
+                            {t("ratingPointsLabel")}
+                          </label>
+                          <Input
+                            type="number"
+                            min={0}
+                            max={100000}
+                            value={ratingPoints}
+                            onChange={(e) => setRatingPoints(e.target.value)}
+                            placeholder="e.g. 1650"
+                            className="mt-2"
+                          />
+                        </div>
+                      </div>
+                    )}
                   </div>
 
                   <div>
@@ -631,12 +766,17 @@ const ProfileSetupWizardInner: React.FC<
               displayName={displayName}
               gripStyle={gripStyle}
               dominantHand={dominantHand}
-              ratingLevel={ratingLevel}
+              playStyle={playStyle}
+              category={category}
+              hasNoRating={hasNoRating}
+              ratingSystem={ratingSystem}
+              ratingPoints={ratingPoints}
               bio={bio}
               country={country}
               stateRegion={stateRegion}
               city={city}
               t={t}
+              tEnums={tEnums}
             />
           </div>
         </div>
@@ -648,14 +788,19 @@ const ProfileSetupWizardInner: React.FC<
 interface LiveCardPreviewProps {
   username: string;
   displayName: string;
-  gripStyle: GripStyle;
-  dominantHand: DominantHand;
-  ratingLevel: RatingLevel;
+  gripStyle: GripStyle | "";
+  dominantHand: DominantHand | "";
+  playStyle: PlayStyle | "";
+  category: string;
+  hasNoRating: boolean;
+  ratingSystem: RatingSystem;
+  ratingPoints: string;
   bio: string;
   country: string;
   stateRegion: string;
   city: string;
   t: (key: string) => string;
+  tEnums: (key: string) => string;
 }
 
 const LiveCardPreview: React.FC<LiveCardPreviewProps> = ({
@@ -663,12 +808,17 @@ const LiveCardPreview: React.FC<LiveCardPreviewProps> = ({
   displayName,
   gripStyle,
   dominantHand,
-  ratingLevel,
+  playStyle,
+  category,
+  hasNoRating,
+  ratingSystem,
+  ratingPoints,
   bio,
   country,
   stateRegion,
   city,
-  t
+  t,
+  tEnums
 }) => {
   const cleanUsername = username.trim() || "player_handle";
   const locationStr = [city.trim(), stateRegion.trim(), country.trim()].filter(Boolean).join(", ");
@@ -704,7 +854,7 @@ const LiveCardPreview: React.FC<LiveCardPreviewProps> = ({
       <div className="flex flex-wrap gap-1.5 mt-4">
         {gripStyle ? (
           <Badge variant="default" className="font-medium">
-            {t(`gripStyles.${gripStyle}`)}
+            {tEnums(`gripStyle.${gripStyle}`)}
           </Badge>
         ) : (
           <Badge variant="outline" className="font-normal text-muted-foreground">
@@ -714,7 +864,7 @@ const LiveCardPreview: React.FC<LiveCardPreviewProps> = ({
 
         {dominantHand ? (
           <Badge variant="secondary" className="font-medium">
-            {t(`dominantHands.${dominantHand}`)}
+            {tEnums(`dominantHand.${dominantHand}`)}
           </Badge>
         ) : (
           <Badge variant="outline" className="font-normal text-muted-foreground">
@@ -722,9 +872,25 @@ const LiveCardPreview: React.FC<LiveCardPreviewProps> = ({
           </Badge>
         )}
 
-        {ratingLevel ? (
-          <Badge variant="default" className="bg-warning/15 border-transparent font-medium text-warning">
-            🏆 {t(`ratings.${ratingLevel}`)}
+        {playStyle ? (
+          <Badge variant="outline" className="font-medium">
+            {tEnums(`playStyle.${playStyle}`)}
+          </Badge>
+        ) : null}
+
+        {category.trim() ? (
+          <Badge variant="default" className="font-medium">
+            {category.trim()}
+          </Badge>
+        ) : null}
+
+        {hasNoRating ? (
+          <Badge variant="secondary" className="font-medium">
+            {tEnums("noRatingBadge")}
+          </Badge>
+        ) : ratingPoints.trim() ? (
+          <Badge variant="success" className="font-medium">
+            {tEnums(`ratingSystem.${ratingSystem}`)}: {ratingPoints} pts
           </Badge>
         ) : (
           <Badge variant="outline" className="font-normal text-muted-foreground">

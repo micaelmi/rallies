@@ -1,25 +1,140 @@
 import { AppError } from "../../shared/errors/app-error.js";
-import type {
-  CreateProfileInput,
-  OwnProfile,
-  ProfilesRepository,
-  UpdateProfileInput
+import type { WalletService } from "../wallet/wallet.service.js";
+import { isProfileCardComplete } from "./profiles.repository.js";
+import {
+  PROFILE_COMPLETION_REWARD_COINS,
+  type CreateProfileInput,
+  type FollowListResponse,
+  type FollowMutationResponse,
+  type OwnProfile,
+  type ProfilesRepository,
+  type PublicProfile,
+  type PublicProfileWithOwner,
+  type RemoveFollowerResponse,
+  type SearchPublicProfilesQuery,
+  type SearchPublicProfilesResponse,
+  type UpdateProfileInput,
+  type UsernameAvailabilityResponse
 } from "./profiles.types.js";
 
 const trimOptional = (value?: string | null): string | null | undefined => {
   if (value === undefined) return undefined;
   if (value === null) return null;
-  return value.trim();
+  const trimmed = value.trim();
+  return trimmed ? trimmed : null;
+};
+
+type RequesterActor = {
+  userId?: string | undefined;
+  role?: "USER" | "PLATFORM_ADMIN" | undefined;
 };
 
 export class ProfilesService {
-  public constructor(private readonly profilesRepository: ProfilesRepository) {}
+  public constructor(
+    private readonly profilesRepository: ProfilesRepository,
+    private readonly walletService?: WalletService
+  ) {}
+
+  private async maybeGrantCompletionReward(
+    profile: OwnProfile
+  ): Promise<OwnProfile> {
+    const complete = isProfileCardComplete(profile);
+
+    if (
+      !complete ||
+      profile.completionRewardGrantedAt !== null ||
+      !this.walletService
+    ) {
+      return {
+        ...profile,
+        isPlayerCardComplete: complete,
+        coinsAwardedNow: 0
+      };
+    }
+
+    const mutation = await this.walletService.grantCredits(
+      profile.userId,
+      PROFILE_COMPLETION_REWARD_COINS,
+      "PROFILE_COMPLETION_REWARD",
+      `profile-completion:${profile.userId}`,
+      "Completed player card reward"
+    );
+
+    const marked = await this.profilesRepository.markCompletionRewardGranted(
+      profile.userId,
+      new Date()
+    );
+
+    return {
+      ...marked,
+      isPlayerCardComplete: true,
+      coinsAwardedNow: mutation.alreadyProcessed
+        ? 0
+        : PROFILE_COMPLETION_REWARD_COINS
+    };
+  }
+
+  private async assertCanViewProfile(
+    profile: PublicProfileWithOwner,
+    requester?: RequesterActor
+  ): Promise<void> {
+    if (profile.visibility !== "CLUB_MATES") {
+      return;
+    }
+
+    const isOwner = Boolean(
+      requester?.userId && requester.userId === profile.userId
+    );
+    const isAdmin = requester?.role === "PLATFORM_ADMIN";
+
+    if (isOwner || isAdmin) {
+      return;
+    }
+
+    const isClubMate = requester?.userId
+      ? await this.profilesRepository.areClubMates(
+          requester.userId,
+          profile.userId
+        )
+      : false;
+
+    if (!isClubMate) {
+      throw new AppError({
+        code: "PROFILE_CLUB_MATES_ONLY",
+        messageKey: "errors.profiles.club_mates_only",
+        statusCode: 403,
+        details: { username: profile.username }
+      });
+    }
+  }
+
+  private async requireVisiblePublicProfile(
+    username: string,
+    requester?: RequesterActor
+  ): Promise<PublicProfileWithOwner> {
+    const profile =
+      await this.profilesRepository.findPublicProfileWithOwnerByUsername(
+        username
+      );
+
+    if (!profile) {
+      throw new AppError({
+        code: "PROFILE_NOT_FOUND",
+        messageKey: "errors.profiles.profile_not_found",
+        statusCode: 404,
+        details: { username }
+      });
+    }
+
+    await this.assertCanViewProfile(profile, requester);
+    return profile;
+  }
 
   public async createProfile(
     userId: string,
     input: CreateProfileInput,
     fallbackLocale: string
-  ) {
+  ): Promise<OwnProfile> {
     const user = await this.profilesRepository.findUserById(userId);
 
     if (!user) {
@@ -54,7 +169,7 @@ export class ProfilesService {
       });
     }
 
-    return this.profilesRepository.createProfile(userId, {
+    const created = await this.profilesRepository.createProfile(userId, {
       ...input,
       username: trimmedUsername,
       city: input.city ? input.city.trim() : undefined,
@@ -63,14 +178,24 @@ export class ProfilesService {
       instagramUrl: input.instagramUrl ? input.instagramUrl.trim() : undefined,
       description: input.description ? input.description.trim() : undefined,
       preferredLocale: input.preferredLocale ?? fallbackLocale,
-      status: "ACTIVE"
+      status: "ACTIVE",
+      visibility: input.visibility ?? "PUBLIC",
+      gripStyle: input.gripStyle ?? undefined,
+      dominantHand: input.dominantHand ?? undefined,
+      playStyle: input.playStyle ?? undefined,
+      category: trimOptional(input.category) ?? undefined,
+      hasNoRating: input.hasNoRating ?? false,
+      ratings: input.hasNoRating ? [] : input.ratings,
+      bestResults: input.bestResults
     });
+
+    return this.maybeGrantCompletionReward(created);
   }
 
   private async applyProfileUpdate(
     currentProfile: OwnProfile,
     input: UpdateProfileInput
-  ) {
+  ): Promise<OwnProfile> {
     const trimmedUsername =
       input.username !== undefined ? input.username.trim() : undefined;
 
@@ -94,19 +219,29 @@ export class ProfilesService {
       }
     }
 
-    return this.profilesRepository.updateProfile(currentProfile.userId, {
-      ...input,
-      username: trimmedUsername,
-      city: trimOptional(input.city),
-      state: trimOptional(input.state),
-      country: input.country !== undefined ? input.country.trim() : undefined,
-      instagramUrl: trimOptional(input.instagramUrl),
-      description: trimOptional(input.description),
-      status: currentProfile.status === "PENDING" ? "ACTIVE" : undefined
-    });
+    const updated = await this.profilesRepository.updateProfile(
+      currentProfile.userId,
+      {
+        ...input,
+        username: trimmedUsername,
+        city: trimOptional(input.city),
+        state: trimOptional(input.state),
+        country: input.country !== undefined ? input.country.trim() : undefined,
+        instagramUrl: trimOptional(input.instagramUrl),
+        description: trimOptional(input.description),
+        category: trimOptional(input.category),
+        ratings: input.hasNoRating === true ? [] : input.ratings,
+        status: currentProfile.status === "PENDING" ? "ACTIVE" : undefined
+      }
+    );
+
+    return this.maybeGrantCompletionReward(updated);
   }
 
-  public async updateOwnProfile(userId: string, input: UpdateProfileInput) {
+  public async updateOwnProfile(
+    userId: string,
+    input: UpdateProfileInput
+  ): Promise<OwnProfile> {
     const currentProfile = await this.profilesRepository.findOwnProfileByUserId(
       userId
     );
@@ -127,7 +262,7 @@ export class ProfilesService {
     targetUsername: string,
     input: UpdateProfileInput,
     actor: { userId: string; role?: "USER" | "PLATFORM_ADMIN" | undefined }
-  ) {
+  ): Promise<OwnProfile> {
     const targetProfile = await this.profilesRepository.findProfileByUsername(
       targetUsername
     );
@@ -156,7 +291,7 @@ export class ProfilesService {
     return this.applyProfileUpdate(targetProfile, input);
   }
 
-  public async getOwnProfile(userId: string) {
+  public async getOwnProfile(userId: string): Promise<OwnProfile> {
     const profile = await this.profilesRepository.findOwnProfileByUserId(userId);
 
     if (!profile) {
@@ -171,20 +306,166 @@ export class ProfilesService {
     return profile;
   }
 
-  public async getPublicProfileByUsername(username: string) {
-    const profile = await this.profilesRepository.findPublicProfileByUsername(
-      username
+  public async getPublicProfileByUsername(
+    username: string,
+    requester?: RequesterActor
+  ): Promise<PublicProfile> {
+    const profile = await this.requireVisiblePublicProfile(username, requester);
+
+    const isFollowing =
+      requester?.userId && requester.userId !== profile.userId
+        ? await this.profilesRepository.isFollowingUser(
+            requester.userId,
+            profile.userId
+          )
+        : false;
+
+    const { userId: _userId, ...publicFields } = profile;
+    return {
+      ...publicFields,
+      isFollowing
+    };
+  }
+
+  public async searchPublicProfiles(
+    query: SearchPublicProfilesQuery
+  ): Promise<SearchPublicProfilesResponse> {
+    return this.profilesRepository.searchPublicProfiles(query);
+  }
+
+  public async checkUsernameAvailability(
+    username: string,
+    requesterUserId?: string
+  ): Promise<UsernameAvailabilityResponse> {
+    const normalized = username.trim();
+    const { taken, ownerUserId } =
+      await this.profilesRepository.isUsernameTaken(normalized);
+    const isCurrent = Boolean(requesterUserId && ownerUserId === requesterUserId);
+
+    return {
+      username: normalized,
+      available: !taken || isCurrent,
+      isCurrent
+    };
+  }
+
+  public async followProfile(
+    targetUsername: string,
+    requester: { userId: string; role?: "USER" | "PLATFORM_ADMIN" | undefined }
+  ): Promise<FollowMutationResponse> {
+    const target = await this.requireVisiblePublicProfile(
+      targetUsername,
+      requester
     );
 
-    if (!profile) {
+    if (target.userId === requester.userId) {
+      throw new AppError({
+        code: "CANNOT_FOLLOW_SELF",
+        messageKey: "errors.profiles.cannot_follow_self",
+        statusCode: 400
+      });
+    }
+
+    const counts = await this.profilesRepository.followUser(
+      requester.userId,
+      target.userId
+    );
+
+    return {
+      following: true,
+      ...counts
+    };
+  }
+
+  public async unfollowProfile(
+    targetUsername: string,
+    requesterUserId: string
+  ): Promise<FollowMutationResponse> {
+    const target = await this.profilesRepository.findProfileByUsername(
+      targetUsername
+    );
+
+    if (!target) {
       throw new AppError({
         code: "PROFILE_NOT_FOUND",
         messageKey: "errors.profiles.profile_not_found",
         statusCode: 404,
-        details: { username }
+        details: { username: targetUsername }
       });
     }
 
-    return profile;
+    if (target.userId === requesterUserId) {
+      throw new AppError({
+        code: "CANNOT_FOLLOW_SELF",
+        messageKey: "errors.profiles.cannot_follow_self",
+        statusCode: 400
+      });
+    }
+
+    const counts = await this.profilesRepository.unfollowUser(
+      requesterUserId,
+      target.userId
+    );
+
+    return {
+      following: false,
+      ...counts
+    };
+  }
+
+  public async removeFollower(
+    followerUsername: string,
+    ownerUserId: string
+  ): Promise<RemoveFollowerResponse> {
+    const follower = await this.profilesRepository.findProfileByUsername(
+      followerUsername
+    );
+
+    if (!follower) {
+      throw new AppError({
+        code: "PROFILE_NOT_FOUND",
+        messageKey: "errors.profiles.profile_not_found",
+        statusCode: 404,
+        details: { username: followerUsername }
+      });
+    }
+
+    const counts = await this.profilesRepository.unfollowUser(
+      follower.userId,
+      ownerUserId
+    );
+
+    return {
+      removed: true,
+      ...counts
+    };
+  }
+
+  public async listProfileFollowers(
+    targetUsername: string,
+    requester?: RequesterActor
+  ): Promise<FollowListResponse> {
+    const target = await this.requireVisiblePublicProfile(
+      targetUsername,
+      requester
+    );
+    return this.profilesRepository.listFollowers(
+      target.userId,
+      requester?.userId
+    );
+  }
+
+  public async listProfileFollowing(
+    targetUsername: string,
+    requester?: RequesterActor
+  ): Promise<FollowListResponse> {
+    const target = await this.requireVisiblePublicProfile(
+      targetUsername,
+      requester
+    );
+    return this.profilesRepository.listFollowing(
+      target.userId,
+      requester?.userId
+    );
   }
 }

@@ -1,0 +1,861 @@
+"use client";
+
+import { useEffect, useState, type FormEvent } from "react";
+import {
+  Archive,
+  Calendar,
+  CheckCircle2,
+  ExternalLink,
+  MapPin,
+  Pencil,
+  Save,
+  Users,
+  X
+} from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
+import { Link } from "@/i18n/navigation";
+import { useOptionalAuthToken } from "@/components/shared/client-auth-token";
+import { Badge } from "@/components/ui/badge";
+import { Button, buttonVariants } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle
+} from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { getApiBaseUrl } from "@/lib/api/config";
+import { cn } from "@/lib/utils";
+
+type OwnedClubItem = {
+  id: string;
+  name: string;
+  slug: string;
+  description: string;
+  email: string;
+  phone: string | null;
+  instagramUrl: string | null;
+  country: string;
+  state: string | null;
+  city: string | null;
+  address: string;
+  mapsUrl: string | null;
+  maxMembers: number | null;
+  status: "ACTIVE" | "INACTIVE" | "ARCHIVED";
+  memberCount: number;
+};
+
+type OwnedEventItem = {
+  id: string;
+  clubId: string | null;
+  title: string;
+  description: string;
+  city: string | null;
+  state: string | null;
+  country: string | null;
+  address: string;
+  mapsUrl: string | null;
+  registrationUrl: string | null;
+  startAt: string;
+  endAt: string;
+  status: "DRAFT" | "PUBLISHED" | "CANCELLED" | "ARCHIVED";
+  isBoosted: boolean;
+};
+
+type StatusFilter = "all" | "active" | "inactive";
+
+function toDatetimeLocalValue(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+export function MyCreationsSection() {
+  const t = useTranslations("profiles.me");
+  const tClubs = useTranslations("clubs");
+  const tEvents = useTranslations("events");
+  const locale = useLocale();
+  const getToken = useOptionalAuthToken();
+
+  const [activeTab, setActiveTab] = useState<"clubs" | "events">("clubs");
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
+  const [clubs, setClubs] = useState<OwnedClubItem[]>([]);
+  const [events, setEvents] = useState<OwnedEventItem[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+
+  const [editingClub, setEditingClub] = useState<OwnedClubItem | null>(null);
+  const [editingEvent, setEditingEvent] = useState<OwnedEventItem | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
+  const [bannerMessage, setBannerMessage] = useState<{
+    type: "success" | "error";
+    text: string;
+  } | null>(null);
+
+  // Club editor fields
+  const [clubName, setClubName] = useState("");
+  const [clubEmail, setClubEmail] = useState("");
+  const [clubPhone, setClubPhone] = useState("");
+  const [clubCountry, setClubCountry] = useState("");
+  const [clubState, setClubState] = useState("");
+  const [clubCity, setClubCity] = useState("");
+  const [clubAddress, setClubAddress] = useState("");
+  const [clubDescription, setClubDescription] = useState("");
+  const [clubStatus, setClubStatus] = useState<"ACTIVE" | "INACTIVE" | "ARCHIVED">("ACTIVE");
+
+  // Event editor fields
+  const [eventTitle, setEventTitle] = useState("");
+  const [eventCountry, setEventCountry] = useState("");
+  const [eventState, setEventState] = useState("");
+  const [eventCity, setEventCity] = useState("");
+  const [eventAddress, setEventAddress] = useState("");
+  const [eventDescription, setEventDescription] = useState("");
+  const [eventStartDate, setEventStartDate] = useState("");
+  const [eventEndDate, setEventEndDate] = useState("");
+  const [eventStatus, setEventStatus] = useState<
+    "DRAFT" | "PUBLISHED" | "CANCELLED" | "ARCHIVED"
+  >("DRAFT");
+
+  useEffect(() => {
+    let active = true;
+
+    async function loadOwnedCreations() {
+      try {
+        const token = await getToken();
+        const headers: Record<string, string> = {};
+        if (token) {
+          headers.Authorization = `Bearer ${token}`;
+        }
+
+        const [clubsRes, eventsRes] = await Promise.all([
+          fetch(`${getApiBaseUrl()}/clubs/mine`, { headers, cache: "no-store" }),
+          fetch(`${getApiBaseUrl()}/events/mine`, { headers, cache: "no-store" })
+        ]);
+
+        if (!active) return;
+
+        if (clubsRes.ok) {
+          const clubsPayload = (await clubsRes.json()) as {
+            items?: OwnedClubItem[];
+          };
+          setClubs(clubsPayload.items ?? []);
+        }
+
+        if (eventsRes.ok) {
+          const eventsPayload = (await eventsRes.json()) as {
+            items?: OwnedEventItem[];
+          };
+          setEvents(eventsPayload.items ?? []);
+        }
+      } catch {
+        // Ignore network errors cleanly
+      } finally {
+        if (active) {
+          setIsLoading(false);
+        }
+      }
+    }
+
+    void loadOwnedCreations();
+    return () => {
+      active = false;
+    };
+  }, [getToken]);
+
+  function openClubEditor(club: OwnedClubItem) {
+    setEditingEvent(null);
+    setEditingClub(club);
+    setClubName(club.name);
+    setClubEmail(club.email);
+    setClubPhone(club.phone ?? "");
+    setClubCountry(club.country);
+    setClubState(club.state ?? "");
+    setClubCity(club.city ?? "");
+    setClubAddress(club.address);
+    setClubDescription(club.description);
+    setClubStatus(club.status);
+    setBannerMessage(null);
+  }
+
+  function openEventEditor(item: OwnedEventItem) {
+    setEditingClub(null);
+    setEditingEvent(item);
+    setEventTitle(item.title);
+    setEventCountry(item.country ?? "");
+    setEventState(item.state ?? "");
+    setEventCity(item.city ?? "");
+    setEventAddress(item.address);
+    setEventDescription(item.description);
+    setEventStartDate(toDatetimeLocalValue(item.startAt));
+    setEventEndDate(toDatetimeLocalValue(item.endAt));
+    setEventStatus(item.status);
+    setBannerMessage(null);
+  }
+
+  async function handleSaveClub(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!editingClub) return;
+
+    setIsSaving(true);
+    setBannerMessage(null);
+    try {
+      const token = await getToken();
+      const res = await fetch(
+        `${getApiBaseUrl()}/clubs/${encodeURIComponent(editingClub.id)}`,
+        {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            ...(token ? { Authorization: `Bearer ${token}` } : {})
+          },
+          body: JSON.stringify({
+            name: clubName.trim(),
+            email: clubEmail.trim(),
+            phone: clubPhone.trim() ? clubPhone.trim() : null,
+            country: clubCountry.trim(),
+            state: clubState.trim() ? clubState.trim() : null,
+            city: clubCity.trim() ? clubCity.trim() : null,
+            address: clubAddress.trim(),
+            description: clubDescription.trim(),
+            status: clubStatus
+          })
+        }
+      );
+
+      if (!res.ok) {
+        setBannerMessage({ type: "error", text: t("updateFailedBanner") });
+        return;
+      }
+
+      const updated = (await res.json()) as OwnedClubItem;
+      setClubs((prev) =>
+        prev.map((item) => (item.id === updated.id ? updated : item))
+      );
+      setEditingClub(null);
+      setBannerMessage({ type: "success", text: t("updatedBanner") });
+    } catch {
+      setBannerMessage({ type: "error", text: t("updateFailedBanner") });
+    } finally {
+      setIsSaving(false);
+    }
+  }
+
+  async function handleSaveEvent(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!editingEvent) return;
+
+    setIsSaving(true);
+    setBannerMessage(null);
+    try {
+      const token = await getToken();
+      const payload: Record<string, unknown> = {
+        title: eventTitle.trim(),
+        description: eventDescription.trim(),
+        country: eventCountry.trim() ? eventCountry.trim() : null,
+        state: eventState.trim() ? eventState.trim() : null,
+        city: eventCity.trim() ? eventCity.trim() : null,
+        address: eventAddress.trim(),
+        startDate: new Date(eventStartDate).toISOString(),
+        endDate: new Date(eventEndDate).toISOString()
+      };
+
+      if (
+        eventStatus !== editingEvent.status &&
+        (eventStatus === "DRAFT" ||
+          eventStatus === "CANCELLED" ||
+          eventStatus === "ARCHIVED")
+      ) {
+        payload.status = eventStatus;
+      }
+
+      const res = await fetch(
+        `${getApiBaseUrl()}/events/${encodeURIComponent(editingEvent.id)}`,
+        {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            ...(token ? { Authorization: `Bearer ${token}` } : {})
+          },
+          body: JSON.stringify(payload)
+        }
+      );
+
+      if (!res.ok) {
+        setBannerMessage({ type: "error", text: t("updateFailedBanner") });
+        return;
+      }
+
+      const updated = (await res.json()) as OwnedEventItem;
+      setEvents((prev) =>
+        prev.map((item) => (item.id === updated.id ? updated : item))
+      );
+      setEditingEvent(null);
+      setBannerMessage({ type: "success", text: t("updatedBanner") });
+    } catch {
+      setBannerMessage({ type: "error", text: t("updateFailedBanner") });
+    } finally {
+      setIsSaving(false);
+    }
+  }
+
+  async function handleArchiveEvent(eventId: string) {
+    setBannerMessage(null);
+    try {
+      const token = await getToken();
+      const res = await fetch(
+        `${getApiBaseUrl()}/events/${encodeURIComponent(eventId)}`,
+        {
+          method: "DELETE",
+          headers: {
+            ...(token ? { Authorization: `Bearer ${token}` } : {})
+          }
+        }
+      );
+      if (!res.ok) {
+        setBannerMessage({ type: "error", text: t("updateFailedBanner") });
+        return;
+      }
+      const updated = (await res.json()) as OwnedEventItem;
+      setEvents((prev) =>
+        prev.map((item) => (item.id === updated.id ? updated : item))
+      );
+      if (editingEvent?.id === eventId) {
+        setEditingEvent(null);
+      }
+      setBannerMessage({ type: "success", text: t("updatedBanner") });
+    } catch {
+      setBannerMessage({ type: "error", text: t("updateFailedBanner") });
+    }
+  }
+
+  const filteredClubs = clubs.filter((club) => {
+    if (statusFilter === "active") return club.status === "ACTIVE";
+    if (statusFilter === "inactive") return club.status !== "ACTIVE";
+    return true;
+  });
+
+  const filteredEvents = events.filter((event) => {
+    if (statusFilter === "active") return event.status === "PUBLISHED";
+    if (statusFilter === "inactive") return event.status !== "PUBLISHED";
+    return true;
+  });
+
+  const dateFormatter = new Intl.DateTimeFormat(
+    locale === "pt-BR" ? "pt-BR" : "en-US",
+    { dateStyle: "medium" }
+  );
+
+  return (
+    <Card data-testid="profile-my-creations-section">
+      <CardHeader>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <CardTitle>{t("creationsTitle")}</CardTitle>
+            <CardDescription>{t("creationsDescription")}</CardDescription>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Link
+              href="/clubs"
+              className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
+            >
+              {t("createClubCta")}
+            </Link>
+            <Link
+              href="/events/create"
+              className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
+            >
+              {t("createEventCta")}
+            </Link>
+          </div>
+        </div>
+
+        {/* Tabs & Active/Inactive filter */}
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-4">
+          <div className="flex gap-2">
+            <Button
+              type="button"
+              size="sm"
+              variant={activeTab === "clubs" ? "default" : "outline"}
+              onClick={() => {
+                setActiveTab("clubs");
+                setEditingEvent(null);
+              }}
+              className="gap-1.5"
+              data-testid="creations-tab-clubs"
+            >
+              <Users className="h-4 w-4" />
+              <span>
+                {t("clubsTab")} ({clubs.length})
+              </span>
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant={activeTab === "events" ? "default" : "outline"}
+              onClick={() => {
+                setActiveTab("events");
+                setEditingClub(null);
+              }}
+              className="gap-1.5"
+              data-testid="creations-tab-events"
+            >
+              <Calendar className="h-4 w-4" />
+              <span>
+                {t("eventsTab")} ({events.length})
+              </span>
+            </Button>
+          </div>
+
+          <div className="flex gap-1.5">
+            {(["all", "active", "inactive"] as StatusFilter[]).map((filter) => (
+              <Button
+                key={filter}
+                type="button"
+                size="sm"
+                variant={statusFilter === filter ? "secondary" : "ghost"}
+                onClick={() => setStatusFilter(filter)}
+                data-testid={`creations-filter-${filter}`}
+              >
+                {filter === "all"
+                  ? t("filterAll")
+                  : filter === "active"
+                    ? t("filterActive")
+                    : t("filterInactive")}
+              </Button>
+            ))}
+          </div>
+        </div>
+      </CardHeader>
+
+      <CardContent className="space-y-4">
+        {bannerMessage ? (
+          <div
+            className={cn(
+              "flex items-center gap-2 rounded-lg border px-3 py-2 text-sm",
+              bannerMessage.type === "success"
+                ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                : "border-destructive/40 bg-destructive/10 text-destructive"
+            )}
+          >
+            {bannerMessage.type === "success" && (
+              <CheckCircle2 className="h-4 w-4 shrink-0" />
+            )}
+            <span>{bannerMessage.text}</span>
+          </div>
+        ) : null}
+
+        {isLoading ? (
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="h-28 animate-pulse rounded-xl bg-muted/40" />
+            <div className="h-28 animate-pulse rounded-xl bg-muted/40" />
+          </div>
+        ) : activeTab === "clubs" ? (
+          <>
+            {editingClub ? (
+              <form
+                onSubmit={handleSaveClub}
+                className="space-y-4 rounded-xl border border-primary/30 bg-muted/15 p-4"
+                data-testid="creations-club-edit-form"
+              >
+                <div className="flex items-center justify-between">
+                  <p className="font-semibold text-foreground text-sm">
+                    {t("editItem")}: {editingClub.name}
+                  </p>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setEditingClub(null)}
+                  >
+                    <X className="h-4 w-4" />
+                  </Button>
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <label className="space-y-1">
+                    <span className="font-medium text-xs">{tClubs("nameLabel")}</span>
+                    <Input
+                      required
+                      minLength={2}
+                      value={clubName}
+                      onChange={(e) => setClubName(e.target.value)}
+                    />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="font-medium text-xs">{tClubs("emailLabel")}</span>
+                    <Input
+                      required
+                      type="email"
+                      value={clubEmail}
+                      onChange={(e) => setClubEmail(e.target.value)}
+                    />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="font-medium text-xs">{tClubs("phoneLabel")}</span>
+                    <Input
+                      value={clubPhone}
+                      onChange={(e) => setClubPhone(e.target.value)}
+                    />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="font-medium text-xs">{t("clubStatusLabel")}</span>
+                    <select
+                      value={clubStatus}
+                      onChange={(e) =>
+                        setClubStatus(
+                          e.target.value as "ACTIVE" | "INACTIVE" | "ARCHIVED"
+                        )
+                      }
+                      className="flex h-10 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm"
+                    >
+                      <option value="ACTIVE">ACTIVE</option>
+                      <option value="INACTIVE">INACTIVE</option>
+                      <option value="ARCHIVED">ARCHIVED</option>
+                    </select>
+                  </label>
+                  <label className="space-y-1">
+                    <span className="font-medium text-xs">{tClubs("countryLabel")}</span>
+                    <Input
+                      required
+                      value={clubCountry}
+                      onChange={(e) => setClubCountry(e.target.value)}
+                    />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="font-medium text-xs">{tClubs("stateLabel")}</span>
+                    <Input
+                      value={clubState}
+                      onChange={(e) => setClubState(e.target.value)}
+                    />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="font-medium text-xs">{tClubs("cityLabel")}</span>
+                    <Input
+                      value={clubCity}
+                      onChange={(e) => setClubCity(e.target.value)}
+                    />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="font-medium text-xs">{tClubs("addressLabel")}</span>
+                    <Input
+                      required
+                      value={clubAddress}
+                      onChange={(e) => setClubAddress(e.target.value)}
+                    />
+                  </label>
+                </div>
+
+                <label className="block space-y-1">
+                  <span className="font-medium text-xs">{tClubs("descriptionLabel")}</span>
+                  <textarea
+                    required
+                    rows={3}
+                    value={clubDescription}
+                    onChange={(e) => setClubDescription(e.target.value)}
+                    className="flex w-full rounded-lg border border-input bg-background px-3 py-2 text-sm"
+                  />
+                </label>
+
+                <div className="flex gap-2">
+                  <Button type="submit" size="sm" disabled={isSaving} className="gap-1.5">
+                    <Save className="h-3.5 w-3.5" />
+                    <span>{isSaving ? t("savingChanges") : t("saveChanges")}</span>
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setEditingClub(null)}
+                  >
+                    {t("closeEditor")}
+                  </Button>
+                </div>
+              </form>
+            ) : null}
+
+            {filteredClubs.length === 0 ? (
+              <p className="py-6 text-center text-muted-foreground text-sm">
+                {t("noOwnedClubs")}
+              </p>
+            ) : (
+              <div className="grid gap-3 sm:grid-cols-2">
+                {filteredClubs.map((club) => (
+                  <div
+                    key={club.id}
+                    data-testid={`owned-club-${club.id}`}
+                    className="flex flex-col justify-between gap-3 rounded-xl border border-border/80 bg-card/60 p-4"
+                  >
+                    <div>
+                      <div className="flex items-start justify-between gap-2">
+                        <h4 className="font-semibold text-foreground text-base">
+                          {club.name}
+                        </h4>
+                        <Badge
+                          variant={
+                            club.status === "ACTIVE" ? "success" : "secondary"
+                          }
+                        >
+                          {club.status}
+                        </Badge>
+                      </div>
+                      <p className="mt-1 flex items-center gap-1.5 text-muted-foreground text-xs">
+                        <MapPin className="h-3.5 w-3.5 shrink-0" />
+                        <span>
+                          {[club.city, club.state, club.country]
+                            .filter(Boolean)
+                            .join(", ")}
+                        </span>
+                      </p>
+                      <p className="mt-2 line-clamp-2 text-muted-foreground text-xs">
+                        {club.description}
+                      </p>
+                    </div>
+
+                    <div className="flex flex-wrap gap-2 pt-2">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => openClubEditor(club)}
+                        className="gap-1.5"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                        <span>{t("editItem")}</span>
+                      </Button>
+                      <Link
+                        href={`/clubs/${encodeURIComponent(club.id)}`}
+                        className={cn(
+                          buttonVariants({ variant: "ghost", size: "sm" }),
+                          "gap-1.5"
+                        )}
+                      >
+                        <span>{t("viewItem")}</span>
+                        <ExternalLink className="h-3.5 w-3.5" />
+                      </Link>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </>
+        ) : (
+          <>
+            {editingEvent ? (
+              <form
+                onSubmit={handleSaveEvent}
+                className="space-y-4 rounded-xl border border-primary/30 bg-muted/15 p-4"
+                data-testid="creations-event-edit-form"
+              >
+                <div className="flex items-center justify-between">
+                  <p className="font-semibold text-foreground text-sm">
+                    {t("editItem")}: {editingEvent.title}
+                  </p>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setEditingEvent(null)}
+                  >
+                    <X className="h-4 w-4" />
+                  </Button>
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <label className="space-y-1">
+                    <span className="font-medium text-xs">{tEvents("titleLabel")}</span>
+                    <Input
+                      required
+                      minLength={3}
+                      value={eventTitle}
+                      onChange={(e) => setEventTitle(e.target.value)}
+                    />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="font-medium text-xs">{t("eventStatusLabel")}</span>
+                    <select
+                      value={eventStatus}
+                      onChange={(e) =>
+                        setEventStatus(
+                          e.target.value as
+                            | "DRAFT"
+                            | "PUBLISHED"
+                            | "CANCELLED"
+                            | "ARCHIVED"
+                        )
+                      }
+                      className="flex h-10 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm"
+                    >
+                      {editingEvent.status === "PUBLISHED" && (
+                        <option value="PUBLISHED">PUBLISHED</option>
+                      )}
+                      <option value="DRAFT">DRAFT</option>
+                      <option value="CANCELLED">CANCELLED</option>
+                      <option value="ARCHIVED">ARCHIVED</option>
+                    </select>
+                  </label>
+                  <label className="space-y-1">
+                    <span className="font-medium text-xs">{tEvents("countryLabel")}</span>
+                    <Input
+                      value={eventCountry}
+                      onChange={(e) => setEventCountry(e.target.value)}
+                    />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="font-medium text-xs">{tEvents("stateLabel")}</span>
+                    <Input
+                      value={eventState}
+                      onChange={(e) => setEventState(e.target.value)}
+                    />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="font-medium text-xs">{tEvents("cityLabel")}</span>
+                    <Input
+                      value={eventCity}
+                      onChange={(e) => setEventCity(e.target.value)}
+                    />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="font-medium text-xs">{tEvents("addressLabel")}</span>
+                    <Input
+                      required
+                      value={eventAddress}
+                      onChange={(e) => setEventAddress(e.target.value)}
+                    />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="font-medium text-xs">{tEvents("startDateLabel")}</span>
+                    <Input
+                      type="datetime-local"
+                      required
+                      value={eventStartDate}
+                      onChange={(e) => setEventStartDate(e.target.value)}
+                    />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="font-medium text-xs">{tEvents("endDateLabel")}</span>
+                    <Input
+                      type="datetime-local"
+                      required
+                      value={eventEndDate}
+                      onChange={(e) => setEventEndDate(e.target.value)}
+                    />
+                  </label>
+                </div>
+
+                <label className="block space-y-1">
+                  <span className="font-medium text-xs">{tEvents("descriptionLabel")}</span>
+                  <textarea
+                    required
+                    rows={3}
+                    value={eventDescription}
+                    onChange={(e) => setEventDescription(e.target.value)}
+                    className="flex w-full rounded-lg border border-input bg-background px-3 py-2 text-sm"
+                  />
+                </label>
+
+                <div className="flex gap-2">
+                  <Button type="submit" size="sm" disabled={isSaving} className="gap-1.5">
+                    <Save className="h-3.5 w-3.5" />
+                    <span>{isSaving ? t("savingChanges") : t("saveChanges")}</span>
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setEditingEvent(null)}
+                  >
+                    {t("closeEditor")}
+                  </Button>
+                </div>
+              </form>
+            ) : null}
+
+            {filteredEvents.length === 0 ? (
+              <p className="py-6 text-center text-muted-foreground text-sm">
+                {t("noOwnedEvents")}
+              </p>
+            ) : (
+              <div className="grid gap-3 sm:grid-cols-2">
+                {filteredEvents.map((event) => (
+                  <div
+                    key={event.id}
+                    data-testid={`owned-event-${event.id}`}
+                    className="flex flex-col justify-between gap-3 rounded-xl border border-border/80 bg-card/60 p-4"
+                  >
+                    <div>
+                      <div className="flex items-start justify-between gap-2">
+                        <h4 className="font-semibold text-foreground text-base">
+                          {event.title}
+                        </h4>
+                        <Badge
+                          variant={
+                            event.status === "PUBLISHED"
+                              ? "success"
+                              : "secondary"
+                          }
+                        >
+                          {event.status}
+                        </Badge>
+                      </div>
+                      <p className="mt-1 text-muted-foreground text-xs">
+                        {dateFormatter.format(new Date(event.startAt))}
+                      </p>
+                      <p className="mt-1 flex items-center gap-1.5 text-muted-foreground text-xs">
+                        <MapPin className="h-3.5 w-3.5 shrink-0" />
+                        <span>
+                          {[event.city, event.state, event.country]
+                            .filter(Boolean)
+                            .join(", ")}
+                        </span>
+                      </p>
+                    </div>
+
+                    <div className="flex flex-wrap gap-2 pt-2">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => openEventEditor(event)}
+                        className="gap-1.5"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                        <span>{t("editItem")}</span>
+                      </Button>
+                      {event.status !== "ARCHIVED" && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => handleArchiveEvent(event.id)}
+                          className="gap-1.5 text-muted-foreground hover:text-destructive"
+                        >
+                          <Archive className="h-3.5 w-3.5" />
+                          <span>{t("archiveItem")}</span>
+                        </Button>
+                      )}
+                      <Link
+                        href={`/events/${encodeURIComponent(event.id)}`}
+                        className={cn(
+                          buttonVariants({ variant: "ghost", size: "sm" }),
+                          "gap-1.5"
+                        )}
+                      >
+                        <span>
+                          {event.status === "DRAFT"
+                            ? t("publishDraft")
+                            : t("viewItem")}
+                        </span>
+                        <ExternalLink className="h-3.5 w-3.5" />
+                      </Link>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </>
+        )}
+      </CardContent>
+    </Card>
+  );
+}

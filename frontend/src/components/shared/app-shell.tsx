@@ -34,6 +34,7 @@ type NavItem = {
   key:
     | "home"
     | "app"
+    | "profiles"
     | "clubs"
     | "events"
     | "scoreboard"
@@ -55,6 +56,15 @@ function isRouteActive(pathname: string, href: string): boolean {
   }
   if (href === "/profiles/me") {
     return pathname === "/profiles/me" || pathname === "/profiles/setup";
+  }
+  if (href === "/profiles") {
+    return (
+      pathname === "/profiles" ||
+      (pathname.startsWith("/profiles/") &&
+        !pathname.startsWith("/profiles/me") &&
+        !pathname.startsWith("/profiles/setup") &&
+        !pathname.startsWith("/profiles/history"))
+    );
   }
   return pathname === href || pathname.startsWith(`${href}/`);
 }
@@ -271,6 +281,7 @@ export function AppShell({ locale, hasClerk, authSlot, children }: AppShellProps
   const secondaryItems: NavItem[] = [
     ...(isSignedIn
       ? ([
+          { href: "/profiles", key: "profiles", icon: Users },
           { href: "/profiles/history", key: "matchHistory", icon: History },
           { href: "/wallet", key: "wallet", icon: Coins }
         ] as NavItem[])
