@@ -43,6 +43,10 @@ export const SupportTicketListQuerySchema = z
   })
   .strict();
 
+export const supportTicketIdParamsSchema = z.object({
+  id: z.string().trim().min(1).max(191)
+});
+
 export const SupportTicketResponseSchema = z.object({
   id: z.string(),
   createdById: z.string(),
@@ -96,6 +100,22 @@ export const listMySupportTicketsRouteSchema = {
     200: PaginatedSupportTicketsResponseSchema,
     400: errorResponseSchema,
     401: errorResponseSchema,
+    500: errorResponseSchema
+  }
+};
+
+export const cancelSupportTicketRouteSchema = {
+  ...protectedSupportRouteBaseSchema,
+  summary: "Unsend/cancel a support ticket created by the authenticated user",
+  description:
+    "Marks the creator's support ticket as CANCELLED so it disappears from their active list while remaining visible in admin audit triage.",
+  params: supportTicketIdParamsSchema,
+  response: {
+    200: SupportTicketResponseSchema,
+    400: errorResponseSchema,
+    401: errorResponseSchema,
+    403: errorResponseSchema,
+    404: errorResponseSchema,
     500: errorResponseSchema
   }
 };

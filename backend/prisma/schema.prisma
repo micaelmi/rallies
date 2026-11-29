@@ -89,6 +89,7 @@ enum SupportTicketStatus {
   IN_PROGRESS
   ANSWERED
   CLOSED
+  CANCELLED
 }
 
 enum LedgerEntryType {

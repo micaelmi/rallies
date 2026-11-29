@@ -66,6 +66,48 @@ export const boostEventBodySchema = z
   })
   .strict();
 
+export const updateEventBodySchema = z
+  .object({
+    title: z.string().trim().min(3).max(160).optional(),
+    description: z.string().trim().min(1).max(4000).optional(),
+    clubId: z.string().trim().min(1).max(191).nullable().optional(),
+    city: z.string().trim().min(1).max(120).nullable().optional(),
+    state: z.string().trim().min(1).max(120).nullable().optional(),
+    country: z.string().trim().min(1).max(120).nullable().optional(),
+    address: z.string().trim().min(1).max(255).optional(),
+    imageUrl: z
+      .url({ protocol: /^https?$/ })
+      .max(2048)
+      .nullable()
+      .optional(),
+    mapsUrl: z
+      .url({ protocol: /^https?$/ })
+      .max(2048)
+      .nullable()
+      .optional(),
+    registrationUrl: z
+      .url({ protocol: /^https?$/ })
+      .max(2048)
+      .nullable()
+      .optional(),
+    startDate: z.iso.datetime().optional(),
+    endDate: z.iso.datetime().optional()
+  })
+  .strict()
+  .refine((value) => Object.keys(value).length > 0, {
+    message: "At least one field must be provided."
+  })
+  .refine(
+    (value) =>
+      value.startDate === undefined ||
+      value.endDate === undefined ||
+      Date.parse(value.endDate) >= Date.parse(value.startDate),
+    {
+      message: "endDate must be on or after startDate.",
+      path: ["endDate"]
+    }
+  );
+
 export const eventRecordSchema = z.object({
   id: z.string(),
   clubId: z.string().nullable(),
@@ -117,7 +159,7 @@ export const searchEventsRouteSchema = {
 
 export const getEventByIdRouteSchema = {
   tags: ["events"],
-  headers: localeHeaderSchema,
+  headers: eventAuthenticatedHeadersSchema,
   summary: "Get event details",
   description: "Returns a published event's details.",
   params: eventIdParamsSchema,
@@ -175,6 +217,37 @@ export const boostEventRouteSchema = {
     403: errorResponseSchema,
     404: errorResponseSchema,
     409: errorResponseSchema,
+    500: errorResponseSchema
+  }
+};
+
+export const updateEventRouteSchema = {
+  ...protectedEventsRouteBaseSchema,
+  summary: "Update event details",
+  description: "Allows the event creator or a platform admin to update event fields.",
+  params: eventIdParamsSchema,
+  body: updateEventBodySchema,
+  response: {
+    200: eventRecordSchema,
+    400: errorResponseSchema,
+    401: errorResponseSchema,
+    403: errorResponseSchema,
+    404: errorResponseSchema,
+    500: errorResponseSchema
+  }
+};
+
+export const archiveEventRouteSchema = {
+  ...protectedEventsRouteBaseSchema,
+  summary: "Archive an event",
+  description: "Archives an event when requested by its creator or a platform admin.",
+  params: eventIdParamsSchema,
+  response: {
+    200: eventRecordSchema,
+    400: errorResponseSchema,
+    401: errorResponseSchema,
+    403: errorResponseSchema,
+    404: errorResponseSchema,
     500: errorResponseSchema
   }
 };

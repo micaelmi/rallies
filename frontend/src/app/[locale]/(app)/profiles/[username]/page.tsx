@@ -13,11 +13,10 @@ import {
   Share2
 } from "lucide-react";
 import { getApiBaseUrl } from "@/lib/api/config";
+import { PublicProfileEditPanel } from "@/components/profiles/public-profile-edit-panel";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-
-export const revalidate = 60;
 
 type PublicProfileData = {
   username: string;
@@ -40,7 +39,7 @@ type ProfilePageProps = {
 async function fetchPublicProfile(slug: string): Promise<PublicProfileData | null> {
   try {
     const res = await fetch(`${getApiBaseUrl()}/profiles/${encodeURIComponent(slug)}`, {
-      next: { revalidate: 60 }
+      cache: "no-store"
     });
     if (!res.ok) {
       return null;
@@ -192,6 +191,8 @@ export default async function PublicProfilePage({ params }: ProfilePageProps) {
             {profile.description?.trim() || t("noBio")}
           </p>
         </div>
+
+        <PublicProfileEditPanel profile={profile} />
       </Card>
 
       {/* Ecosystem Tabs / Future Activity Sections (Match History, Clubs, Events) */}

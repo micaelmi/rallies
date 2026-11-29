@@ -64,6 +64,34 @@ export const clubMemberParamsSchema = z.object({
   userId: z.string().trim().min(1).max(191)
 });
 
+export const updateClubBodySchema = z
+  .object({
+    name: z.string().trim().min(2).max(120).optional(),
+    description: z.string().trim().min(1).max(4000).optional(),
+    email: z.email().max(320).optional(),
+    phone: z.string().trim().min(1).max(30).nullable().optional(),
+    instagramUrl: z
+      .url({ protocol: /^https?$/ })
+      .max(2048)
+      .nullable()
+      .optional(),
+    country: z.string().trim().min(1).max(120).optional(),
+    state: z.string().trim().min(1).max(120).nullable().optional(),
+    city: z.string().trim().min(1).max(120).nullable().optional(),
+    address: z.string().trim().min(1).max(255).optional(),
+    mapsUrl: z
+      .url({ protocol: /^https?$/ })
+      .max(2048)
+      .nullable()
+      .optional(),
+    maxMembers: z.number().int().positive().max(10000).nullable().optional(),
+    status: ClubStatusEnum.optional()
+  })
+  .strict()
+  .refine((value) => Object.keys(value).length > 0, {
+    message: "At least one field must be provided."
+  });
+
 export const updateClubMemberBodySchema = z
   .object({
     action: z.enum(CLUB_MEMBERSHIP_ACTIONS).optional(),
@@ -196,6 +224,38 @@ export const updateClubMemberRouteSchema = {
   body: updateClubMemberBodySchema,
   response: {
     200: clubMemberViewSchema,
+    400: errorResponseSchema,
+    401: errorResponseSchema,
+    403: errorResponseSchema,
+    404: errorResponseSchema,
+    500: errorResponseSchema
+  }
+};
+
+export const updateClubRouteSchema = {
+  ...protectedClubsRouteBaseSchema,
+  summary: "Update club details",
+  description: "Allows the club creator/owner or a platform admin to update club fields.",
+  params: clubIdParamsSchema,
+  body: updateClubBodySchema,
+  response: {
+    200: clubDetailResponseSchema,
+    400: errorResponseSchema,
+    401: errorResponseSchema,
+    403: errorResponseSchema,
+    404: errorResponseSchema,
+    409: errorResponseSchema,
+    500: errorResponseSchema
+  }
+};
+
+export const archiveClubRouteSchema = {
+  ...protectedClubsRouteBaseSchema,
+  summary: "Archive a club",
+  description: "Archives an existing club when requested by its owner or a platform admin.",
+  params: clubIdParamsSchema,
+  response: {
+    200: clubDetailResponseSchema,
     400: errorResponseSchema,
     401: errorResponseSchema,
     403: errorResponseSchema,

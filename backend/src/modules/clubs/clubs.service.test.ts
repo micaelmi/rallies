@@ -57,6 +57,7 @@ const createMockClubsRepository = (): {
 } => ({
   createClub: vi.fn(),
   findClubById: vi.fn(),
+  updateClub: vi.fn(),
   searchClubs: vi.fn(),
   getClubMember: vi.fn(),
   upsertClubMember: vi.fn(),
@@ -250,5 +251,52 @@ describe("ClubsService", () => {
     await expect(
       service.requestMembership("club_missing", "user_2")
     ).rejects.toBeInstanceOf(ClubNotFoundError);
+  });
+
+  it("allows owner and platform admin to update or archive a club, but rejects non-owner regular users", async () => {
+    const repo = createMockClubsRepository();
+    const wallet = createMockWalletService();
+    const existing = makeClub({ ownerId: "user_owner" });
+    repo.findClubById.mockResolvedValue(existing);
+    repo.updateClub.mockImplementation(async (_clubId, data) => ({
+      ...existing,
+      ...(data.name !== undefined ? { name: data.name } : {}),
+      ...(data.city !== undefined ? { city: data.city } : {}),
+      ...(data.status !== undefined ? { status: data.status } : {})
+    }));
+
+    const service = new ClubsService(repo, wallet);
+
+    const ownerUpdated = await service.updateClub(
+      "club_1",
+      { name: "Pinheiros Updated" },
+      { userId: "user_owner", role: "USER" }
+    );
+    expect(ownerUpdated.name).toBe("Pinheiros Updated");
+
+    const adminUpdated = await service.updateClub(
+      "club_1",
+      { city: "Campinas" },
+      { userId: "user_admin", role: "PLATFORM_ADMIN" }
+    );
+    expect(adminUpdated.city).toBe("Campinas");
+
+    await expect(
+      service.updateClub(
+        "club_1",
+        { name: "Hijacked" },
+        { userId: "user_other", role: "USER" }
+      )
+    ).rejects.toBeInstanceOf(UnauthorizedClubActionError);
+
+    const archived = await service.archiveClub("club_1", {
+      userId: "user_owner",
+      role: "USER"
+    });
+    expect(archived.status).toBe("ARCHIVED");
+
+    await expect(
+      service.archiveClub("club_1", { userId: "user_other", role: "USER" })
+    ).rejects.toBeInstanceOf(UnauthorizedClubActionError);
   });
 });

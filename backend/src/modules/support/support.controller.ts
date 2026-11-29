@@ -11,6 +11,10 @@ type ListMyTicketsRequest = FastifyRequest<{
   Querystring: { page: number; limit: number };
 }>;
 
+type TicketIdRequest = FastifyRequest<{
+  Params: { id: string };
+}>;
+
 const getAuthenticatedUserId = (request: FastifyRequest): string => {
   const userId = request.authUser?.userId;
   if (!userId) {
@@ -49,5 +53,17 @@ export class SupportController {
     );
 
     return reply.status(200).send(tickets);
+  };
+
+  public cancelTicket = async (
+    request: TicketIdRequest,
+    reply: FastifyReply
+  ) => {
+    const ticket = await this.supportService.cancelMyTicket(
+      request.params.id,
+      getAuthenticatedUserId(request)
+    );
+
+    return reply.status(200).send(ticket);
   };
 }

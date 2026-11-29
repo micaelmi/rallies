@@ -15,7 +15,8 @@ import type {
   ClubSummary,
   CreateClubPersistenceInput,
   SearchClubsFilters,
-  SearchClubsResponse
+  SearchClubsResponse,
+  UpdateClubInput
 } from "./clubs.types.js";
 
 const memberSelect = {
@@ -308,6 +309,40 @@ export class PrismaClubsRepository implements ClubsRepository {
       });
 
       return toMemberView(member);
+    } catch (error) {
+      return mapPrismaError(error);
+    }
+  }
+
+  public async updateClub(
+    clubId: string,
+    data: UpdateClubInput
+  ): Promise<ClubDetailResponse> {
+    try {
+      const updateData: Prisma.ClubUpdateInput = {};
+
+      if (data.name !== undefined) updateData.name = data.name;
+      if (data.description !== undefined) updateData.description = data.description;
+      if (data.email !== undefined) updateData.email = data.email;
+      if (data.phone !== undefined) updateData.phone = data.phone;
+      if (data.instagramUrl !== undefined) updateData.instagramUrl = data.instagramUrl;
+      if (data.country !== undefined) updateData.country = data.country;
+      if (data.state !== undefined) updateData.state = data.state;
+      if (data.city !== undefined) updateData.city = data.city;
+      if (data.address !== undefined) updateData.address = data.address;
+      if (data.mapsUrl !== undefined) updateData.mapsUrl = data.mapsUrl;
+      if (data.maxMembers !== undefined) updateData.maxMembers = data.maxMembers;
+      if (data.status !== undefined) {
+        updateData.status = data.status as PrismaClubStatus;
+      }
+
+      const updated = await this.prisma.club.update({
+        where: { id: clubId },
+        data: updateData,
+        select: clubSelect
+      });
+
+      return toClubDetail(updated);
     } catch (error) {
       return mapPrismaError(error);
     }

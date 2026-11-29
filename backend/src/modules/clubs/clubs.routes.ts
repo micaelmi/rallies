@@ -4,11 +4,13 @@ import { WalletService } from "../wallet/wallet.service.js";
 import { ClubsController } from "./clubs.controller.js";
 import { PrismaClubsRepository } from "./clubs.repository.js";
 import {
+  archiveClubRouteSchema,
   createClubRouteSchema,
   getClubByIdRouteSchema,
   joinClubRouteSchema,
   searchClubsRouteSchema,
-  updateClubMemberRouteSchema
+  updateClubMemberRouteSchema,
+  updateClubRouteSchema
 } from "./clubs.schemas.js";
 import { ClubsService } from "./clubs.service.js";
 
@@ -46,6 +48,22 @@ export const registerClubsRoutes = async (
         schema: createClubRouteSchema
       },
       clubsController.createClub
+    );
+
+    protectedApp.patch(
+      "/:id",
+      {
+        schema: updateClubRouteSchema
+      },
+      clubsController.updateClub
+    );
+
+    protectedApp.delete(
+      "/:id",
+      {
+        schema: archiveClubRouteSchema
+      },
+      clubsController.archiveClub
     );
 
     protectedApp.post(

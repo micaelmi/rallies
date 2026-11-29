@@ -37,9 +37,26 @@ test.describe.serial("Scoreboard touch controls & real-time spectator sync", () 
     await page.getByTestId("undo-A").click();
     await expect(page.getByTestId("score-value-A")).toHaveText("1");
 
-    for (let i = 0; i < 10; i += 1) {
+    for (let i = 0; i < 9; i += 1) {
       await zoneA.click();
     }
+    await expect(page.getByTestId("score-value-A")).toHaveText("10");
+
+    // 11th point triggers set confirmation modal; denying removes the last point (11-1 -> 10-1)
+    await zoneA.click();
+    await expect(page.getByTestId("set-confirm-modal")).toBeVisible();
+    await expect(page.getByTestId("set-confirm-score")).toHaveText("11 - 1");
+    await page.getByTestId("deny-set-score-btn").click();
+
+    await expect(page.getByTestId("set-confirm-modal")).toHaveCount(0);
+    await expect(page.getByTestId("score-value-A")).toHaveText("10");
+    await expect(page.getByTestId("score-value-B")).toHaveText("1");
+
+    // Score again and confirm to finish the set
+    await zoneA.click();
+    await expect(page.getByTestId("set-confirm-modal")).toBeVisible();
+    await page.getByTestId("confirm-set-score-btn").click();
+    await expect(page.getByTestId("set-confirm-modal")).toHaveCount(0);
 
     await expect(page.getByTestId("sets-A")).toHaveText("1");
     await expect(page.getByTestId("sets-B")).toHaveText("0");
@@ -95,5 +112,34 @@ test.describe.serial("Scoreboard touch controls & real-time spectator sync", () 
       await creatorContext.close();
       await spectatorContext.close();
     }
+  });
+
+  test("confirming a non-final set in best-of-5 finishes the set and starts the next set at 0-0", async ({
+    page,
+    request
+  }) => {
+    await request.post(`${MOCK_API_BASE}/e2e/scoreboard/reset`);
+
+    await page.goto("/en/scoreboard");
+    await page.getByTestId("input-player-a").fill("Player One");
+    await page.getByTestId("input-player-b").fill("Player Two");
+    await page.getByTestId("start-match-btn").click();
+
+    await expect(page).toHaveURL(/\/en\/scoreboard\/play\/room_e2e_/, { timeout: 15000 });
+
+    const zoneA = page.getByTestId("score-zone-A");
+    for (let i = 0; i < 11; i += 1) {
+      await zoneA.click();
+    }
+
+    await expect(page.getByTestId("set-confirm-modal")).toBeVisible();
+    await expect(page.getByTestId("set-confirm-score")).toHaveText("11 - 0");
+    await page.getByTestId("confirm-set-score-btn").click();
+    await expect(page.getByTestId("set-confirm-modal")).toHaveCount(0);
+
+    await expect(page.getByTestId("sets-A")).toHaveText("1");
+    await expect(page.getByTestId("score-value-A")).toHaveText("0");
+    await expect(page.getByTestId("score-value-B")).toHaveText("0");
+    await expect(page.getByText("Set 2 of 5")).toBeVisible();
   });
 });

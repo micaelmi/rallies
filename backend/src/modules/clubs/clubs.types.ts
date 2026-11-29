@@ -7,6 +7,7 @@ import type {
   createClubRequestSchema,
   searchClubsQuerySchema,
   searchClubsResponseSchema,
+  updateClubBodySchema,
   updateClubMemberBodySchema
 } from "./clubs.schemas.js";
 
@@ -55,6 +56,7 @@ export class ClubNotFoundError extends AppError {
 
 export type CreateClubInput = z.infer<typeof createClubRequestSchema>;
 export type SearchClubsFilters = z.infer<typeof searchClubsQuerySchema>;
+export type UpdateClubInput = z.infer<typeof updateClubBodySchema>;
 export type UpdateClubMemberInput = z.infer<typeof updateClubMemberBodySchema>;
 
 export type ClubSummary = z.infer<typeof clubSummarySchema>;
@@ -75,6 +77,10 @@ export interface ClubsRepository {
     data: CreateClubPersistenceInput
   ): Promise<ClubDetailResponse>;
   findClubById(clubId: string): Promise<ClubDetailResponse | null>;
+  updateClub(
+    clubId: string,
+    data: UpdateClubInput
+  ): Promise<ClubDetailResponse>;
   searchClubs(filters: SearchClubsFilters): Promise<SearchClubsResponse>;
   getClubMember(
     clubId: string,

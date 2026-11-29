@@ -111,26 +111,84 @@ const createInMemorySupportPrisma = () => {
         tickets.unshift(row);
         return row;
       },
+      findUnique: async ({ where }: { where: { id: string } }) =>
+        tickets.find((row) => row.id === where.id) ?? null,
+      update: async ({
+        where,
+        data
+      }: {
+        where: { id: string };
+        data: Partial<(typeof tickets)[number]>;
+      }) => {
+        const idx = tickets.findIndex((row) => row.id === where.id);
+        if (idx === -1) throw new Error("Not found");
+        const existing = tickets[idx]!;
+        const updated = {
+          ...existing,
+          ...data,
+          updatedAt: new Date()
+        };
+        tickets[idx] = updated;
+        return updated;
+      },
       findMany: async ({
         where,
         skip,
         take
       }: {
-        where: { createdById?: string };
+        where: {
+          createdById?: string;
+          status?: SupportTicketStatus | { not?: SupportTicketStatus };
+        };
         skip?: number;
         take?: number;
       }) => {
-        const filtered = tickets.filter(
-          (row) => !where.createdById || row.createdById === where.createdById
-        );
+        const filtered = tickets.filter((row) => {
+          if (where.createdById && row.createdById !== where.createdById) {
+            return false;
+          }
+          if (typeof where.status === "string" && row.status !== where.status) {
+            return false;
+          }
+          if (
+            where.status &&
+            typeof where.status === "object" &&
+            where.status.not &&
+            row.status === where.status.not
+          ) {
+            return false;
+          }
+          return true;
+        });
         const start = skip ?? 0;
         const end = take ? start + take : undefined;
         return filtered.slice(start, end);
       },
-      count: async ({ where }: { where: { createdById?: string } }) =>
-        tickets.filter(
-          (row) => !where.createdById || row.createdById === where.createdById
-        ).length
+      count: async ({
+        where
+      }: {
+        where: {
+          createdById?: string;
+          status?: SupportTicketStatus | { not?: SupportTicketStatus };
+        };
+      }) =>
+        tickets.filter((row) => {
+          if (where.createdById && row.createdById !== where.createdById) {
+            return false;
+          }
+          if (typeof where.status === "string" && row.status !== where.status) {
+            return false;
+          }
+          if (
+            where.status &&
+            typeof where.status === "object" &&
+            where.status.not &&
+            row.status === where.status.not
+          ) {
+            return false;
+          }
+          return true;
+        }).length
     }
   };
 
@@ -256,5 +314,44 @@ describe("Support module routes", () => {
     });
 
     expect(res.statusCode).toBe(400);
+  });
+
+  it("allows creator to unsend/cancel their ticket, hides it from /tickets/my, and rejects non-creators", async () => {
+    const createRes = await app.inject({
+      method: "POST",
+      url: "/api/v1/support/tickets",
+      headers: { authorization: "Bearer token_user_1" },
+      payload: {
+        type: "SUPPORT",
+        subject: "Cancelable support ticket",
+        message: "Please disregard if I manage to unsend this request."
+      }
+    });
+    expect(createRes.statusCode).toBe(201);
+    const created = createRes.json();
+
+    const forbiddenRes = await app.inject({
+      method: "DELETE",
+      url: `/api/v1/support/tickets/${created.id}`,
+      headers: { authorization: "Bearer token_user_2" }
+    });
+    expect(forbiddenRes.statusCode).toBe(403);
+
+    const cancelRes = await app.inject({
+      method: "DELETE",
+      url: `/api/v1/support/tickets/${created.id}`,
+      headers: { authorization: "Bearer token_user_1" }
+    });
+    expect(cancelRes.statusCode).toBe(200);
+    expect(cancelRes.json().status).toBe("CANCELLED");
+
+    const listRes = await app.inject({
+      method: "GET",
+      url: "/api/v1/support/tickets/my",
+      headers: { authorization: "Bearer token_user_1" }
+    });
+    expect(listRes.statusCode).toBe(200);
+    expect(listRes.json().items).toHaveLength(0);
+    expect(store.tickets[0]?.status).toBe("CANCELLED");
   });
 });

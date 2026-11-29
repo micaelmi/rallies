@@ -22,6 +22,12 @@ type UpdateOwnProfileRequest = FastifyRequest<{
   Body: UpdateProfileInput;
 }>;
 
+type UpdateProfileByUsernameRequest = FastifyRequest<{
+  Headers: ProfileAuthenticatedHeaders;
+  Params: PublicProfileParams;
+  Body: UpdateProfileInput;
+}>;
+
 type PublicProfileRequest = FastifyRequest<{
   Params: PublicProfileParams;
 }>;
@@ -65,6 +71,22 @@ export class ProfilesController {
     const result = await this.profilesService.updateOwnProfile(
       getAuthenticatedUserId(request),
       request.body
+    );
+
+    return reply.status(200).send(result);
+  };
+
+  public updateProfileByUsername = async (
+    request: UpdateProfileByUsernameRequest,
+    reply: FastifyReply
+  ) => {
+    const result = await this.profilesService.updateProfileByUsername(
+      request.params.username,
+      request.body,
+      {
+        userId: getAuthenticatedUserId(request),
+        role: request.authUser?.role
+      }
     );
 
     return reply.status(200).send(result);

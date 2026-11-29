@@ -5,7 +5,8 @@ import {
   createProfileRouteSchema,
   getOwnProfileRouteSchema,
   getPublicProfileRouteSchema,
-  updateOwnProfileRouteSchema
+  updateOwnProfileRouteSchema,
+  updateProfileByUsernameRouteSchema
 } from "./profiles.schemas.js";
 import { ProfilesService } from "./profiles.service.js";
 
@@ -57,6 +58,14 @@ export const registerProfilesRoutes = async (
         schema: getOwnProfileRouteSchema
       },
       profilesController.getOwnProfile
+    );
+
+    protectedApp.patch(
+      "/profiles/:username",
+      {
+        schema: updateProfileByUsernameRouteSchema
+      },
+      profilesController.updateProfileByUsername
     );
   });
 };

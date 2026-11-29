@@ -1,4 +1,5 @@
 import type { FastifyBaseLogger } from "fastify";
+import { AppError } from "../../shared/errors/app-error.js";
 import type {
   CreateSupportTicketInput,
   PaginatedSupportTickets,
@@ -38,5 +39,46 @@ export class SupportService {
     limit: number
   ): Promise<PaginatedSupportTickets> {
     return this.supportRepository.getTicketsByUser(userId, page, limit);
+  }
+
+  public async cancelMyTicket(
+    ticketId: string,
+    userId: string
+  ): Promise<SupportTicketRecord> {
+    const ticket = await this.supportRepository.findTicketById(ticketId);
+
+    if (!ticket) {
+      throw new AppError({
+        code: "SUPPORT_TICKET_NOT_FOUND",
+        messageKey: "errors.support.ticket_not_found",
+        statusCode: 404,
+        details: { ticketId }
+      });
+    }
+
+    if (ticket.createdById !== userId) {
+      throw new AppError({
+        code: "UNAUTHORIZED_SUPPORT_ACTION",
+        messageKey: "errors.support.unauthorized_action",
+        statusCode: 403,
+        details: { ticketId, userId }
+      });
+    }
+
+    if (ticket.status === "CANCELLED") {
+      return ticket;
+    }
+
+    const updated = await this.supportRepository.cancelTicket(ticketId);
+    if (!updated) {
+      throw new AppError({
+        code: "SUPPORT_TICKET_NOT_FOUND",
+        messageKey: "errors.support.ticket_not_found",
+        statusCode: 404,
+        details: { ticketId }
+      });
+    }
+
+    return updated;
   }
 }

@@ -10,7 +10,8 @@ import type {
   EventsRepository,
   EventStatus,
   SearchEventsFilters,
-  SearchEventsResponse
+  SearchEventsResponse,
+  UpdateEventInput
 } from "./events.types.js";
 
 const eventSelect = {
@@ -157,6 +158,48 @@ export class PrismaEventsRepository implements EventsRepository {
       limit: filters.limit,
       total
     };
+  }
+
+  public async update(
+    eventId: string,
+    data: UpdateEventInput
+  ): Promise<EventRecord> {
+    try {
+      const updateData: Prisma.EventUpdateInput = {};
+
+      if (data.title !== undefined) updateData.title = data.title;
+      if (data.description !== undefined) updateData.description = data.description;
+      if (data.clubId !== undefined) {
+        updateData.club = data.clubId
+          ? { connect: { id: data.clubId } }
+          : { disconnect: true };
+      }
+      if (data.city !== undefined) updateData.city = data.city;
+      if (data.state !== undefined) updateData.state = data.state;
+      if (data.country !== undefined) updateData.country = data.country;
+      if (data.address !== undefined) updateData.address = data.address;
+      if (data.imageUrl !== undefined) updateData.imageUrl = data.imageUrl;
+      if (data.mapsUrl !== undefined) updateData.mapsUrl = data.mapsUrl;
+      if (data.registrationUrl !== undefined) {
+        updateData.registrationUrl = data.registrationUrl;
+      }
+      if (data.startDate !== undefined) {
+        updateData.startAt = new Date(data.startDate);
+      }
+      if (data.endDate !== undefined) {
+        updateData.endAt = new Date(data.endDate);
+      }
+
+      const updated = await this.prisma.event.update({
+        where: { id: eventId },
+        data: updateData,
+        select: eventSelect
+      });
+
+      return toEventRecord(updated);
+    } catch (error) {
+      return mapPrismaError(error);
+    }
   }
 
   public async updateStatus(

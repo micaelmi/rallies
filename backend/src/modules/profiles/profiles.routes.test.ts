@@ -17,6 +17,7 @@ type StoredUser = {
   id: string;
   clerkUserId: string;
   email: string;
+  role?: "USER" | "PLATFORM_ADMIN";
 };
 
 type StoredProfile = {
@@ -104,6 +105,7 @@ const createInMemoryPrisma = () => {
           id: user.id,
           clerkUserId: user.clerkUserId,
           email: user.email,
+          role: user.role ?? "USER",
           profile: profile ? { id: profile.id } : null
         };
       },
@@ -255,6 +257,12 @@ describe("Profiles routes integration", () => {
     db = createInMemoryPrisma();
     db.seedUser({ id: "user_1", clerkUserId: "clerk_1", email: "hugo@example.com" });
     db.seedUser({ id: "user_2", clerkUserId: "clerk_2", email: "bruna@example.com" });
+    db.seedUser({
+      id: "admin_1",
+      clerkUserId: "clerk_admin",
+      email: "admin@example.com",
+      role: "PLATFORM_ADMIN"
+    });
 
     app = Fastify({ logger: false }).withTypeProvider<ZodTypeProvider>();
     app.setValidatorCompiler(validatorCompiler);
@@ -266,6 +274,7 @@ describe("Profiles routes integration", () => {
       verifyAuthToken: async (token: string) => {
         if (token === "token_user_1") return { sub: "clerk_1" };
         if (token === "token_user_2") return { sub: "clerk_2" };
+        if (token === "token_admin") return { sub: "clerk_admin" };
         throw new Error("Invalid token");
       },
       fetchClerkUserEmail: async () => null
@@ -677,6 +686,54 @@ describe("Profiles routes integration", () => {
       });
       expect(invalidSlug.statusCode).toBe(400);
       expect(invalidSlug.json().error.code).toBe("VALIDATION_ERROR");
+    });
+  });
+
+  describe("PATCH /api/v1/profiles/:username", () => {
+    beforeEach(() => {
+      db.seedProfile({
+        id: "prof_1",
+        userId: "user_1",
+        username: "hugo_tt",
+        city: "Rio de Janeiro",
+        state: "RJ",
+        country: "Brazil",
+        instagramUrl: null,
+        description: "Original bio",
+        preferredLocale: "pt-BR",
+        status: "ACTIVE",
+        createdAt: new Date(),
+        updatedAt: new Date()
+      });
+    });
+
+    it("allows profile owner and platform admin to update, but rejects other regular users", async () => {
+      const ownerRes = await app.inject({
+        method: "PATCH",
+        url: "/api/v1/profiles/hugo_tt",
+        headers: { authorization: "Bearer token_user_1" },
+        payload: { city: "Niteroi" }
+      });
+      expect(ownerRes.statusCode).toBe(200);
+      expect(ownerRes.json().city).toBe("Niteroi");
+
+      const forbiddenRes = await app.inject({
+        method: "PATCH",
+        url: "/api/v1/profiles/hugo_tt",
+        headers: { authorization: "Bearer token_user_2" },
+        payload: { city: "Hacked City" }
+      });
+      expect(forbiddenRes.statusCode).toBe(403);
+      expect(forbiddenRes.json().error.code).toBe("UNAUTHORIZED_PROFILE_ACTION");
+
+      const adminRes = await app.inject({
+        method: "PATCH",
+        url: "/api/v1/profiles/hugo_tt",
+        headers: { authorization: "Bearer token_admin" },
+        payload: { description: "Admin updated bio" }
+      });
+      expect(adminRes.statusCode).toBe(200);
+      expect(adminRes.json().description).toBe("Admin updated bio");
     });
   });
 });

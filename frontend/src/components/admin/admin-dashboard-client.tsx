@@ -357,7 +357,7 @@ export function AdminDashboardClient() {
               className="h-9 rounded-md border border-input bg-background px-3 text-sm"
             >
               <option value="">{t("allStatuses")}</option>
-              {(["OPEN", "IN_PROGRESS", "ANSWERED", "CLOSED"] as const).map((status) => (
+              {(["OPEN", "IN_PROGRESS", "ANSWERED", "CLOSED", "CANCELLED"] as const).map((status) => (
                 <option key={status} value={status}>
                   {supportT(`statuses.${status}`)}
                 </option>
@@ -372,13 +372,19 @@ export function AdminDashboardClient() {
                 {tickets.map((ticket) => (
                   <div
                     key={ticket.id}
-                    className="space-y-3 rounded-lg border border-border bg-muted/20 p-4"
+                    className={
+                      ticket.status === "CANCELLED"
+                        ? "space-y-3 rounded-lg border border-amber-500/40 bg-amber-500/5 p-4"
+                        : "space-y-3 rounded-lg border border-border bg-muted/20 p-4"
+                    }
                     data-testid={`admin-ticket-${ticket.id}`}
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-2">
                         <Badge variant="outline">{supportT(`types.${ticket.type}`)}</Badge>
-                        <Badge variant="secondary">{supportT(`statuses.${ticket.status}`)}</Badge>
+                        <Badge variant={ticket.status === "CANCELLED" ? "destructive" : "secondary"}>
+                          {supportT(`statuses.${ticket.status}`)}
+                        </Badge>
                         <span className="text-xs text-muted-foreground">
                           {ticket.creatorUsername ?? ticket.creatorEmail ?? ticket.createdById}
                         </span>
@@ -387,6 +393,15 @@ export function AdminDashboardClient() {
                         {dateFormatter.format(new Date(ticket.createdAt))}
                       </span>
                     </div>
+
+                    {ticket.status === "CANCELLED" ? (
+                      <p
+                        className="rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs font-medium text-amber-800 dark:text-amber-300"
+                        data-testid={`admin-ticket-removed-notice-${ticket.id}`}
+                      >
+                        {t("ticketRemovedByUserNotice")}
+                      </p>
+                    ) : null}
 
                     <div>
                       <h3 className="font-semibold text-foreground">{ticket.subject}</h3>
@@ -406,7 +421,7 @@ export function AdminDashboardClient() {
                         className="h-9 rounded-md border border-input bg-background px-3 text-sm"
                         data-testid={`admin-ticket-status-${ticket.id}`}
                       >
-                        {(["OPEN", "IN_PROGRESS", "ANSWERED", "CLOSED"] as const).map((status) => (
+                        {(["OPEN", "IN_PROGRESS", "ANSWERED", "CLOSED", "CANCELLED"] as const).map((status) => (
                           <option key={status} value={status}>
                             {supportT(`statuses.${status}`)}
                           </option>

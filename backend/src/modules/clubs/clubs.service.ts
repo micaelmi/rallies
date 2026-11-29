@@ -12,6 +12,7 @@ import {
   type CreateClubInput,
   type SearchClubsFilters,
   type SearchClubsResponse,
+  type UpdateClubInput,
   type UpdateClubMemberInput
 } from "./clubs.types.js";
 
@@ -69,6 +70,45 @@ export class ClubsService {
     }
 
     return club;
+  }
+
+  private assertOwnerOrAdmin(
+    club: ClubDetailResponse,
+    actor: { userId: string; role?: "USER" | "PLATFORM_ADMIN" | undefined }
+  ): void {
+    if (club.ownerId !== actor.userId && actor.role !== "PLATFORM_ADMIN") {
+      throw new UnauthorizedClubActionError({
+        clubId: club.id,
+        actorUserId: actor.userId
+      });
+    }
+  }
+
+  public async updateClub(
+    clubId: string,
+    input: UpdateClubInput,
+    actor: { userId: string; role?: "USER" | "PLATFORM_ADMIN" | undefined }
+  ): Promise<ClubDetailResponse> {
+    const club = await this.clubsRepository.findClubById(clubId);
+    if (!club) {
+      throw new ClubNotFoundError(clubId);
+    }
+
+    this.assertOwnerOrAdmin(club, actor);
+    return this.clubsRepository.updateClub(clubId, input);
+  }
+
+  public async archiveClub(
+    clubId: string,
+    actor: { userId: string; role?: "USER" | "PLATFORM_ADMIN" | undefined }
+  ): Promise<ClubDetailResponse> {
+    const club = await this.clubsRepository.findClubById(clubId);
+    if (!club) {
+      throw new ClubNotFoundError(clubId);
+    }
+
+    this.assertOwnerOrAdmin(club, actor);
+    return this.clubsRepository.updateClub(clubId, { status: "ARCHIVED" });
   }
 
   public async requestMembership(

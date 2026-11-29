@@ -159,14 +159,15 @@ export class IdentityService {
   public async getOrSyncUserByClerkId(
     clerkUserId: string,
     fetchEmail: () => Promise<string | null>
-  ): Promise<{ userId: string; clerkUserId: string }> {
+  ): Promise<{ userId: string; clerkUserId: string; role: "USER" | "PLATFORM_ADMIN" }> {
     const existingUser =
       await this.identityRepository.findUserByClerkUserId(clerkUserId);
 
     if (existingUser) {
       return {
         userId: existingUser.userId,
-        clerkUserId: existingUser.clerkUserId
+        clerkUserId: existingUser.clerkUserId,
+        role: existingUser.role ?? "USER"
       };
     }
 
@@ -202,7 +203,8 @@ export class IdentityService {
 
     return {
       userId: syncedUser.userId,
-      clerkUserId: syncedUser.clerkUserId
+      clerkUserId: syncedUser.clerkUserId,
+      role: syncedUser.role ?? "USER"
     };
   }
 

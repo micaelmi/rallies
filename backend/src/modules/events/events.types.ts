@@ -6,7 +6,8 @@ import type {
   eventRecordSchema,
   publishEventBodySchema,
   searchEventsQuerySchema,
-  searchEventsResponseSchema
+  searchEventsResponseSchema,
+  updateEventBodySchema
 } from "./events.schemas.js";
 
 export const EVENT_STATUSES = [
@@ -60,6 +61,7 @@ export type CreateEventDraftInput = z.infer<typeof createEventDraftSchema>;
 export type SearchEventsFilters = z.infer<typeof searchEventsQuerySchema>;
 export type PublishEventInput = z.infer<typeof publishEventBodySchema>;
 export type BoostEventInput = z.infer<typeof boostEventBodySchema>;
+export type UpdateEventInput = z.infer<typeof updateEventBodySchema>;
 export type EventRecord = z.infer<typeof eventRecordSchema>;
 export type SearchEventsResponse = z.infer<typeof searchEventsResponseSchema>;
 
@@ -70,6 +72,7 @@ export interface EventsRepository {
     filters: SearchEventsFilters,
     requesterUserId?: string
   ): Promise<SearchEventsResponse>;
+  update(eventId: string, data: UpdateEventInput): Promise<EventRecord>;
   updateStatus(eventId: string, status: EventStatus): Promise<EventRecord>;
   markBoosted(eventId: string, boostedUntil: Date): Promise<EventRecord>;
 }

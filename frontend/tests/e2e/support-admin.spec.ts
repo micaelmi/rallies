@@ -75,4 +75,41 @@ test.describe.serial("Support submission & Admin RBAC moderation portal", () => 
     await expect(refreshedTickets).toContainText("Answered");
     await expect(refreshedTickets).toContainText("Deuce cue added to the upcoming release.");
   });
+
+  test("user can unsend/cancel their own support ticket, hiding it from /support while admin sees Removed by User alert", async ({
+    page,
+    request
+  }) => {
+    await request.post(`${MOCK_API_BASE}/e2e/support-admin/reset`);
+
+    await page.goto("/en/support");
+    await page.getByTestId("support-subject").fill("Accidental duplicate question");
+    await page
+      .getByTestId("support-message")
+      .fill("Please ignore this duplicate support request sent by mistake.");
+    await page.getByTestId("support-submit-btn").click();
+
+    await expect(page.getByTestId("support-success-banner")).toBeVisible();
+    await expect(page.getByTestId("support-tickets-list")).toContainText(
+      "Accidental duplicate question"
+    );
+
+    await page.getByTestId("support-cancel-btn-ticket_e2e_1").click();
+    await page.getByTestId("support-cancel-confirm-ticket_e2e_1").click();
+
+    await expect(page.getByTestId("support-cancelled-banner")).toBeVisible();
+    await expect(page.getByTestId("support-ticket-card-ticket_e2e_1")).toHaveCount(0);
+
+    // Promote to admin and inspect /en/admin
+    await request.post(`${MOCK_API_BASE}/e2e/auth/role`, {
+      data: { role: "PLATFORM_ADMIN" }
+    });
+
+    await page.goto("/en/admin");
+    const adminTicket = page.getByTestId("admin-ticket-ticket_e2e_1");
+    await expect(adminTicket).toBeVisible({ timeout: 15000 });
+    await expect(adminTicket).toContainText("Accidental duplicate question");
+    await expect(adminTicket).toContainText("Removed by User");
+    await expect(page.getByTestId("admin-ticket-removed-notice-ticket_e2e_1")).toBeVisible();
+  });
 });

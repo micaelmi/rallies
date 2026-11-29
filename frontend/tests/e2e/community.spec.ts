@@ -133,4 +133,87 @@ test.describe("Clubs & Events Community E2E journey", () => {
     ).toBeVisible({ timeout: 10_000 });
     await expect(page.getByText("Promoted", { exact: true })).toBeVisible();
   });
+
+  test("club owner edits and archives own club, non-owner cannot edit, and event creator edits and archives event", async ({
+    page,
+    request
+  }) => {
+    await request.post(`${MOCK_API_BASE}/e2e/auth/role`, {
+      data: { role: "USER" }
+    });
+
+    // Create club as user_e2e_1
+    await page.goto("/en/clubs", { waitUntil: "networkidle" });
+    await page.getByRole("button", { name: "Create Club" }).click();
+    await page.getByPlaceholder("e.g. Pinheiros Table Tennis").fill("Paulista Spin Club");
+    await page.getByPlaceholder("club@example.com").fill("contact@paulista.example.com");
+    await page.getByPlaceholder("SP").fill("SP");
+    await page.getByPlaceholder("Sao Paulo").fill("Sao Paulo");
+    await page.getByPlaceholder("Rua Hans Nobiling, 100").fill("Av. Paulista, 500");
+    await page
+      .getByPlaceholder("Describe tables, training schedule, and community vibe...")
+      .fill("Training sessions every evening.");
+    await page.getByRole("button", { name: "Create Club (50 Coins)" }).click();
+
+    await expect(page.getByRole("heading", { name: "Paulista Spin Club" })).toBeVisible({
+      timeout: 10_000
+    });
+    await page.getByRole("link", { name: "View Club" }).first().click();
+    await page.waitForURL("**/en/clubs/**");
+
+    // Non-owner regular user cannot see Edit / Archive buttons
+    await request.post(`${MOCK_API_BASE}/e2e/auth/switch-user`, {
+      data: { userId: "user_e2e_2" }
+    });
+    await page.reload({ waitUntil: "networkidle" });
+    await expect(page.getByTestId("club-edit-toggle")).toHaveCount(0);
+    await expect(page.getByTestId("club-archive-btn")).toHaveCount(0);
+
+    // Switch back to owner -> Edit & Archive club
+    await request.post(`${MOCK_API_BASE}/e2e/auth/switch-user`, {
+      data: { userId: "user_e2e_1" }
+    });
+    await page.reload({ waitUntil: "networkidle" });
+    await page.getByTestId("club-edit-toggle").click();
+    await page.getByTestId("club-edit-name").fill("Paulista Spin Club Updated");
+    await page.getByTestId("club-edit-save-btn").click();
+    await expect(page.getByTestId("club-update-success")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Paulista Spin Club Updated" })).toBeVisible();
+
+    await page.getByTestId("club-archive-btn").click();
+    await page.getByTestId("club-archive-confirm-btn").click();
+    await page.waitForURL("**/en/clubs");
+    await expect(page.getByRole("heading", { name: "Paulista Spin Club Updated" })).toHaveCount(0);
+
+    // Create & publish event as user_e2e_1, then edit and archive it
+    await page.goto("/en/events/create", { waitUntil: "networkidle" });
+    await page.getByPlaceholder("e.g. Sao Paulo Open 2026").fill("Campinas Cup 2026");
+    await page.getByPlaceholder("Sao Paulo", { exact: true }).fill("Campinas");
+    await page.getByPlaceholder("SP", { exact: true }).fill("SP");
+    await page.getByPlaceholder("Av. Paulista, 1000").fill("Rua Barao, 200");
+    await page
+      .getByPlaceholder("Categories, format, rules, and prize details...")
+      .fill("Singles A and B.");
+    await page.getByRole("button", { name: "Save Draft & Continue" }).click();
+    await expect(page.getByRole("button", { name: "Publish Event (30 Coins)" })).toBeVisible();
+    await page.getByRole("button", { name: "Publish Event (30 Coins)" }).click();
+    await expect(
+      page.getByText("Event published! It is now visible in the marketplace.")
+    ).toBeVisible();
+
+    await page.goto("/en/events", { waitUntil: "networkidle" });
+    await page.getByRole("link", { name: "View Event" }).first().click();
+    await page.waitForURL("**/en/events/**");
+
+    await page.getByTestId("event-edit-toggle").click();
+    await page.getByTestId("event-edit-title").fill("Campinas Cup Updated");
+    await page.getByTestId("event-edit-save-btn").click();
+    await expect(page.getByTestId("event-update-success")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Campinas Cup Updated" })).toBeVisible();
+
+    await page.getByTestId("event-archive-btn").click();
+    await page.getByTestId("event-archive-confirm-btn").click();
+    await page.waitForURL("**/en/events");
+    await expect(page.getByRole("heading", { name: "Campinas Cup Updated" })).toHaveCount(0);
+  });
 });

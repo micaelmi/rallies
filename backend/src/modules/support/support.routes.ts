@@ -3,6 +3,7 @@ import { SENSITIVE_RATE_LIMIT } from "../../plugins/rate-limit.js";
 import { SupportController } from "./support.controller.js";
 import { PrismaSupportRepository } from "./support.repository.js";
 import {
+  cancelSupportTicketRouteSchema,
   createSupportTicketRouteSchema,
   listMySupportTicketsRouteSchema
 } from "./support.schemas.js";
@@ -56,6 +57,15 @@ export const registerSupportRoutes = async (
         config: { rateLimit: SENSITIVE_RATE_LIMIT }
       },
       controller.listMyTickets
+    );
+
+    protectedApp.delete(
+      "/tickets/:id",
+      {
+        schema: cancelSupportTicketRouteSchema,
+        config: { rateLimit: SENSITIVE_RATE_LIMIT }
+      },
+      controller.cancelTicket
     );
   });
 };

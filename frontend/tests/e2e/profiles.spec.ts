@@ -132,4 +132,49 @@ test.describe("Profiles E2E journey", () => {
     ).toBeVisible();
     await expect(page.getByRole("button", { name: "Voltar para Perfis" })).toBeVisible();
   });
+
+  test("owner updates own profile on /profiles/me and admin updates another user's public profile", async ({
+    page,
+    request
+  }) => {
+    const MOCK_API_BASE = "http://127.0.0.1:4344/api/v1";
+    await request.post(`${MOCK_API_BASE}/e2e/auth/switch-user`, {
+      data: { userId: "user_e2e_1" }
+    });
+    await request.post(`${MOCK_API_BASE}/e2e/auth/role`, {
+      data: { role: "USER" }
+    });
+
+    await page.goto("/en/profiles/me", { waitUntil: "networkidle" });
+    await expect(page.getByTestId("profile-edit-form")).toBeVisible();
+    await page.getByTestId("profile-edit-city").fill("Campinas");
+    await page.getByTestId("profile-edit-bio").fill("Updated owner tournament bio.");
+    await page.getByTestId("profile-save-btn").click();
+    await expect(page.getByTestId("profile-edit-success")).toBeVisible();
+
+    await page.reload({ waitUntil: "networkidle" });
+    await expect(page.getByTestId("profile-edit-city")).toHaveValue("Campinas");
+    await expect(page.getByTestId("profile-edit-bio")).toHaveValue("Updated owner tournament bio.");
+    await expect(
+      page.getByRole("paragraph").filter({ hasText: "Updated owner tournament bio." })
+    ).toBeVisible();
+
+    // Non-owner regular user cannot edit hugo_calderano
+    await page.goto("/en/profiles/hugo_calderano", { waitUntil: "networkidle" });
+    await expect(page.getByTestId("public-profile-edit-toggle")).toHaveCount(0);
+
+    // PLATFORM_ADMIN can edit hugo_calderano's profile
+    await request.post(`${MOCK_API_BASE}/e2e/auth/role`, {
+      data: { role: "PLATFORM_ADMIN" }
+    });
+    await page.reload({ waitUntil: "networkidle" });
+    await page.getByTestId("public-profile-edit-toggle").click();
+    await page.getByTestId("profile-edit-city").fill("Florianopolis");
+    await page.getByTestId("profile-save-btn").click();
+    await expect(page.getByText("Florianopolis, RJ, Brazil")).toBeVisible({ timeout: 10_000 });
+
+    await request.post(`${MOCK_API_BASE}/e2e/auth/role`, {
+      data: { role: "USER" }
+    });
+  });
 });

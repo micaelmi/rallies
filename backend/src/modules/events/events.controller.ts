@@ -5,7 +5,8 @@ import type {
   BoostEventInput,
   CreateEventDraftInput,
   PublishEventInput,
-  SearchEventsFilters
+  SearchEventsFilters,
+  UpdateEventInput
 } from "./events.types.js";
 
 type SearchEventsRequest = FastifyRequest<{
@@ -18,6 +19,11 @@ type EventIdRequest = FastifyRequest<{
 
 type CreateEventDraftRequest = FastifyRequest<{
   Body: CreateEventDraftInput;
+}>;
+
+type UpdateEventRequest = FastifyRequest<{
+  Params: { id: string };
+  Body: UpdateEventInput;
 }>;
 
 type PublishEventRequest = FastifyRequest<{
@@ -64,7 +70,8 @@ export class EventsController {
   ) => {
     const result = await this.eventsService.getEventById(
       request.params.id,
-      request.authUser?.userId
+      request.authUser?.userId,
+      request.authUser?.role
     );
     return reply.status(200).send(result);
   };
@@ -79,6 +86,37 @@ export class EventsController {
     );
 
     return reply.status(201).send(result);
+  };
+
+  public updateEvent = async (
+    request: UpdateEventRequest,
+    reply: FastifyReply
+  ) => {
+    const result = await this.eventsService.updateEvent(
+      request.params.id,
+      request.body,
+      {
+        userId: getAuthenticatedUserId(request),
+        role: request.authUser?.role
+      }
+    );
+
+    return reply.status(200).send(result);
+  };
+
+  public archiveEvent = async (
+    request: EventIdRequest,
+    reply: FastifyReply
+  ) => {
+    const result = await this.eventsService.archiveEvent(
+      request.params.id,
+      {
+        userId: getAuthenticatedUserId(request),
+        role: request.authUser?.role
+      }
+    );
+
+    return reply.status(200).send(result);
   };
 
   public publishEvent = async (

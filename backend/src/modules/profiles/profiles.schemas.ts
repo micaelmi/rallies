@@ -127,6 +127,24 @@ export const updateOwnProfileRouteSchema = {
   }
 };
 
+export const updateProfileByUsernameRouteSchema = {
+  ...protectedProfilesRouteBaseSchema,
+  summary: "Update a user profile by username (owner or platform admin)",
+  description:
+    "Updates a player profile when requested by the profile owner or a platform administrator.",
+  params: publicProfileParamsSchema,
+  body: updateProfileBodySchema,
+  response: {
+    200: ownProfileResponseSchema,
+    400: errorResponseSchema,
+    401: errorResponseSchema,
+    403: errorResponseSchema,
+    404: errorResponseSchema,
+    409: errorResponseSchema,
+    500: errorResponseSchema
+  }
+};
+
 export const getOwnProfileRouteSchema = {
   ...protectedProfilesRouteBaseSchema,
   summary: "Get the authenticated user's profile",

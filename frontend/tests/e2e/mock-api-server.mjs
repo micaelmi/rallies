@@ -6,6 +6,22 @@ const nowIso = "2026-07-21T12:00:00.000Z";
 
 const profiles = new Map([
   [
+    "e2e_player",
+    {
+      userId: "user_e2e_1",
+      username: "e2e_player",
+      city: "Sao Paulo",
+      state: "SP",
+      country: "Brazil",
+      instagramUrl: "https://www.instagram.com/e2e_player",
+      description: "Active table tennis competitor.",
+      preferredLocale: "en",
+      status: "ACTIVE",
+      createdAt: nowIso,
+      updatedAt: nowIso
+    }
+  ],
+  [
     "hugo_calderano",
     {
       userId: "user_seed_1",
@@ -211,7 +227,7 @@ const applyMockPoint = (room, scoringSide, pointsDelta) => {
 
 const setCorsHeaders = (res) => {
   res.setHeader("Access-Control-Allow-Origin", "*");
-  res.setHeader("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, OPTIONS");
+  res.setHeader("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS");
   res.setHeader(
     "Access-Control-Allow-Headers",
     "Content-Type, Authorization, x-user-id, x-locale"
@@ -379,6 +395,54 @@ const server = http.createServer(async (req, res) => {
       sendJson(res, 404, { error: { code: "CLUB_NOT_FOUND" } });
       return;
     }
+    sendJson(res, 200, {
+      ...club,
+      memberCount: club.members.filter((m) => m.status === "ACTIVE").length
+    });
+    return;
+  }
+
+  if (
+    req.method === "PATCH" &&
+    url.pathname.startsWith("/api/v1/clubs/") &&
+    !url.pathname.includes("/members/")
+  ) {
+    const clubId = decodeURIComponent(url.pathname.replace("/api/v1/clubs/", ""));
+    const club = clubsList.find((c) => c.id === clubId || c.slug === clubId);
+    if (!club) {
+      sendJson(res, 404, { error: { code: "CLUB_NOT_FOUND" } });
+      return;
+    }
+    if (club.ownerId !== activeE2eUserId && activeE2eRole !== "PLATFORM_ADMIN") {
+      sendJson(res, 403, { error: { code: "UNAUTHORIZED_CLUB_ACTION" } });
+      return;
+    }
+    const body = await readBody(req);
+    Object.assign(club, body, { updatedAt: new Date().toISOString() });
+    sendJson(res, 200, {
+      ...club,
+      memberCount: club.members.filter((m) => m.status === "ACTIVE").length
+    });
+    return;
+  }
+
+  if (
+    req.method === "DELETE" &&
+    url.pathname.startsWith("/api/v1/clubs/") &&
+    !url.pathname.includes("/members/")
+  ) {
+    const clubId = decodeURIComponent(url.pathname.replace("/api/v1/clubs/", ""));
+    const club = clubsList.find((c) => c.id === clubId || c.slug === clubId);
+    if (!club) {
+      sendJson(res, 404, { error: { code: "CLUB_NOT_FOUND" } });
+      return;
+    }
+    if (club.ownerId !== activeE2eUserId && activeE2eRole !== "PLATFORM_ADMIN") {
+      sendJson(res, 403, { error: { code: "UNAUTHORIZED_CLUB_ACTION" } });
+      return;
+    }
+    club.status = "ARCHIVED";
+    club.updatedAt = new Date().toISOString();
     sendJson(res, 200, {
       ...club,
       memberCount: club.members.filter((m) => m.status === "ACTIVE").length
@@ -563,10 +627,54 @@ const server = http.createServer(async (req, res) => {
   if (req.method === "GET" && url.pathname.startsWith("/api/v1/events/")) {
     const eventId = decodeURIComponent(url.pathname.replace("/api/v1/events/", ""));
     const event = eventsList.find((e) => e.id === eventId);
-    if (!event || event.status !== "PUBLISHED") {
+    if (
+      !event ||
+      (event.status !== "PUBLISHED" &&
+        event.createdById !== activeE2eUserId &&
+        activeE2eRole !== "PLATFORM_ADMIN")
+    ) {
       sendJson(res, 404, { error: { code: "EVENT_NOT_FOUND" } });
       return;
     }
+    sendJson(res, 200, event);
+    return;
+  }
+
+  if (req.method === "PATCH" && url.pathname.startsWith("/api/v1/events/")) {
+    const eventId = decodeURIComponent(url.pathname.replace("/api/v1/events/", ""));
+    const event = eventsList.find((e) => e.id === eventId);
+    if (!event) {
+      sendJson(res, 404, { error: { code: "EVENT_NOT_FOUND" } });
+      return;
+    }
+    if (event.createdById !== activeE2eUserId && activeE2eRole !== "PLATFORM_ADMIN") {
+      sendJson(res, 403, { error: { code: "UNAUTHORIZED_EVENT_ACTION" } });
+      return;
+    }
+    const body = await readBody(req);
+    const { startDate, endDate, ...rest } = body;
+    Object.assign(event, rest, {
+      ...(startDate ? { startAt: startDate } : {}),
+      ...(endDate ? { endAt: endDate } : {}),
+      updatedAt: new Date().toISOString()
+    });
+    sendJson(res, 200, event);
+    return;
+  }
+
+  if (req.method === "DELETE" && url.pathname.startsWith("/api/v1/events/")) {
+    const eventId = decodeURIComponent(url.pathname.replace("/api/v1/events/", ""));
+    const event = eventsList.find((e) => e.id === eventId);
+    if (!event) {
+      sendJson(res, 404, { error: { code: "EVENT_NOT_FOUND" } });
+      return;
+    }
+    if (event.createdById !== activeE2eUserId && activeE2eRole !== "PLATFORM_ADMIN") {
+      sendJson(res, 403, { error: { code: "UNAUTHORIZED_EVENT_ACTION" } });
+      return;
+    }
+    event.status = "ARCHIVED";
+    event.updatedAt = new Date().toISOString();
     sendJson(res, 200, event);
     return;
   }
@@ -623,6 +731,112 @@ const server = http.createServer(async (req, res) => {
     syncedSessionIds.add(sessionId);
     walletBalance += pkg.coinsAmount;
     sendJson(res, 200, { status: "credited", balance: walletBalance });
+    return;
+  }
+
+  if (req.method === "GET" && url.pathname === "/api/v1/profiles/me") {
+    let foundProfile = null;
+    for (const p of profiles.values()) {
+      if (p.userId === activeE2eUserId) {
+        foundProfile = p;
+        break;
+      }
+    }
+    if (!foundProfile) {
+      sendJson(res, 404, {
+        error: {
+          code: "PROFILE_NOT_FOUND",
+          messageKey: "errors.profiles.profile_not_found"
+        }
+      });
+      return;
+    }
+    sendJson(res, 200, foundProfile);
+    return;
+  }
+
+  if (req.method === "PATCH" && url.pathname === "/api/v1/profiles/me") {
+    let foundKey = null;
+    let foundProfile = null;
+    for (const [key, p] of profiles.entries()) {
+      if (p.userId === activeE2eUserId) {
+        foundKey = key;
+        foundProfile = p;
+        break;
+      }
+    }
+    if (!foundProfile || !foundKey) {
+      sendJson(res, 404, {
+        error: {
+          code: "PROFILE_NOT_FOUND",
+          messageKey: "errors.profiles.profile_not_found"
+        }
+      });
+      return;
+    }
+    const body = await readBody(req);
+    const nextUsername = typeof body.username === "string" ? body.username.trim() : foundProfile.username;
+    if (nextUsername !== foundProfile.username && profiles.has(nextUsername)) {
+      sendJson(res, 409, {
+        error: {
+          code: "PROFILE_USERNAME_ALREADY_EXISTS",
+          messageKey: "errors.profiles.username_conflict"
+        }
+      });
+      return;
+    }
+    const updated = {
+      ...foundProfile,
+      ...body,
+      username: nextUsername,
+      updatedAt: new Date().toISOString()
+    };
+    if (nextUsername !== foundKey) {
+      profiles.delete(foundKey);
+    }
+    profiles.set(nextUsername, updated);
+    sendJson(res, 200, updated);
+    return;
+  }
+
+  if (req.method === "PATCH" && url.pathname.startsWith("/api/v1/profiles/")) {
+    const targetUsername = decodeURIComponent(url.pathname.replace("/api/v1/profiles/", ""));
+    const existing = profiles.get(targetUsername);
+    if (!existing) {
+      sendJson(res, 404, {
+        error: {
+          code: "PROFILE_NOT_FOUND",
+          messageKey: "errors.profiles.profile_not_found"
+        }
+      });
+      return;
+    }
+    if (existing.userId !== activeE2eUserId && activeE2eRole !== "PLATFORM_ADMIN") {
+      sendJson(res, 403, { error: { code: "UNAUTHORIZED_PROFILE_ACTION" } });
+      return;
+    }
+    const body = await readBody(req);
+    const nextUsername = typeof body.username === "string" ? body.username.trim() : existing.username;
+    if (nextUsername !== existing.username && profiles.has(nextUsername)) {
+      sendJson(res, 409, {
+        error: {
+          code: "PROFILE_USERNAME_ALREADY_EXISTS",
+          messageKey: "errors.profiles.username_conflict"
+        }
+      });
+      return;
+    }
+    const updated = {
+      ...existing,
+      ...body,
+      username: nextUsername,
+      updatedAt: new Date().toISOString()
+    };
+    if (nextUsername !== targetUsername) {
+      profiles.delete(targetUsername);
+    }
+    profiles.set(nextUsername, updated);
+    sendJson(res, 200, updated);
     return;
   }
 
@@ -959,13 +1173,34 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (req.method === "GET" && url.pathname === "/api/v1/support/tickets/my") {
-    const items = supportTickets.filter((ticket) => ticket.createdById === activeE2eUserId);
+    const items = supportTickets.filter(
+      (ticket) => ticket.createdById === activeE2eUserId && ticket.status !== "CANCELLED"
+    );
     sendJson(res, 200, {
       items,
       page: 1,
       limit: 20,
       total: items.length
     });
+    return;
+  }
+
+  if (req.method === "DELETE" && url.pathname.startsWith("/api/v1/support/tickets/")) {
+    const ticketId = decodeURIComponent(
+      url.pathname.replace("/api/v1/support/tickets/", "")
+    );
+    const ticket = supportTickets.find((item) => item.id === ticketId);
+    if (!ticket) {
+      sendJson(res, 404, { error: { code: "SUPPORT_TICKET_NOT_FOUND" } });
+      return;
+    }
+    if (ticket.createdById !== activeE2eUserId) {
+      sendJson(res, 403, { error: { code: "UNAUTHORIZED_SUPPORT_ACTION" } });
+      return;
+    }
+    ticket.status = "CANCELLED";
+    ticket.updatedAt = new Date().toISOString();
+    sendJson(res, 200, ticket);
     return;
   }
 

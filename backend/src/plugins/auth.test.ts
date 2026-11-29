@@ -184,7 +184,8 @@ describe("authPlugin", () => {
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual({
       userId: "internal_1",
-      clerkUserId: "clerk_1"
+      clerkUserId: "clerk_1",
+      role: "USER"
     });
     expect(fetchClerkUserEmail).not.toHaveBeenCalled();
 
@@ -225,7 +226,8 @@ describe("authPlugin", () => {
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual({
       userId: "user_1",
-      clerkUserId: "clerk_new"
+      clerkUserId: "clerk_new",
+      role: "USER"
     });
     expect(fetchClerkUserEmail).toHaveBeenCalledWith("clerk_new");
 

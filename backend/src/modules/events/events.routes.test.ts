@@ -23,6 +23,7 @@ type StoredUser = {
   id: string;
   clerkUserId: string;
   email: string;
+  role?: "USER" | "PLATFORM_ADMIN";
 };
 
 type StoredWallet = {
@@ -330,6 +331,12 @@ describe("Events discovery & credit spending integration", () => {
     db = createInMemoryEventsPrisma();
     db.seedUser({ id: "user_1", clerkUserId: "clerk_1", email: "hugo@example.com" });
     db.seedUser({ id: "user_2", clerkUserId: "clerk_2", email: "bruna@example.com" });
+    db.seedUser({
+      id: "admin_1",
+      clerkUserId: "clerk_admin",
+      email: "admin@example.com",
+      role: "PLATFORM_ADMIN"
+    });
 
     app = Fastify({ logger: false }).withTypeProvider<ZodTypeProvider>();
     app.setValidatorCompiler(validatorCompiler);
@@ -341,6 +348,7 @@ describe("Events discovery & credit spending integration", () => {
       verifyAuthToken: async (token: string) => {
         if (token === "token_user_1") return { sub: "clerk_1" };
         if (token === "token_user_2") return { sub: "clerk_2" };
+        if (token === "token_admin") return { sub: "clerk_admin" };
         throw new Error("Invalid token");
       },
       fetchClerkUserEmail: async () => null
@@ -570,5 +578,73 @@ describe("Events discovery & credit spending integration", () => {
     expect(balanceRes.json().balance).toBe(
       200 - 3 * EVENT_PUBLISH_COST - EVENT_BOOST_COST
     );
+  });
+
+  it("allows creator and platform admin to update or archive an event, rejects other regular users, and hides archived events from discovery", async () => {
+    db.seedWalletBalance("user_1", 100);
+
+    const created = (
+      await app.inject({
+        method: "POST",
+        url: "/api/v1/events",
+        headers: { authorization: "Bearer token_user_1" },
+        payload: sampleDraft()
+      })
+    ).json();
+
+    await app.inject({
+      method: "POST",
+      url: `/api/v1/events/${created.id}/publish`,
+      headers: { authorization: "Bearer token_user_1" },
+      payload: { idempotencyKey: "550e8400-e29b-41d4-a716-446655440599" }
+    });
+
+    const forbiddenUpdate = await app.inject({
+      method: "PATCH",
+      url: `/api/v1/events/${created.id}`,
+      headers: { authorization: "Bearer token_user_2" },
+      payload: { title: "Unauthorized Edit" }
+    });
+    expect(forbiddenUpdate.statusCode).toBe(403);
+
+    const creatorUpdate = await app.inject({
+      method: "PATCH",
+      url: `/api/v1/events/${created.id}`,
+      headers: { authorization: "Bearer token_user_1" },
+      payload: { title: "Sao Paulo Open Updated" }
+    });
+    expect(creatorUpdate.statusCode).toBe(200);
+    expect(creatorUpdate.json().title).toBe("Sao Paulo Open Updated");
+
+    const adminUpdate = await app.inject({
+      method: "PATCH",
+      url: `/api/v1/events/${created.id}`,
+      headers: { authorization: "Bearer token_admin" },
+      payload: { city: "Campinas" }
+    });
+    expect(adminUpdate.statusCode).toBe(200);
+    expect(adminUpdate.json().city).toBe("Campinas");
+
+    const forbiddenDelete = await app.inject({
+      method: "DELETE",
+      url: `/api/v1/events/${created.id}`,
+      headers: { authorization: "Bearer token_user_2" }
+    });
+    expect(forbiddenDelete.statusCode).toBe(403);
+
+    const archiveRes = await app.inject({
+      method: "DELETE",
+      url: `/api/v1/events/${created.id}`,
+      headers: { authorization: "Bearer token_user_1" }
+    });
+    expect(archiveRes.statusCode).toBe(200);
+    expect(archiveRes.json().status).toBe("ARCHIVED");
+
+    const listRes = await app.inject({
+      method: "GET",
+      url: "/api/v1/events"
+    });
+    expect(listRes.statusCode).toBe(200);
+    expect(listRes.json().items).toHaveLength(0);
   });
 });

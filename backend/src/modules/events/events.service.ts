@@ -1,3 +1,4 @@
+import { AppError } from "../../shared/errors/app-error.js";
 import type { WalletService } from "../wallet/wallet.service.js";
 import {
   EVENT_BOOST_COST,
@@ -9,7 +10,8 @@ import {
   type EventRecord,
   type EventsRepository,
   type SearchEventsFilters,
-  type SearchEventsResponse
+  type SearchEventsResponse,
+  type UpdateEventInput
 } from "./events.types.js";
 
 const DAY_IN_MS = 24 * 60 * 60 * 1000;
@@ -36,7 +38,8 @@ export class EventsService {
 
   public async getEventById(
     eventId: string,
-    requesterUserId?: string
+    requesterUserId?: string | undefined,
+    requesterRole?: "USER" | "PLATFORM_ADMIN" | undefined
   ): Promise<EventRecord> {
     const event = await this.eventsRepository.findById(eventId);
 
@@ -44,11 +47,69 @@ export class EventsService {
       throw new EventNotFoundError(eventId);
     }
 
-    if (event.status !== "PUBLISHED" && event.createdById !== requesterUserId) {
+    if (
+      event.status !== "PUBLISHED" &&
+      event.createdById !== requesterUserId &&
+      requesterRole !== "PLATFORM_ADMIN"
+    ) {
       throw new EventNotFoundError(eventId);
     }
 
     return event;
+  }
+
+  private assertCreatorOrAdmin(
+    event: EventRecord,
+    actor: { userId: string; role?: "USER" | "PLATFORM_ADMIN" | undefined }
+  ): void {
+    if (event.createdById !== actor.userId && actor.role !== "PLATFORM_ADMIN") {
+      throw new UnauthorizedEventActionError({
+        eventId: event.id,
+        actorUserId: actor.userId
+      });
+    }
+  }
+
+  public async updateEvent(
+    eventId: string,
+    input: UpdateEventInput,
+    actor: { userId: string; role?: "USER" | "PLATFORM_ADMIN" | undefined }
+  ): Promise<EventRecord> {
+    const event = await this.eventsRepository.findById(eventId);
+
+    if (!event) {
+      throw new EventNotFoundError(eventId);
+    }
+
+    this.assertCreatorOrAdmin(event, actor);
+
+    const nextStart = input.startDate ? new Date(input.startDate) : event.startAt;
+    const nextEnd = input.endDate ? new Date(input.endDate) : event.endAt;
+    if (nextEnd.getTime() < nextStart.getTime()) {
+      throw new AppError({
+        code: "VALIDATION_ERROR",
+        messageKey: "errors.validation.invalid_request",
+        statusCode: 400,
+        details: { field: "endDate" }
+      });
+    }
+
+    return this.eventsRepository.update(eventId, input);
+  }
+
+  public async archiveEvent(
+    eventId: string,
+    actor: { userId: string; role?: "USER" | "PLATFORM_ADMIN" | undefined }
+  ): Promise<EventRecord> {
+    const event = await this.eventsRepository.findById(eventId);
+
+    if (!event) {
+      throw new EventNotFoundError(eventId);
+    }
+
+    this.assertCreatorOrAdmin(event, actor);
+
+    return this.eventsRepository.updateStatus(eventId, "ARCHIVED");
   }
 
   public async publishEvent(

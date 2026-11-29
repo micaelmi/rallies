@@ -9,7 +9,8 @@ export const SUPPORT_TICKET_STATUSES = [
   "OPEN",
   "IN_PROGRESS",
   "ANSWERED",
-  "CLOSED"
+  "CLOSED",
+  "CANCELLED"
 ] as const;
 export type SupportTicketStatus = (typeof SUPPORT_TICKET_STATUSES)[number];
 
@@ -66,6 +67,8 @@ export interface SupportRepository {
     userId: string,
     data: CreateSupportTicketInput
   ): Promise<SupportTicketRecord>;
+  findTicketById(ticketId: string): Promise<SupportTicketRecord | null>;
+  cancelTicket(ticketId: string): Promise<SupportTicketRecord | null>;
   getTicketsByUser(
     userId: string,
     page: number,

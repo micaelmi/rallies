@@ -83,6 +83,13 @@ export function ScoreboardPlayClient({ sessionId }: Props) {
   const [showUpgradeModal, setShowUpgradeModal] = useState(false);
   const [isUpgrading, setIsUpgrading] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
+  const [pendingSetConfirmation, setPendingSetConfirmation] = useState<{
+    scoringSide: ScoringSide;
+    gameNumber: number;
+    pointsA: number;
+    pointsB: number;
+    isMatchWinningSet: boolean;
+  } | null>(null);
 
   const wsRef = useRef<WebSocket | null>(null);
   const unackedPointsRef = useRef(0);
@@ -228,7 +235,7 @@ export function ScoreboardPlayClient({ sessionId }: Props) {
     };
   }, [fetchRoomSnapshot, getToken, navigateToHistoryOnce, sessionId]);
 
-  const sendPointMutation = useCallback(
+  const commitPointMutation = useCallback(
     async (scoringSide: ScoringSide, pointsDelta: 1 | -1) => {
       if (!room || room.status === "FINISHED" || room.matchWinnerSide !== null) {
         return;
@@ -290,6 +297,58 @@ export function ScoreboardPlayClient({ sessionId }: Props) {
     },
     [fetchRoomSnapshot, getToken, room, sessionId]
   );
+
+  const sendPointMutation = useCallback(
+    async (scoringSide: ScoringSide, pointsDelta: 1 | -1) => {
+      if (
+        !room ||
+        room.status === "FINISHED" ||
+        room.matchWinnerSide !== null ||
+        pendingSetConfirmation !== null
+      ) {
+        return;
+      }
+
+      if (pointsDelta === 1) {
+        const nextPointsA = scoringSide === "A" ? room.pointsA + 1 : room.pointsA;
+        const nextPointsB = scoringSide === "B" ? room.pointsB + 1 : room.pointsB;
+        const setReachedEnd =
+          (nextPointsA >= 11 && nextPointsA - nextPointsB >= 2) ||
+          (nextPointsB >= 11 && nextPointsB - nextPointsA >= 2);
+
+        if (setReachedEnd) {
+          playTapTone(1);
+          const setsToWin = Math.floor(room.bestOf / 2) + 1;
+          const nextSetsForSide = (scoringSide === "A" ? room.setsWonA : room.setsWonB) + 1;
+          setPendingSetConfirmation({
+            scoringSide,
+            gameNumber: room.currentGameNumber,
+            pointsA: nextPointsA,
+            pointsB: nextPointsB,
+            isMatchWinningSet: nextSetsForSide >= setsToWin
+          });
+          return;
+        }
+      }
+
+      await commitPointMutation(scoringSide, pointsDelta);
+    },
+    [commitPointMutation, pendingSetConfirmation, room]
+  );
+
+  function handleDenySetScore() {
+    playTapTone(-1);
+    setPendingSetConfirmation(null);
+  }
+
+  function handleConfirmSetScore() {
+    if (!pendingSetConfirmation) {
+      return;
+    }
+    const confirmed = pendingSetConfirmation;
+    setPendingSetConfirmation(null);
+    void commitPointMutation(confirmed.scoringSide, 1);
+  }
 
   function handleZonePointerDown(side: ScoringSide, event: PointerEvent<HTMLDivElement>) {
     swipeStartYRef.current[side] = event.clientY;
@@ -527,7 +586,7 @@ export function ScoreboardPlayClient({ sessionId }: Props) {
             {
               side: "A" as const,
               label: teamALabel,
-              points: room.pointsA,
+              points: pendingSetConfirmation ? pendingSetConfirmation.pointsA : room.pointsA,
               sets: room.setsWonA,
               theme:
                 "border-sky-500/40 bg-gradient-to-br from-sky-950 via-slate-950 to-slate-900 text-white"
@@ -535,7 +594,7 @@ export function ScoreboardPlayClient({ sessionId }: Props) {
             {
               side: "B" as const,
               label: teamBLabel,
-              points: room.pointsB,
+              points: pendingSetConfirmation ? pendingSetConfirmation.pointsB : room.pointsB,
               sets: room.setsWonB,
               theme:
                 "border-rose-500/40 bg-gradient-to-br from-rose-950 via-slate-950 to-slate-900 text-white"
@@ -669,6 +728,59 @@ export function ScoreboardPlayClient({ sessionId }: Props) {
                   data-testid="confirm-upgrade-broadcast-btn"
                 >
                   {isUpgrading ? t("upgradingBroadcast") : t("upgradeConfirm")}
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      ) : null}
+
+      {pendingSetConfirmation ? (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+          role="dialog"
+          aria-modal="true"
+          data-testid="set-confirm-modal"
+        >
+          <Card className="w-full max-w-md">
+            <CardHeader>
+              <CardTitle>
+                {t("setConfirmTitle", { setNumber: pendingSetConfirmation.gameNumber })}
+              </CardTitle>
+              <CardDescription>
+                {pendingSetConfirmation.isMatchWinningSet
+                  ? t("setConfirmMatchDescription")
+                  : t("setConfirmDescription")}
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="flex items-center justify-between gap-4 rounded-xl border border-border bg-muted/40 px-4 py-3 text-center">
+                <div className="flex-1 truncate text-sm font-semibold">{teamALabel}</div>
+                <div
+                  className="font-mono text-2xl font-black tabular-nums"
+                  data-testid="set-confirm-score"
+                >
+                  {pendingSetConfirmation.pointsA} - {pendingSetConfirmation.pointsB}
+                </div>
+                <div className="flex-1 truncate text-sm font-semibold">{teamBLabel}</div>
+              </div>
+              <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={handleDenySetScore}
+                  data-testid="deny-set-score-btn"
+                >
+                  {t("setConfirmDeny")}
+                </Button>
+                <Button
+                  type="button"
+                  onClick={handleConfirmSetScore}
+                  data-testid="confirm-set-score-btn"
+                >
+                  {pendingSetConfirmation.isMatchWinningSet
+                    ? t("setConfirmAcceptMatch")
+                    : t("setConfirmAccept")}
                 </Button>
               </div>
             </CardContent>

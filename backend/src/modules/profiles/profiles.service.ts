@@ -1,6 +1,7 @@
 import { AppError } from "../../shared/errors/app-error.js";
 import type {
   CreateProfileInput,
+  OwnProfile,
   ProfilesRepository,
   UpdateProfileInput
 } from "./profiles.types.js";
@@ -66,6 +67,45 @@ export class ProfilesService {
     });
   }
 
+  private async applyProfileUpdate(
+    currentProfile: OwnProfile,
+    input: UpdateProfileInput
+  ) {
+    const trimmedUsername =
+      input.username !== undefined ? input.username.trim() : undefined;
+
+    if (
+      trimmedUsername !== undefined &&
+      trimmedUsername !== currentProfile.username
+    ) {
+      const conflictingProfile =
+        await this.profilesRepository.findProfileByUsername(trimmedUsername);
+
+      if (
+        conflictingProfile &&
+        conflictingProfile.userId !== currentProfile.userId
+      ) {
+        throw new AppError({
+          code: "PROFILE_USERNAME_ALREADY_EXISTS",
+          messageKey: "errors.profiles.username_conflict",
+          statusCode: 409,
+          details: { username: trimmedUsername }
+        });
+      }
+    }
+
+    return this.profilesRepository.updateProfile(currentProfile.userId, {
+      ...input,
+      username: trimmedUsername,
+      city: trimOptional(input.city),
+      state: trimOptional(input.state),
+      country: input.country !== undefined ? input.country.trim() : undefined,
+      instagramUrl: trimOptional(input.instagramUrl),
+      description: trimOptional(input.description),
+      status: currentProfile.status === "PENDING" ? "ACTIVE" : undefined
+    });
+  }
+
   public async updateOwnProfile(userId: string, input: UpdateProfileInput) {
     const currentProfile = await this.profilesRepository.findOwnProfileByUserId(
       userId
@@ -80,35 +120,40 @@ export class ProfilesService {
       });
     }
 
-    const trimmedUsername = input.username !== undefined ? input.username.trim() : undefined;
+    return this.applyProfileUpdate(currentProfile, input);
+  }
 
-    if (
-      trimmedUsername !== undefined &&
-      trimmedUsername !== currentProfile.username
-    ) {
-      const conflictingProfile =
-        await this.profilesRepository.findProfileByUsername(trimmedUsername);
+  public async updateProfileByUsername(
+    targetUsername: string,
+    input: UpdateProfileInput,
+    actor: { userId: string; role?: "USER" | "PLATFORM_ADMIN" | undefined }
+  ) {
+    const targetProfile = await this.profilesRepository.findProfileByUsername(
+      targetUsername
+    );
 
-      if (conflictingProfile && conflictingProfile.userId !== userId) {
-        throw new AppError({
-          code: "PROFILE_USERNAME_ALREADY_EXISTS",
-          messageKey: "errors.profiles.username_conflict",
-          statusCode: 409,
-          details: { username: trimmedUsername }
-        });
-      }
+    if (!targetProfile) {
+      throw new AppError({
+        code: "PROFILE_NOT_FOUND",
+        messageKey: "errors.profiles.profile_not_found",
+        statusCode: 404,
+        details: { username: targetUsername }
+      });
     }
 
-    return this.profilesRepository.updateProfile(userId, {
-      ...input,
-      username: trimmedUsername,
-      city: trimOptional(input.city),
-      state: trimOptional(input.state),
-      country: input.country !== undefined ? input.country.trim() : undefined,
-      instagramUrl: trimOptional(input.instagramUrl),
-      description: trimOptional(input.description),
-      status: currentProfile.status === "PENDING" ? "ACTIVE" : undefined
-    });
+    if (
+      targetProfile.userId !== actor.userId &&
+      actor.role !== "PLATFORM_ADMIN"
+    ) {
+      throw new AppError({
+        code: "UNAUTHORIZED_PROFILE_ACTION",
+        messageKey: "errors.profiles.unauthorized_action",
+        statusCode: 403,
+        details: { username: targetUsername, actorUserId: actor.userId }
+      });
+    }
+
+    return this.applyProfileUpdate(targetProfile, input);
   }
 
   public async getOwnProfile(userId: string) {

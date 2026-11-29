@@ -4,13 +4,17 @@ import { WalletService } from "../wallet/wallet.service.js";
 import { EventsController } from "./events.controller.js";
 import { PrismaEventsRepository } from "./events.repository.js";
 import {
+  archiveEventRouteSchema,
   boostEventRouteSchema,
   createEventDraftRouteSchema,
   getEventByIdRouteSchema,
   publishEventRouteSchema,
-  searchEventsRouteSchema
+  searchEventsRouteSchema,
+  updateEventRouteSchema
 } from "./events.schemas.js";
 import { EventsService } from "./events.service.js";
+
+import type { SearchEventsFilters } from "./events.types.js";
 
 export const registerEventsRoutes = async (
   app: FastifyInstance
@@ -21,17 +25,19 @@ export const registerEventsRoutes = async (
   const eventsService = new EventsService(eventsRepository, walletService);
   const eventsController = new EventsController(eventsService);
 
-  app.get(
+  app.get<{ Querystring: SearchEventsFilters }>(
     "/",
     {
+      preHandler: app.optionalAuth,
       schema: searchEventsRouteSchema
     },
     eventsController.searchEvents
   );
 
-  app.get(
+  app.get<{ Params: { id: string } }>(
     "/:id",
     {
+      preHandler: app.optionalAuth,
       schema: getEventByIdRouteSchema
     },
     eventsController.getEventById
@@ -46,6 +52,22 @@ export const registerEventsRoutes = async (
         schema: createEventDraftRouteSchema
       },
       eventsController.createDraft
+    );
+
+    protectedApp.patch(
+      "/:id",
+      {
+        schema: updateEventRouteSchema
+      },
+      eventsController.updateEvent
+    );
+
+    protectedApp.delete(
+      "/:id",
+      {
+        schema: archiveEventRouteSchema
+      },
+      eventsController.archiveEvent
     );
 
     protectedApp.post(

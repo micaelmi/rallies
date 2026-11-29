@@ -4,6 +4,7 @@ import type { ClubsService } from "./clubs.service.js";
 import type {
   CreateClubInput,
   SearchClubsFilters,
+  UpdateClubInput,
   UpdateClubMemberInput
 } from "./clubs.types.js";
 
@@ -17,6 +18,11 @@ type ClubIdRequest = FastifyRequest<{
 
 type CreateClubRequest = FastifyRequest<{
   Body: CreateClubInput;
+}>;
+
+type UpdateClubRequest = FastifyRequest<{
+  Params: { id: string };
+  Body: UpdateClubInput;
 }>;
 
 type UpdateClubMemberRequest = FastifyRequest<{
@@ -64,6 +70,37 @@ export class ClubsController {
     );
 
     return reply.status(201).send(result);
+  };
+
+  public updateClub = async (
+    request: UpdateClubRequest,
+    reply: FastifyReply
+  ) => {
+    const result = await this.clubsService.updateClub(
+      request.params.id,
+      request.body,
+      {
+        userId: getAuthenticatedUserId(request),
+        role: request.authUser?.role
+      }
+    );
+
+    return reply.status(200).send(result);
+  };
+
+  public archiveClub = async (
+    request: ClubIdRequest,
+    reply: FastifyReply
+  ) => {
+    const result = await this.clubsService.archiveClub(
+      request.params.id,
+      {
+        userId: getAuthenticatedUserId(request),
+        role: request.authUser?.role
+      }
+    );
+
+    return reply.status(200).send(result);
   };
 
   public requestMembership = async (
