@@ -4,13 +4,16 @@ import type { NextFetchEvent, NextRequest } from "next/server";
 import { routing } from "./i18n/routing";
 
 const intlMiddleware = createIntlMiddleware(routing);
-const isStaticPwaOrApiPath = (pathname: string): boolean =>
-  pathname.startsWith("/api") ||
-  pathname.startsWith("/trpc") ||
+const isStaticPwaPath = (pathname: string): boolean =>
   pathname === "/manifest.json" ||
   pathname === "/manifest.webmanifest" ||
   pathname === "/sw.js" ||
   pathname.startsWith("/icons/");
+
+const isStaticPwaOrApiPath = (pathname: string): boolean =>
+  pathname.startsWith("/api") ||
+  pathname.startsWith("/trpc") ||
+  isStaticPwaPath(pathname);
 
 const clerkHandler = clerkMiddleware((_auth, req) => {
   if (isStaticPwaOrApiPath(req.nextUrl.pathname)) {
@@ -21,7 +24,7 @@ const clerkHandler = clerkMiddleware((_auth, req) => {
 });
 
 export default function proxy(req: NextRequest, event: NextFetchEvent) {
-  if (isStaticPwaOrApiPath(req.nextUrl.pathname)) {
+  if (isStaticPwaPath(req.nextUrl.pathname)) {
     return;
   }
 
@@ -30,6 +33,10 @@ export default function proxy(req: NextRequest, event: NextFetchEvent) {
     process.env.CLERK_SECRET_KEY
   ) {
     return clerkHandler(req, event);
+  }
+
+  if (isStaticPwaOrApiPath(req.nextUrl.pathname)) {
+    return;
   }
 
   return intlMiddleware(req);
