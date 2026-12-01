@@ -1,10 +1,34 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { Archive, ArrowLeft, Calendar, CheckCircle2, MapPin, Pencil, Save, Sparkles, X } from "lucide-react";
+import {
+  Archive,
+  ArrowLeft,
+  Calendar,
+  CheckCircle2,
+  ExternalLink,
+  Mail,
+  MapPin,
+  MessageCircle,
+  Pencil,
+  Phone,
+  Save,
+  Sparkles,
+  Tag,
+  User,
+  X
+} from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { Link, useRouter } from "@/i18n/navigation";
-import type { EventRecordView } from "@/components/events/events-marketplace-client";
+import { EventBannerUpload } from "@/components/events/event-banner-upload";
+import {
+  buildWhatsAppUrl,
+  EVENT_DESCRIPTION_MAX_LENGTH,
+  getEventTagLabel,
+  phoneHasValidDigits,
+  type EventRecordView,
+  type EventTagItem
+} from "@/components/events/event-types";
 import { useOptionalAuthToken } from "@/components/shared/client-auth-token";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -15,6 +39,7 @@ import { cn } from "@/lib/utils";
 
 type EventDetailClientProps = {
   initialEvent: EventRecordView;
+  availableTags?: EventTagItem[];
 };
 
 type IdentitySummary = {
@@ -31,7 +56,10 @@ function toDatetimeLocalValue(iso: string): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
-export function EventDetailClient({ initialEvent }: EventDetailClientProps) {
+export function EventDetailClient({
+  initialEvent,
+  availableTags = []
+}: EventDetailClientProps) {
   const t = useTranslations("events");
   const locale = useLocale();
   const router = useRouter();
@@ -50,6 +78,7 @@ export function EventDetailClient({ initialEvent }: EventDetailClientProps) {
   const [isArchiving, setIsArchiving] = useState(false);
   const [archiveError, setArchiveError] = useState<string | null>(null);
 
+  const [imageUrl, setImageUrl] = useState(initialEvent.imageUrl ?? "");
   const [title, setTitle] = useState(initialEvent.title);
   const [description, setDescription] = useState(initialEvent.description);
   const [city, setCity] = useState(initialEvent.city ?? "");
@@ -59,7 +88,21 @@ export function EventDetailClient({ initialEvent }: EventDetailClientProps) {
   const [startDate, setStartDate] = useState(toDatetimeLocalValue(initialEvent.startAt));
   const [endDate, setEndDate] = useState(toDatetimeLocalValue(initialEvent.endAt));
   const [mapsUrl, setMapsUrl] = useState(initialEvent.mapsUrl ?? "");
-  const [registrationUrl, setRegistrationUrl] = useState(initialEvent.registrationUrl ?? "");
+  const [externalUrl, setExternalUrl] = useState(
+    initialEvent.externalUrl ?? initialEvent.registrationUrl ?? ""
+  );
+  const [contactName, setContactName] = useState(initialEvent.contactName ?? "");
+  const [contactPhone, setContactPhone] = useState(initialEvent.contactPhone ?? "");
+  const [contactEmail, setContactEmail] = useState(initialEvent.contactEmail ?? "");
+  const [whatsappEnabled, setWhatsappEnabled] = useState(
+    Boolean(initialEvent.whatsappEnabled)
+  );
+  const [whatsappDefaultMessage, setWhatsappDefaultMessage] = useState(
+    initialEvent.whatsappDefaultMessage ?? ""
+  );
+  const [selectedTagSlugs, setSelectedTagSlugs] = useState<string[]>(
+    (initialEvent.tags ?? []).map((tag) => tag.slug)
+  );
 
   useEffect(() => {
     let active = true;
@@ -97,8 +140,22 @@ export function EventDetailClient({ initialEvent }: EventDetailClientProps) {
       (event.createdById === currentUserId || currentUserRole === "PLATFORM_ADMIN")
   );
 
+  const toggleEditTag = (slug: string) => {
+    setSelectedTagSlugs((prev) =>
+      prev.includes(slug) ? prev.filter((item) => item !== slug) : [...prev, slug]
+    );
+  };
+
+  const whatsappMissingPhone =
+    whatsappEnabled && !phoneHasValidDigits(contactPhone);
+
   async function handleUpdateEvent(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (whatsappMissingPhone) {
+      setUpdateError(t("whatsappPhoneRequired"));
+      return;
+    }
+
     setIsSaving(true);
     setUpdateError(null);
     setUpdateSuccess(false);
@@ -114,12 +171,21 @@ export function EventDetailClient({ initialEvent }: EventDetailClientProps) {
         body: JSON.stringify({
           title: title.trim(),
           description: description.trim(),
+          imageUrl: imageUrl.trim() ? imageUrl.trim() : null,
           city: city.trim() ? city.trim() : null,
           state: stateRegion.trim() ? stateRegion.trim() : null,
           country: country.trim() ? country.trim() : null,
           address: address.trim(),
           mapsUrl: mapsUrl.trim() ? mapsUrl.trim() : null,
-          registrationUrl: registrationUrl.trim() ? registrationUrl.trim() : null,
+          externalUrl: externalUrl.trim() ? externalUrl.trim() : null,
+          contactName: contactName.trim() ? contactName.trim() : null,
+          contactPhone: contactPhone.trim() ? contactPhone.trim() : null,
+          contactEmail: contactEmail.trim() ? contactEmail.trim() : null,
+          whatsappEnabled,
+          whatsappDefaultMessage: whatsappDefaultMessage.trim()
+            ? whatsappDefaultMessage.trim()
+            : null,
+          tagSlugs: selectedTagSlugs,
           startDate: new Date(startDate).toISOString(),
           endDate: new Date(endDate).toISOString()
         })
@@ -168,6 +234,13 @@ export function EventDetailClient({ initialEvent }: EventDetailClientProps) {
   }
 
   const locationParts = [event.city, event.state, event.country].filter(Boolean);
+  const websiteLink = event.externalUrl ?? event.registrationUrl;
+  const whatsappUrl = event.whatsappEnabled
+    ? buildWhatsAppUrl(event.contactPhone, event.whatsappDefaultMessage)
+    : null;
+  const hasContactInfo = Boolean(
+    event.contactName || event.contactPhone || event.contactEmail
+  );
 
   return (
     <div className="space-y-6">
@@ -269,9 +342,18 @@ export function EventDetailClient({ initialEvent }: EventDetailClientProps) {
           <h2 className="font-semibold text-foreground text-xl">{t("editTitle")}</h2>
           <form
             onSubmit={handleUpdateEvent}
-            className="mt-4 space-y-4"
+            className="mt-4 space-y-5"
             data-testid="event-edit-form"
           >
+            <div className="space-y-1.5">
+              <span className="text-sm font-medium">{t("bannerLabel")}</span>
+              <EventBannerUpload
+                value={imageUrl}
+                onChange={setImageUrl}
+                disabled={isSaving}
+              />
+            </div>
+
             <div className="grid gap-4 sm:grid-cols-2">
               <label className="space-y-1.5 sm:col-span-2">
                 <span className="text-sm font-medium">{t("titleLabel")}</span>
@@ -350,27 +432,124 @@ export function EventDetailClient({ initialEvent }: EventDetailClientProps) {
                   type="url"
                   value={mapsUrl}
                   onChange={(e) => setMapsUrl(e.target.value)}
+                  placeholder={t("mapsUrlPlaceholder")}
                   data-testid="event-edit-maps"
                 />
               </label>
 
               <label className="space-y-1.5">
-                <span className="text-sm font-medium">{t("registrationUrlLabel")}</span>
+                <span className="text-sm font-medium">{t("externalUrlLabel")}</span>
                 <Input
                   type="url"
-                  value={registrationUrl}
-                  onChange={(e) => setRegistrationUrl(e.target.value)}
-                  data-testid="event-edit-registration"
+                  value={externalUrl}
+                  onChange={(e) => setExternalUrl(e.target.value)}
+                  placeholder={t("externalUrlPlaceholder")}
+                  data-testid="event-edit-external"
                 />
               </label>
             </div>
 
+            {availableTags.length > 0 ? (
+              <div className="space-y-2">
+                <span className="text-sm font-medium">{t("tagsLabel")}</span>
+                <div className="flex flex-wrap gap-2">
+                  {availableTags.map((tag) => {
+                    const selected = selectedTagSlugs.includes(tag.slug);
+                    return (
+                      <button
+                        key={tag.id}
+                        type="button"
+                        onClick={() => toggleEditTag(tag.slug)}
+                        aria-pressed={selected}
+                        className={cn(
+                          "inline-flex items-center rounded-full border px-3 py-1 text-xs font-medium transition-colors",
+                          selected
+                            ? "border-primary bg-primary text-primary-foreground"
+                            : "border-border bg-background text-muted-foreground hover:border-primary/60"
+                        )}
+                      >
+                        {getEventTagLabel(tag, locale)}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : null}
+
+            <div className="space-y-4 rounded-xl border border-border/80 bg-muted/20 p-4">
+              <h3 className="font-semibold text-foreground text-sm">
+                {t("contactSectionTitle")}
+              </h3>
+              <div className="grid gap-4 sm:grid-cols-3">
+                <label className="space-y-1.5">
+                  <span className="text-sm font-medium">{t("contactNameLabel")}</span>
+                  <Input
+                    value={contactName}
+                    onChange={(e) => setContactName(e.target.value)}
+                  />
+                </label>
+                <label className="space-y-1.5">
+                  <span className="text-sm font-medium">{t("contactPhoneLabel")}</span>
+                  <Input
+                    type="tel"
+                    value={contactPhone}
+                    onChange={(e) => setContactPhone(e.target.value)}
+                  />
+                </label>
+                <label className="space-y-1.5">
+                  <span className="text-sm font-medium">{t("contactEmailLabel")}</span>
+                  <Input
+                    type="email"
+                    value={contactEmail}
+                    onChange={(e) => setContactEmail(e.target.value)}
+                  />
+                </label>
+              </div>
+
+              <label className="flex items-start gap-2.5 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={whatsappEnabled}
+                  onChange={(e) => setWhatsappEnabled(e.target.checked)}
+                  className="mt-1 h-4 w-4 accent-primary"
+                />
+                <span>
+                  <span className="block font-medium text-sm">{t("whatsappToggleLabel")}</span>
+                  <span className="block text-muted-foreground text-xs">
+                    {t("whatsappToggleHint")}
+                  </span>
+                </span>
+              </label>
+
+              {whatsappMissingPhone ? (
+                <p className="text-amber-600 dark:text-amber-400 text-xs">
+                  {t("whatsappPhoneRequired")}
+                </p>
+              ) : null}
+
+              {whatsappEnabled ? (
+                <label className="block space-y-1.5">
+                  <span className="text-sm font-medium">{t("whatsappMessageLabel")}</span>
+                  <Input
+                    maxLength={500}
+                    value={whatsappDefaultMessage}
+                    onChange={(e) => setWhatsappDefaultMessage(e.target.value)}
+                  />
+                </label>
+              ) : null}
+            </div>
+
             <label className="block space-y-1.5">
-              <span className="text-sm font-medium">{t("descriptionLabel")}</span>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-sm font-medium">{t("descriptionLabel")}</span>
+                <span className="text-muted-foreground text-xs">
+                  {t("descriptionCounter", { count: description.length })}
+                </span>
+              </div>
               <textarea
                 required
                 rows={4}
-                maxLength={4000}
+                maxLength={EVENT_DESCRIPTION_MAX_LENGTH}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 className="flex w-full rounded-lg border border-input bg-background px-3.5 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -405,40 +584,143 @@ export function EventDetailClient({ initialEvent }: EventDetailClientProps) {
         </Card>
       ) : null}
 
-      <Card className="space-y-4 p-6 sm:p-8">
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge variant="secondary">{t(`statuses.${event.status}`)}</Badge>
-          {event.isBoosted ? (
-            <Badge variant="default" className="gap-1">
-              <Sparkles className="h-3 w-3" />
-              <span>{t("promotedBadge")}</span>
-            </Badge>
+      <Card className="overflow-hidden">
+        {event.imageUrl ? (
+          <div className="h-56 sm:h-72 w-full overflow-hidden bg-muted">
+            <img
+              src={event.imageUrl}
+              alt={event.title}
+              className="h-full w-full object-cover"
+            />
+          </div>
+        ) : null}
+
+        <div className="space-y-5 p-6 sm:p-8">
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge variant="secondary">{t(`statuses.${event.status}`)}</Badge>
+            {event.isBoosted ? (
+              <Badge variant="default" className="gap-1">
+                <Sparkles className="h-3 w-3" />
+                <span>{t("promotedBadge")}</span>
+              </Badge>
+            ) : null}
+          </div>
+
+          <h1 className="font-bold text-foreground text-3xl tracking-tight">
+            {event.title}
+          </h1>
+
+          {(event.tags ?? []).length > 0 ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <Tag className="h-4 w-4 text-primary shrink-0" />
+              {event.tags.map((tag) => (
+                <Badge key={tag.id} variant="outline">
+                  {getEventTagLabel(tag, locale)}
+                </Badge>
+              ))}
+            </div>
+          ) : null}
+
+          <div className="space-y-2 text-muted-foreground text-sm">
+            <p className="flex items-center gap-2">
+              <Calendar className="h-4 w-4 shrink-0 text-primary" />
+              <span>
+                {new Date(event.startAt).toLocaleString(locale)} —{" "}
+                {new Date(event.endAt).toLocaleString(locale)}
+              </span>
+            </p>
+            <p className="flex items-center gap-2">
+              <MapPin className="h-4 w-4 shrink-0 text-primary" />
+              <span>
+                {event.address}
+                {locationParts.length > 0 ? ` (${locationParts.join(", ")})` : ""}
+              </span>
+            </p>
+          </div>
+
+          {event.mapsUrl || websiteLink || whatsappUrl ? (
+            <div className="flex flex-wrap items-center gap-3 pt-1">
+              {websiteLink ? (
+                <a
+                  href={websiteLink}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={cn(buttonVariants({ variant: "default" }), "gap-2")}
+                  data-testid="event-external-cta"
+                >
+                  <ExternalLink className="h-4 w-4" />
+                  <span>{t("openExternalLink")}</span>
+                </a>
+              ) : null}
+
+              {event.mapsUrl ? (
+                <a
+                  href={event.mapsUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={cn(buttonVariants({ variant: "outline" }), "gap-2")}
+                  data-testid="event-maps-cta"
+                >
+                  <MapPin className="h-4 w-4" />
+                  <span>{t("openInMaps")}</span>
+                </a>
+              ) : null}
+
+              {whatsappUrl ? (
+                <a
+                  href={whatsappUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  data-testid="event-whatsapp-cta"
+                  className={cn(
+                    buttonVariants({ variant: "default" }),
+                    "gap-2 bg-emerald-600 text-white hover:bg-emerald-700"
+                  )}
+                >
+                  <MessageCircle className="h-4 w-4" />
+                  <span>{t("messageOnWhatsApp")}</span>
+                </a>
+              ) : null}
+            </div>
+          ) : null}
+
+          <p className="pt-2 text-foreground/90 text-sm leading-relaxed whitespace-pre-wrap">
+            {event.description}
+          </p>
+
+          {hasContactInfo ? (
+            <div className="rounded-xl border border-border/80 bg-muted/20 p-4 space-y-2">
+              <h2 className="font-semibold text-foreground text-sm">
+                {t("contactOrganizerTitle")}
+              </h2>
+              <div className="flex flex-wrap gap-4 text-muted-foreground text-sm">
+                {event.contactName ? (
+                  <p className="flex items-center gap-1.5">
+                    <User className="h-4 w-4 text-primary shrink-0" />
+                    <span>{event.contactName}</span>
+                  </p>
+                ) : null}
+                {event.contactPhone ? (
+                  <p className="flex items-center gap-1.5">
+                    <Phone className="h-4 w-4 text-primary shrink-0" />
+                    <span>{event.contactPhone}</span>
+                  </p>
+                ) : null}
+                {event.contactEmail ? (
+                  <p className="flex items-center gap-1.5">
+                    <Mail className="h-4 w-4 text-primary shrink-0" />
+                    <a
+                      href={`mailto:${event.contactEmail}`}
+                      className="hover:underline"
+                    >
+                      {event.contactEmail}
+                    </a>
+                  </p>
+                ) : null}
+              </div>
+            </div>
           ) : null}
         </div>
-
-        <h1 className="font-bold text-foreground text-3xl tracking-tight">
-          {event.title}
-        </h1>
-
-        <div className="space-y-2 text-muted-foreground text-sm">
-          <p className="flex items-center gap-2">
-            <Calendar className="h-4 w-4 shrink-0 text-primary" />
-            <span>
-              {new Date(event.startAt).toLocaleString(locale)} —{" "}
-              {new Date(event.endAt).toLocaleString(locale)}
-            </span>
-          </p>
-          <p className="flex items-center gap-2">
-            <MapPin className="h-4 w-4 shrink-0 text-primary" />
-            <span>
-              {event.address} ({locationParts.join(", ")})
-            </span>
-          </p>
-        </div>
-
-        <p className="pt-2 text-foreground/90 text-sm leading-relaxed whitespace-pre-wrap">
-          {event.description}
-        </p>
       </Card>
     </div>
   );

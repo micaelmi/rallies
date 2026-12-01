@@ -89,7 +89,7 @@ test.describe("Clubs & Events Community E2E journey", () => {
     await expect(
       page.getByRole("heading", { name: "Create & Publish Event" })
     ).toBeVisible();
-    await expect(page.getByText("Publish cost: 30 Coins")).toBeVisible();
+    await expect(page.getByText("Publish cost: 100 Coins")).toBeVisible();
 
     await page
       .getByPlaceholder("e.g. Sao Paulo Open 2026")
@@ -98,8 +98,12 @@ test.describe("Clubs & Events Community E2E journey", () => {
     await page.getByPlaceholder("SP", { exact: true }).fill("SP");
     await page.getByPlaceholder("Av. Paulista, 1000").fill("Av. Paulista, 1000");
     await page
-      .getByPlaceholder("Categories, format, rules, and prize details...")
+      .getByPlaceholder("Categories, format, rules, and prize details (up to 2000 characters)...")
       .fill("Open divisions A, B, and C.");
+    await page.getByTestId("create-event-tag-OFFICIAL_TOURNAMENT").click();
+    await page.getByTestId("create-event-contact-phone").fill("+55 11 98765-4321");
+    await page.getByTestId("create-event-whatsapp-toggle").check();
+    await page.getByTestId("create-event-whatsapp-message").fill("Hello from E2E");
 
     await page.getByRole("button", { name: "Save Draft & Continue" }).click();
     await expect(
@@ -108,12 +112,12 @@ test.describe("Clubs & Events Community E2E journey", () => {
       )
     ).toBeVisible({ timeout: 10_000 });
 
-    await page.getByRole("button", { name: "Publish Event (30 Coins)" }).click();
+    await page.getByRole("button", { name: "Publish Event (100 Coins)" }).click();
     await expect(
       page.getByText("Event published! It is now visible in the marketplace.")
     ).toBeVisible({ timeout: 10_000 });
 
-    await page.getByRole("button", { name: "Boost Event (25 Coins)" }).click();
+    await page.getByRole("button", { name: "Boost Event (200 Coins)" }).click();
     await expect(
       page.getByText(
         "Event boosted! It now appears with Promoted priority."
@@ -123,15 +127,27 @@ test.describe("Clubs & Events Community E2E journey", () => {
     await page.getByRole("link", { name: "Browse Events" }).click();
     await page.waitForURL("**/en/events");
 
-    await page
-      .getByPlaceholder("Filter by city, state, or country...")
-      .fill("Sao Paulo");
-    await page.getByRole("button", { name: "Filter" }).click();
+    await expect(page.getByTestId("events-section-promoted")).toBeVisible();
+    await expect(page.getByTestId("events-section-upcoming")).toBeVisible();
+    await expect(page.getByTestId("events-section-ongoing")).toBeVisible();
+    await expect(page.getByTestId("events-section-finished")).toBeVisible();
+
+    await page.getByTestId("events-name-input").fill("Sao Paulo Masters");
+    await page.getByTestId("events-location-input").fill("Sao Paulo");
+    await page.getByTestId("events-tag-filter-OFFICIAL_TOURNAMENT").click();
+    await page.getByRole("button", { name: "Search" }).click();
 
     await expect(
-      page.getByRole("heading", { name: "Sao Paulo Masters 2026" })
+      page
+        .getByTestId("events-section-promoted")
+        .getByRole("heading", { name: "Sao Paulo Masters 2026" })
     ).toBeVisible({ timeout: 10_000 });
-    await expect(page.getByText("Promoted", { exact: true })).toBeVisible();
+    await expect(
+      page
+        .getByTestId("events-section-promoted")
+        .getByText("Promoted", { exact: true })
+        .first()
+    ).toBeVisible();
   });
 
   test("club owner edits and archives own club, non-owner cannot edit, and event creator edits and archives event", async ({
@@ -192,16 +208,18 @@ test.describe("Clubs & Events Community E2E journey", () => {
     await page.getByPlaceholder("SP", { exact: true }).fill("SP");
     await page.getByPlaceholder("Av. Paulista, 1000").fill("Rua Barao, 200");
     await page
-      .getByPlaceholder("Categories, format, rules, and prize details...")
+      .getByPlaceholder("Categories, format, rules, and prize details (up to 2000 characters)...")
       .fill("Singles A and B.");
     await page.getByRole("button", { name: "Save Draft & Continue" }).click();
-    await expect(page.getByRole("button", { name: "Publish Event (30 Coins)" })).toBeVisible();
-    await page.getByRole("button", { name: "Publish Event (30 Coins)" }).click();
+    await expect(page.getByRole("button", { name: "Publish Event (100 Coins)" })).toBeVisible();
+    await page.getByRole("button", { name: "Publish Event (100 Coins)" }).click();
     await expect(
       page.getByText("Event published! It is now visible in the marketplace.")
     ).toBeVisible();
 
     await page.goto("/en/events", { waitUntil: "networkidle" });
+    await page.getByTestId("events-name-input").fill("Campinas Cup 2026");
+    await page.getByRole("button", { name: "Search" }).click();
     await page.getByRole("link", { name: "View Event" }).first().click();
     await page.waitForURL("**/en/events/**");
 

@@ -8,14 +8,19 @@ import {
   boostEventRouteSchema,
   createEventDraftRouteSchema,
   getEventByIdRouteSchema,
+  listEventTagsRouteSchema,
   listOwnedEventsRouteSchema,
+  marketplaceEventsRouteSchema,
   publishEventRouteSchema,
   searchEventsRouteSchema,
   updateEventRouteSchema
 } from "./events.schemas.js";
 import { EventsService } from "./events.service.js";
 
-import type { SearchEventsFilters } from "./events.types.js";
+import type {
+  MarketplaceEventsQuery,
+  SearchEventsQuery
+} from "./events.types.js";
 
 export const registerEventsRoutes = async (
   app: FastifyInstance
@@ -26,13 +31,29 @@ export const registerEventsRoutes = async (
   const eventsService = new EventsService(eventsRepository, walletService);
   const eventsController = new EventsController(eventsService);
 
-  app.get<{ Querystring: SearchEventsFilters }>(
+  app.get<{ Querystring: SearchEventsQuery }>(
     "/",
     {
       preHandler: app.optionalAuth,
       schema: searchEventsRouteSchema
     },
     eventsController.searchEvents
+  );
+
+  app.get(
+    "/tags",
+    {
+      schema: listEventTagsRouteSchema
+    },
+    eventsController.listTags
+  );
+
+  app.get<{ Querystring: MarketplaceEventsQuery }>(
+    "/marketplace",
+    {
+      schema: marketplaceEventsRouteSchema
+    },
+    eventsController.getMarketplace
   );
 
   app.get(

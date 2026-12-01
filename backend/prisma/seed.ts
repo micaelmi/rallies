@@ -588,23 +588,118 @@ async function seed() {
     });
   }
 
+  const now = new Date();
+  const hoursFromNow = (hours: number) =>
+    new Date(now.getTime() + hours * 60 * 60 * 1000);
+  const daysFromNow = (days: number) =>
+    new Date(now.getTime() + days * 24 * 60 * 60 * 1000);
+
+  const eventTagSeeds = [
+    {
+      slug: "FREE",
+      labelEn: "Free Entry",
+      labelPtBr: "Entrada Gratuita",
+      sortOrder: 1
+    },
+    {
+      slug: "PAID_REGISTRATION",
+      labelEn: "Paid Registration",
+      labelPtBr: "Inscrição Paga",
+      sortOrder: 2
+    },
+    {
+      slug: "OFFICIAL_TOURNAMENT",
+      labelEn: "Official Tournament",
+      labelPtBr: "Torneio Oficial",
+      sortOrder: 3
+    },
+    {
+      slug: "COMMUNITY_OPEN",
+      labelEn: "Community Open",
+      labelPtBr: "Aberto à Comunidade",
+      sortOrder: 4
+    },
+    {
+      slug: "PRIZES_INCLUDED",
+      labelEn: "Prizes Included",
+      labelPtBr: "Com Premiação",
+      sortOrder: 5
+    },
+    {
+      slug: "COME_TO_WATCH",
+      labelEn: "Come to Watch",
+      labelPtBr: "Venha Assistir",
+      sortOrder: 6
+    },
+    {
+      slug: "SINGLES",
+      labelEn: "Singles",
+      labelPtBr: "Individual",
+      sortOrder: 7
+    },
+    {
+      slug: "DOUBLES",
+      labelEn: "Doubles",
+      labelPtBr: "Duplas",
+      sortOrder: 8
+    },
+    {
+      slug: "BEGINNER_FRIENDLY",
+      labelEn: "Beginner Friendly",
+      labelPtBr: "Iniciantes Bem-vindos",
+      sortOrder: 9
+    }
+  ];
+
+  const tagIdBySlug = new Map<string, string>();
+  for (const tag of eventTagSeeds) {
+    const upsertedTag = await prisma.eventTag.upsert({
+      where: { slug: tag.slug },
+      update: {
+        labelEn: tag.labelEn,
+        labelPtBr: tag.labelPtBr,
+        sortOrder: tag.sortOrder,
+        isActive: true
+      },
+      create: {
+        slug: tag.slug,
+        labelEn: tag.labelEn,
+        labelPtBr: tag.labelPtBr,
+        sortOrder: tag.sortOrder,
+        isActive: true
+      }
+    });
+    tagIdBySlug.set(tag.slug, upsertedTag.id);
+  }
+
   const events = [
     {
       id: "seed_event_sp_masters",
       clubId: "seed_club_paulista",
-      title: "Aberto de São Paulo — Copa Verão 2026",
+      title: "Aberto de São Paulo — Copa Verão",
       description:
-        "Etapa oficial com categorias Rating A, B, C, Absoluto Masculino/Feminino e Veteranos 40+. Bolas 3 estrelas Butterfly.",
+        "Etapa oficial com categorias Rating A, B, C, Absoluto Masculino/Feminino e Veteranos 40+. Bolas 3 estrelas oficiais e arbitragem completa.",
+      imageUrl:
+        "https://images.unsplash.com/photo-1534158914592-062992fbe900?auto=format&fit=crop&w=1200&q=80",
       city: "São Paulo",
       state: "SP",
       country: "Brazil",
       address: "Rua Pamplona, 1140 - Jardim Paulista",
-      startAt: new Date("2026-12-12T09:00:00.000Z"),
-      endAt: new Date("2026-12-13T19:00:00.000Z"),
+      mapsUrl: "https://maps.google.com/?q=Rua+Pamplona+1140+Sao+Paulo",
+      externalUrl: "https://rallies.example.com/events/sp-masters",
+      contactName: "Rafael Pinheiros",
+      contactPhone: "+55 11 98765-4321",
+      contactEmail: "contato@spmasters.example.com",
+      whatsappEnabled: true,
+      whatsappDefaultMessage:
+        "Olá! Gostaria de saber mais sobre as inscrições do Aberto de São Paulo.",
+      startAt: daysFromNow(5),
+      endAt: daysFromNow(6),
       createdById: "seed_user_rafael",
       status: EventStatus.PUBLISHED,
       isBoosted: true,
-      boostedUntil: new Date("2026-12-13T23:59:59.000Z")
+      boostedUntil: daysFromNow(14),
+      tagSlugs: ["PAID_REGISTRATION", "OFFICIAL_TOURNAMENT", "PRIZES_INCLUDED", "SINGLES"]
     },
     {
       id: "seed_event_rio_open",
@@ -612,101 +707,217 @@ async function seed() {
       title: "Rio Open de Tênis de Mesa — Tijuca",
       description:
         "Torneio aberto carioca com fase de grupos + eliminatória simples e premiação em troféus e créditos Rallies.",
+      imageUrl:
+        "https://images.unsplash.com/photo-1609710228159-0fa9bd7c0827?auto=format&fit=crop&w=1200&q=80",
       city: "Rio de Janeiro",
       state: "RJ",
       country: "Brazil",
       address: "Rua Conde de Bonfim, 480 - Tijuca",
-      startAt: new Date("2026-12-19T09:00:00.000Z"),
-      endAt: new Date("2026-12-20T18:00:00.000Z"),
+      mapsUrl: "https://maps.google.com/?q=Rua+Conde+de+Bonfim+480+Rio+de+Janeiro",
+      externalUrl: "https://rallies.example.com/events/rio-open",
+      contactName: "Camila Ribeiro",
+      contactPhone: "+55 21 99123-4567",
+      contactEmail: "rioopen@example.com",
+      whatsappEnabled: true,
+      whatsappDefaultMessage:
+        "Oi Camila! Quero confirmar minha categoria no Rio Open de Tênis de Mesa.",
+      startAt: daysFromNow(9),
+      endAt: daysFromNow(10),
       createdById: "seed_user_camila",
       status: EventStatus.PUBLISHED,
       isBoosted: true,
-      boostedUntil: new Date("2026-12-20T23:59:59.000Z")
+      boostedUntil: daysFromNow(15),
+      tagSlugs: ["PAID_REGISTRATION", "PRIZES_INCLUDED", "COME_TO_WATCH", "SINGLES"]
     },
     {
       id: "seed_event_curitiba_grand_prix",
       clubId: "seed_club_curitiba",
       title: "Grand Prix Sul Brasileiro — Etapa Curitiba",
       description:
-        "Competição interestadual reunindo clubes do Paraná, Santa Catarina e Rio Grande do Sul em 16 mesas.",
+        "Competição interestadual reunindo clubes do Paraná, Santa Catarina e Rio Grande do Sul em 16 mesas profissionais.",
+      imageUrl:
+        "https://images.unsplash.com/photo-1611251135345-18c56206b863?auto=format&fit=crop&w=1200&q=80",
       city: "Curitiba",
       state: "PR",
       country: "Brazil",
       address: "Av. das Torres, 2300 - Jardim das Américas",
-      startAt: new Date("2027-01-16T08:30:00.000Z"),
-      endAt: new Date("2027-01-17T19:00:00.000Z"),
+      mapsUrl: "https://maps.google.com/?q=Av+das+Torres+2300+Curitiba",
+      externalUrl: "https://rallies.example.com/events/gp-curitiba",
+      contactName: "Lucas Caneteiro",
+      contactPhone: "+55 41 99888-1122",
+      contactEmail: "gpcuritiba@example.com",
+      whatsappEnabled: true,
+      whatsappDefaultMessage:
+        "Olá! Tenho interesse em participar do Grand Prix Sul Brasileiro.",
+      startAt: daysFromNow(18),
+      endAt: daysFromNow(19),
       createdById: "seed_user_lucas",
       status: EventStatus.PUBLISHED,
       isBoosted: true,
-      boostedUntil: new Date("2027-01-17T23:59:59.000Z")
+      boostedUntil: daysFromNow(20),
+      tagSlugs: ["OFFICIAL_TOURNAMENT", "PRIZES_INCLUDED", "SINGLES", "DOUBLES"]
+    },
+    {
+      id: "seed_event_poa_live_showdown",
+      clubId: "seed_club_poa",
+      title: "Liga Gaúcha Ao Vivo — Rodada Final",
+      description:
+        "Transmissão aberta e disputa de equipes acontecendo agora no ginásio principal em Porto Alegre. Entrada livre para espectadores!",
+      imageUrl:
+        "https://images.unsplash.com/photo-1558365849-6ebd8b0454b2?auto=format&fit=crop&w=1200&q=80",
+      city: "Porto Alegre",
+      state: "RS",
+      country: "Brazil",
+      address: "Rua José de Alencar, 910 - Menino Deus",
+      mapsUrl: "https://maps.google.com/?q=Porto+Alegre+Menino+Deus",
+      externalUrl: "https://rallies.example.com/events/liga-gaucha",
+      contactName: "Fernanda Costa",
+      contactPhone: "+55 51 98444-3322",
+      contactEmail: "ligagaucha@example.com",
+      whatsappEnabled: true,
+      whatsappDefaultMessage: "Olá! O ginásio está aberto para assistir aos jogos agora?",
+      startAt: hoursFromNow(-4),
+      endAt: hoursFromNow(8),
+      createdById: "seed_user_fernanda",
+      status: EventStatus.PUBLISHED,
+      isBoosted: true,
+      boostedUntil: daysFromNow(5),
+      tagSlugs: ["FREE", "OFFICIAL_TOURNAMENT", "COME_TO_WATCH", "DOUBLES"]
     },
     {
       id: "seed_event_sp_ranking",
       clubId: "seed_club_paulista",
       title: "Desafio Noturno Paulista — Divisões Livres",
       description:
-        "Torneio rápido de quinta-feira à noite em melhor de 5 sets com subida e descida de grupos.",
+        "Torneio rápido de noite em melhor de 5 sets com subida e descida de grupos. Ideal para treinar ritmo de competição.",
+      imageUrl:
+        "https://images.unsplash.com/photo-1511067007398-7e4b90cfa4bc?auto=format&fit=crop&w=1200&q=80",
       city: "São Paulo",
       state: "SP",
       country: "Brazil",
       address: "Rua Pamplona, 1140 - Jardim Paulista",
-      startAt: new Date("2026-12-03T19:00:00.000Z"),
-      endAt: new Date("2026-12-03T22:30:00.000Z"),
+      mapsUrl: "https://maps.google.com/?q=Rua+Pamplona+1140+Sao+Paulo",
+      externalUrl: null,
+      contactName: "Rafael Pinheiros",
+      contactPhone: "+55 11 98765-4321",
+      contactEmail: "noturno@spclub.example.com",
+      whatsappEnabled: true,
+      whatsappDefaultMessage: null,
+      startAt: hoursFromNow(-2),
+      endAt: hoursFromNow(4),
       createdById: "seed_user_rafael",
       status: EventStatus.PUBLISHED,
       isBoosted: false,
-      boostedUntil: null
+      boostedUntil: null,
+      tagSlugs: ["COMMUNITY_OPEN", "SINGLES", "BEGINNER_FRIENDLY"]
     },
     {
       id: "seed_event_floripa_lagoa",
       clubId: "seed_club_floripa",
       title: "Torneio da Ilha — Lagoa Open",
       description:
-        "Edição de verão em Florianópolis com categorias iniciante, intermediário, duplas sorteadas e absoluto.",
+        "Edição especial em Florianópolis com categorias iniciante, intermediário, duplas sorteadas e absoluto.",
+      imageUrl:
+        "https://images.unsplash.com/photo-1574629810360-7efbbe195018?auto=format&fit=crop&w=1200&q=80",
       city: "Florianópolis",
       state: "SC",
       country: "Brazil",
       address: "Rua Henrique Veras do Nascimento, 210 - Lagoa da Conceição",
-      startAt: new Date("2027-01-09T09:00:00.000Z"),
-      endAt: new Date("2027-01-09T18:00:00.000Z"),
+      mapsUrl: "https://maps.google.com/?q=Lagoa+da+Conceicao+Florianopolis",
+      externalUrl: "https://rallies.example.com/events/lagoa-open",
+      contactName: "Thiago Mendes",
+      contactPhone: "+55 48 99111-2233",
+      contactEmail: "lagoaopen@example.com",
+      whatsappEnabled: false,
+      whatsappDefaultMessage: null,
+      startAt: daysFromNow(12),
+      endAt: daysFromNow(13),
       createdById: "seed_user_thiago",
       status: EventStatus.PUBLISHED,
       isBoosted: false,
-      boostedUntil: null
+      boostedUntil: null,
+      tagSlugs: ["FREE", "COMMUNITY_OPEN", "DOUBLES", "BEGINNER_FRIENDLY"]
     },
     {
       id: "seed_event_bh_copa",
       clubId: "seed_club_bh",
       title: "Copa Horizonte de Duplas & Individuais",
       description:
-        "Evento clássico mineiro com foco em integração entre clubes da região metropolitana de BH.",
+        "Evento clássico mineiro com foco em integração entre clubes da região metropolitana de BH e premiação por categoria.",
+      imageUrl:
+        "https://images.unsplash.com/photo-1519315901367-f34ff9154487?auto=format&fit=crop&w=1200&q=80",
       city: "Belo Horizonte",
       state: "MG",
       country: "Brazil",
       address: "Av. do Contorno, 4120 - Funcionários",
-      startAt: new Date("2027-01-23T09:00:00.000Z"),
-      endAt: new Date("2027-01-24T17:00:00.000Z"),
+      mapsUrl: "https://maps.google.com/?q=Av+do+Contorno+4120+Belo+Horizonte",
+      externalUrl: "https://rallies.example.com/events/copa-horizonte",
+      contactName: "Beatriz Almeida",
+      contactPhone: "+55 31 99222-4455",
+      contactEmail: "copahorizonte@example.com",
+      whatsappEnabled: true,
+      whatsappDefaultMessage: "Olá Beatriz! Quero inscrever minha dupla na Copa Horizonte.",
+      startAt: daysFromNow(24),
+      endAt: daysFromNow(25),
       createdById: "seed_user_beatriz",
       status: EventStatus.PUBLISHED,
       isBoosted: false,
-      boostedUntil: null
+      boostedUntil: null,
+      tagSlugs: ["PAID_REGISTRATION", "PRIZES_INCLUDED", "SINGLES", "DOUBLES"]
     },
     {
       id: "seed_event_recife_nordeste",
       clubId: null,
-      title: "Circuito Universitário do Recife",
+      title: "Circuito Universitário do Recife — Encerrado",
       description:
-        "Aberto universitário e amador de Pernambuco no Ginásio Poliesportivo da Boa Viagem.",
+        "Edição encerrada do aberto universitário e amador de Pernambuco no Ginásio Poliesportivo da Boa Viagem com pódio completo.",
+      imageUrl:
+        "https://images.unsplash.com/photo-1546519638-68e109498ffc?auto=format&fit=crop&w=1200&q=80",
       city: "Recife",
       state: "PE",
       country: "Brazil",
       address: "Av. Boa Viagem, 1500 - Boa Viagem",
-      startAt: new Date("2027-02-06T09:00:00.000Z"),
-      endAt: new Date("2027-02-06T18:30:00.000Z"),
+      mapsUrl: "https://maps.google.com/?q=Av+Boa+Viagem+1500+Recife",
+      externalUrl: "https://rallies.example.com/events/recife-resultados",
+      contactName: "Gabriel Souza",
+      contactPhone: "+55 81 99333-7788",
+      contactEmail: "recife@example.com",
+      whatsappEnabled: false,
+      whatsappDefaultMessage: null,
+      startAt: daysFromNow(-8),
+      endAt: daysFromNow(-7),
       createdById: "seed_user_gabriel",
       status: EventStatus.PUBLISHED,
       isBoosted: false,
-      boostedUntil: null
+      boostedUntil: null,
+      tagSlugs: ["FREE", "COMMUNITY_OPEN", "COME_TO_WATCH", "SINGLES"]
+    },
+    {
+      id: "seed_event_santos_classic",
+      clubId: null,
+      title: "Clássico Litoral Paulista — Edição Anterior",
+      description:
+        "Torneio realizado na Arena Santos com mais de 90 mesa-tenistas de todo o estado.",
+      imageUrl:
+        "https://images.unsplash.com/photo-1526232761682-d26e03ac148e?auto=format&fit=crop&w=1200&q=80",
+      city: "Santos",
+      state: "SP",
+      country: "Brazil",
+      address: "Av. Rangel Pestana, 184 - Vila Mathias",
+      mapsUrl: "https://maps.google.com/?q=Arena+Santos",
+      externalUrl: null,
+      contactName: "Rafael Pinheiros",
+      contactPhone: null,
+      contactEmail: "santos@example.com",
+      whatsappEnabled: false,
+      whatsappDefaultMessage: null,
+      startAt: daysFromNow(-16),
+      endAt: daysFromNow(-15),
+      createdById: "seed_user_rafael",
+      status: EventStatus.PUBLISHED,
+      isBoosted: false,
+      boostedUntil: null,
+      tagSlugs: ["PAID_REGISTRATION", "OFFICIAL_TOURNAMENT", "PRIZES_INCLUDED"]
     },
     {
       id: "seed_event_campinas_draft",
@@ -714,16 +925,26 @@ async function seed() {
       title: "Etapa Interior Campinas (Rascunho)",
       description:
         "Evento ainda em planejamento para validar que rascunhos não aparecem na busca pública.",
+      imageUrl:
+        "https://images.unsplash.com/photo-1517649763962-0c623066013b?auto=format&fit=crop&w=1200&q=80",
       city: "Campinas",
       state: "SP",
       country: "Brazil",
       address: "Av. Norte-Sul, 900 - Cambuí",
-      startAt: new Date("2027-02-20T09:00:00.000Z"),
-      endAt: new Date("2027-02-20T18:00:00.000Z"),
+      mapsUrl: null,
+      externalUrl: null,
+      contactName: "Fernanda Costa",
+      contactPhone: null,
+      contactEmail: null,
+      whatsappEnabled: false,
+      whatsappDefaultMessage: null,
+      startAt: daysFromNow(30),
+      endAt: daysFromNow(31),
       createdById: "seed_user_fernanda",
       status: EventStatus.DRAFT,
       isBoosted: false,
-      boostedUntil: null
+      boostedUntil: null,
+      tagSlugs: ["COMMUNITY_OPEN", "BEGINNER_FRIENDLY"]
     }
   ];
 
@@ -734,10 +955,18 @@ async function seed() {
         clubId: event.clubId,
         title: event.title,
         description: event.description,
+        imageUrl: event.imageUrl,
         city: event.city,
         state: event.state,
         country: event.country,
         address: event.address,
+        mapsUrl: event.mapsUrl,
+        externalUrl: event.externalUrl,
+        contactName: event.contactName,
+        contactPhone: event.contactPhone,
+        contactEmail: event.contactEmail,
+        whatsappEnabled: event.whatsappEnabled,
+        whatsappDefaultMessage: event.whatsappDefaultMessage,
         startAt: event.startAt,
         endAt: event.endAt,
         createdById: event.createdById,
@@ -750,10 +979,18 @@ async function seed() {
         clubId: event.clubId,
         title: event.title,
         description: event.description,
+        imageUrl: event.imageUrl,
         city: event.city,
         state: event.state,
         country: event.country,
         address: event.address,
+        mapsUrl: event.mapsUrl,
+        externalUrl: event.externalUrl,
+        contactName: event.contactName,
+        contactPhone: event.contactPhone,
+        contactEmail: event.contactEmail,
+        whatsappEnabled: event.whatsappEnabled,
+        whatsappDefaultMessage: event.whatsappDefaultMessage,
         startAt: event.startAt,
         endAt: event.endAt,
         createdById: event.createdById,
@@ -762,6 +999,19 @@ async function seed() {
         boostedUntil: event.boostedUntil
       }
     });
+
+    await prisma.eventTagAssignment.deleteMany({
+      where: { eventId: event.id }
+    });
+    const tagIds = event.tagSlugs
+      .map((slug) => tagIdBySlug.get(slug))
+      .filter((id): id is string => Boolean(id));
+    if (tagIds.length > 0) {
+      await prisma.eventTagAssignment.createMany({
+        data: tagIds.map((tagId) => ({ eventId: event.id, tagId })),
+        skipDuplicates: true
+      });
+    }
   }
 
   // Sample finished matches for scoreboard/profile history readiness

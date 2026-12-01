@@ -9,10 +9,21 @@ export const eventAuthenticatedHeadersSchema = localeHeaderSchema.extend({
 
 export const EventStatusEnum = z.enum(EVENT_STATUSES);
 
+export const phoneHasDigits = (value?: string | null): boolean =>
+  Boolean(value && value.replace(/\D/g, "").length >= 7);
+
+export const eventTagSchema = z.object({
+  id: z.string(),
+  slug: z.string(),
+  labelEn: z.string(),
+  labelPtBr: z.string(),
+  sortOrder: z.number().int()
+});
+
 export const createEventDraftSchema = z
   .object({
     title: z.string().trim().min(3).max(160),
-    description: z.string().trim().min(1).max(4000),
+    description: z.string().trim().min(1).max(2000),
     clubId: z.string().trim().min(1).max(191).optional(),
     city: z.string().trim().min(1).max(120),
     state: z.string().trim().min(1).max(120).optional(),
@@ -26,26 +37,58 @@ export const createEventDraftSchema = z
       .url({ protocol: /^https?$/ })
       .max(2048)
       .optional(),
+    externalUrl: z
+      .url({ protocol: /^https?$/ })
+      .max(2048)
+      .optional(),
     registrationUrl: z
       .url({ protocol: /^https?$/ })
       .max(2048)
       .optional(),
+    contactName: z.string().trim().min(1).max(120).optional(),
+    contactPhone: z.string().trim().min(1).max(40).optional(),
+    contactEmail: z.email().max(255).optional(),
+    whatsappEnabled: z.boolean().default(false),
+    whatsappDefaultMessage: z.string().trim().min(1).max(500).optional(),
+    tagSlugs: z.array(z.string().trim().min(1).max(64)).max(10).optional(),
     startDate: z.iso.datetime(),
     endDate: z.iso.datetime()
   })
   .strict()
-  .refine((value) => Date.parse(value.endDate) >= Date.parse(value.startDate), {
-    message: "endDate must be on or after startDate.",
-    path: ["endDate"]
+  .superRefine((value, ctx) => {
+    if (Date.parse(value.endDate) < Date.parse(value.startDate)) {
+      ctx.addIssue({
+        code: "custom",
+        message: "endDate must be on or after startDate.",
+        path: ["endDate"]
+      });
+    }
+    if (value.whatsappEnabled && !phoneHasDigits(value.contactPhone)) {
+      ctx.addIssue({
+        code: "custom",
+        message: "A valid contactPhone is required when WhatsApp CTA is enabled.",
+        path: ["contactPhone"]
+      });
+    }
   });
 
 export const searchEventsQuerySchema = z
   .object({
+    name: z.string().trim().min(1).max(160).optional(),
     location: z.string().trim().min(1).max(120).optional(),
+    tags: z.string().trim().min(1).max(500).optional(),
     status: EventStatusEnum.optional(),
-    boostedOnly: z.enum(["true", "false"]).optional(),
     page: z.coerce.number().int().min(1).default(1),
     limit: z.coerce.number().int().min(1).max(50).default(20)
+  })
+  .strict();
+
+export const marketplaceEventsQuerySchema = z
+  .object({
+    name: z.string().trim().min(1).max(160).optional(),
+    location: z.string().trim().min(1).max(120).optional(),
+    tags: z.string().trim().min(1).max(500).optional(),
+    limitPerSection: z.coerce.number().int().min(1).max(50).default(24)
   })
   .strict();
 
@@ -69,7 +112,7 @@ export const boostEventBodySchema = z
 export const updateEventBodySchema = z
   .object({
     title: z.string().trim().min(3).max(160).optional(),
-    description: z.string().trim().min(1).max(4000).optional(),
+    description: z.string().trim().min(1).max(2000).optional(),
     clubId: z.string().trim().min(1).max(191).nullable().optional(),
     city: z.string().trim().min(1).max(120).nullable().optional(),
     state: z.string().trim().min(1).max(120).nullable().optional(),
@@ -85,11 +128,28 @@ export const updateEventBodySchema = z
       .max(2048)
       .nullable()
       .optional(),
+    externalUrl: z
+      .url({ protocol: /^https?$/ })
+      .max(2048)
+      .nullable()
+      .optional(),
     registrationUrl: z
       .url({ protocol: /^https?$/ })
       .max(2048)
       .nullable()
       .optional(),
+    contactName: z.string().trim().min(1).max(120).nullable().optional(),
+    contactPhone: z.string().trim().min(1).max(40).nullable().optional(),
+    contactEmail: z.email().max(255).nullable().optional(),
+    whatsappEnabled: z.boolean().optional(),
+    whatsappDefaultMessage: z
+      .string()
+      .trim()
+      .min(1)
+      .max(500)
+      .nullable()
+      .optional(),
+    tagSlugs: z.array(z.string().trim().min(1).max(64)).max(10).optional(),
     startDate: z.iso.datetime().optional(),
     endDate: z.iso.datetime().optional(),
     status: z.enum(["DRAFT", "CANCELLED", "ARCHIVED"]).optional()
@@ -120,9 +180,16 @@ export const eventRecordSchema = z.object({
   country: z.string().nullable(),
   address: z.string(),
   mapsUrl: z.string().nullable(),
+  externalUrl: z.string().nullable(),
+  contactName: z.string().nullable(),
+  contactPhone: z.string().nullable(),
+  contactEmail: z.string().nullable(),
+  whatsappEnabled: z.boolean(),
+  whatsappDefaultMessage: z.string().nullable(),
   startAt: z.date(),
   endAt: z.date(),
   registrationUrl: z.string().nullable(),
+  tags: z.array(eventTagSchema),
   createdById: z.string(),
   status: EventStatusEnum,
   isBoosted: z.boolean(),
@@ -138,6 +205,17 @@ export const searchEventsResponseSchema = z.object({
   total: z.number().int().nonnegative()
 });
 
+export const eventsMarketplaceResponseSchema = z.object({
+  promoted: z.array(eventRecordSchema),
+  upcoming: z.array(eventRecordSchema),
+  ongoing: z.array(eventRecordSchema),
+  finished: z.array(eventRecordSchema)
+});
+
+export const eventTagsResponseSchema = z.object({
+  items: z.array(eventTagSchema)
+});
+
 export const ownedEventsResponseSchema = z.object({
   items: z.array(eventRecordSchema)
 });
@@ -146,6 +224,31 @@ const protectedEventsRouteBaseSchema = {
   tags: ["events"],
   headers: eventAuthenticatedHeadersSchema,
   security: [{ bearerAuth: [] }]
+};
+
+export const listEventTagsRouteSchema = {
+  tags: ["events"],
+  headers: localeHeaderSchema,
+  summary: "List active event tags",
+  description: "Returns all active dynamic event tags available for filtering and tagging events.",
+  response: {
+    200: eventTagsResponseSchema,
+    500: errorResponseSchema
+  }
+};
+
+export const marketplaceEventsRouteSchema = {
+  tags: ["events"],
+  headers: localeHeaderSchema,
+  summary: "Get marketplace event carousels",
+  description:
+    "Returns published events grouped into promoted, upcoming, ongoing, and finished sections with shared name, location, and tag filters.",
+  querystring: marketplaceEventsQuerySchema,
+  response: {
+    200: eventsMarketplaceResponseSchema,
+    400: errorResponseSchema,
+    500: errorResponseSchema
+  }
 };
 
 export const listOwnedEventsRouteSchema = {
@@ -165,7 +268,7 @@ export const searchEventsRouteSchema = {
   headers: localeHeaderSchema,
   summary: "Discover tournaments and events",
   description:
-    "Publicly lists published events filtered by location and boost status, prioritizing boosted events.",
+    "Publicly lists published events filtered by name, location, and tags, prioritizing boosted events.",
   querystring: searchEventsQuerySchema,
   response: {
     200: searchEventsResponseSchema,

@@ -45,6 +45,15 @@ type StoredLedgerEntry = {
   createdAt: Date;
 };
 
+type StoredEventTag = {
+  id: string;
+  slug: string;
+  labelEn: string;
+  labelPtBr: string;
+  sortOrder: number;
+  isActive: boolean;
+};
+
 type StoredEvent = {
   id: string;
   clubId: string | null;
@@ -56,9 +65,16 @@ type StoredEvent = {
   country: string | null;
   address: string;
   mapsUrl: string | null;
+  externalUrl: string | null;
+  contactName: string | null;
+  contactPhone: string | null;
+  contactEmail: string | null;
+  whatsappEnabled: boolean;
+  whatsappDefaultMessage: string | null;
   startAt: Date;
   endAt: Date;
   registrationUrl: string | null;
+  tagIds: string[];
   createdById: string;
   status: EventStatus;
   isBoosted: boolean;
@@ -81,12 +97,152 @@ const createInMemoryEventsPrisma = () => {
   const wallets = new Map<string, StoredWallet>();
   const entries: StoredLedgerEntry[] = [];
   const events: StoredEvent[] = [];
+  const tags: StoredEventTag[] = [
+    {
+      id: "tag_free",
+      slug: "FREE",
+      labelEn: "Free Entry",
+      labelPtBr: "Entrada Gratuita",
+      sortOrder: 1,
+      isActive: true
+    },
+    {
+      id: "tag_paid",
+      slug: "PAID_REGISTRATION",
+      labelEn: "Paid Registration",
+      labelPtBr: "Inscrição Paga",
+      sortOrder: 2,
+      isActive: true
+    },
+    {
+      id: "tag_official",
+      slug: "OFFICIAL_TOURNAMENT",
+      labelEn: "Official Tournament",
+      labelPtBr: "Torneio Oficial",
+      sortOrder: 3,
+      isActive: true
+    },
+    {
+      id: "tag_community",
+      slug: "COMMUNITY_OPEN",
+      labelEn: "Community Open",
+      labelPtBr: "Aberto à Comunidade",
+      sortOrder: 4,
+      isActive: true
+    },
+    {
+      id: "tag_prizes",
+      slug: "PRIZES_INCLUDED",
+      labelEn: "Prizes Included",
+      labelPtBr: "Com Premiação",
+      sortOrder: 5,
+      isActive: true
+    },
+    {
+      id: "tag_watch",
+      slug: "COME_TO_WATCH",
+      labelEn: "Come to Watch",
+      labelPtBr: "Venha Assistir",
+      sortOrder: 6,
+      isActive: true
+    }
+  ];
+
+  const toHydratedEvent = (event: StoredEvent) => ({
+    ...event,
+    tags: event.tagIds
+      .map((tagId) => tags.find((tag) => tag.id === tagId))
+      .filter((tag): tag is StoredEventTag => Boolean(tag))
+      .sort((a, b) => a.sortOrder - b.sortOrder)
+      .map((tag) => ({
+        tag: {
+          id: tag.id,
+          slug: tag.slug,
+          labelEn: tag.labelEn,
+          labelPtBr: tag.labelPtBr,
+          sortOrder: tag.sortOrder
+        }
+      }))
+  });
 
   const matchesLocation = (event: StoredEvent, location: string): boolean => {
     const needle = location.toLowerCase();
     return [event.city, event.state, event.country, event.address].some(
       (field) => field?.toLowerCase().includes(needle)
     );
+  };
+
+  type EventWhereClause = {
+    status?: EventStatus;
+    createdById?: string;
+    isBoosted?: boolean;
+    title?: { contains: string };
+    startAt?: { gt?: Date; lte?: Date };
+    endAt?: { gte?: Date; lt?: Date };
+    OR?: Array<
+      | Record<string, { contains: string }>
+      | { boostedUntil?: null | { gt: Date } }
+    >;
+    AND?: EventWhereClause[];
+    tags?: { some: { tag: { slug: string; isActive: boolean } } };
+  };
+
+  const matchesWhere = (event: StoredEvent, where: EventWhereClause): boolean => {
+    if (where.status && event.status !== where.status) return false;
+    if (where.createdById && event.createdById !== where.createdById) return false;
+    if (where.isBoosted !== undefined && event.isBoosted !== where.isBoosted)
+      return false;
+    if (
+      where.title?.contains &&
+      !event.title.toLowerCase().includes(where.title.contains.toLowerCase())
+    ) {
+      return false;
+    }
+    if (where.startAt?.gt && !(event.startAt.getTime() > where.startAt.gt.getTime())) {
+      return false;
+    }
+    if (
+      where.startAt?.lte &&
+      !(event.startAt.getTime() <= where.startAt.lte.getTime())
+    ) {
+      return false;
+    }
+    if (where.endAt?.gte && !(event.endAt.getTime() >= where.endAt.gte.getTime())) {
+      return false;
+    }
+    if (where.endAt?.lt && !(event.endAt.getTime() < where.endAt.lt.getTime())) {
+      return false;
+    }
+    if (where.tags?.some?.tag) {
+      const targetSlug = where.tags.some.tag.slug;
+      const matched = event.tagIds.some((tagId) => {
+        const tag = tags.find((entry) => entry.id === tagId);
+        return tag?.slug === targetSlug && tag.isActive;
+      });
+      if (!matched) return false;
+    }
+    if (where.OR && where.OR.length > 0) {
+      const anyOr = where.OR.some((branch) => {
+        if ("city" in branch && branch.city?.contains) {
+          return matchesLocation(event, branch.city.contains);
+        }
+        if ("boostedUntil" in branch) {
+          if (branch.boostedUntil === null) return event.boostedUntil === null;
+          if (branch.boostedUntil && "gt" in branch.boostedUntil) {
+            return (
+              event.boostedUntil !== null &&
+              event.boostedUntil.getTime() > branch.boostedUntil.gt.getTime()
+            );
+          }
+        }
+        return false;
+      });
+      if (!anyOr) return false;
+    }
+    if (where.AND && where.AND.length > 0) {
+      return where.AND.every((clause) => matchesWhere(event, clause));
+    }
+    return true;
   };
 
   const client = {
@@ -197,91 +353,95 @@ const createInMemoryEventsPrisma = () => {
         return { ...created };
       }
     },
+    eventTag: {
+      findMany: async ({
+        where
+      }: {
+        where?: { isActive?: boolean; slug?: { in: string[] } };
+      }) => {
+        return tags
+          .filter((tag) => {
+            if (where?.isActive !== undefined && tag.isActive !== where.isActive) {
+              return false;
+            }
+            if (where?.slug?.in && !where.slug.in.includes(tag.slug)) {
+              return false;
+            }
+            return true;
+          })
+          .sort((a, b) => a.sortOrder - b.sortOrder)
+          .map((tag) => ({
+            id: tag.id,
+            slug: tag.slug,
+            labelEn: tag.labelEn,
+            labelPtBr: tag.labelPtBr,
+            sortOrder: tag.sortOrder
+          }));
+      }
+    },
     event: {
       create: async ({
         data
       }: {
-        data: Omit<StoredEvent, "id" | "boostedUntil" | "createdAt" | "updatedAt">;
+        data: Omit<StoredEvent, "id" | "boostedUntil" | "createdAt" | "updatedAt" | "tagIds"> & {
+          tags?: { create?: Array<{ tagId: string }> };
+        };
       }) => {
         const now = new Date(Date.now() + events.length);
+        const { tags: nestedTags, ...rest } = data;
         const created: StoredEvent = {
           id: `event_${events.length + 1}`,
-          ...data,
+          ...rest,
+          tagIds: (nestedTags?.create ?? []).map((entry) => entry.tagId),
           boostedUntil: null,
           createdAt: now,
           updatedAt: now
         };
         events.push(created);
-        return { ...created };
+        return toHydratedEvent(created);
       },
       findUnique: async ({ where }: { where: { id: string } }) => {
         const found = events.find((e) => e.id === where.id);
-        return found ? { ...found } : null;
+        return found ? toHydratedEvent(found) : null;
       },
       findMany: async ({
-        where,
+        where = {},
         skip = 0,
         take = 20
       }: {
-        where: {
-          status?: EventStatus;
-          createdById?: string;
-          isBoosted?: boolean;
-          OR?: Array<Record<string, { contains: string }>>;
-        };
+        where?: EventWhereClause;
         skip?: number;
         take?: number;
       }) => {
-        const locationTerm = where.OR?.[0]?.city?.contains;
         const filtered = events
-          .filter((e) => {
-            if (where.status && e.status !== where.status) return false;
-            if (where.createdById && e.createdById !== where.createdById)
-              return false;
-            if (where.isBoosted !== undefined && e.isBoosted !== where.isBoosted)
-              return false;
-            if (locationTerm && !matchesLocation(e, locationTerm)) return false;
-            return true;
-          })
+          .filter((e) => matchesWhere(e, where))
           .sort((a, b) => {
             if (a.isBoosted !== b.isBoosted) return a.isBoosted ? -1 : 1;
             return a.startAt.getTime() - b.startAt.getTime();
           });
 
-        return filtered.slice(skip, skip + take).map((e) => ({ ...e }));
+        return filtered.slice(skip, skip + take).map(toHydratedEvent);
       },
-      count: async ({
-        where
-      }: {
-        where: {
-          status?: EventStatus;
-          createdById?: string;
-          isBoosted?: boolean;
-          OR?: Array<Record<string, { contains: string }>>;
-        };
-      }) => {
-        const locationTerm = where.OR?.[0]?.city?.contains;
-        return events.filter((e) => {
-          if (where.status && e.status !== where.status) return false;
-          if (where.createdById && e.createdById !== where.createdById)
-            return false;
-          if (where.isBoosted !== undefined && e.isBoosted !== where.isBoosted)
-            return false;
-          if (locationTerm && !matchesLocation(e, locationTerm)) return false;
-          return true;
-        }).length;
+      count: async ({ where = {} }: { where?: EventWhereClause }) => {
+        return events.filter((e) => matchesWhere(e, where)).length;
       },
       update: async ({
         where,
         data
       }: {
         where: { id: string };
-        data: Partial<StoredEvent>;
+        data: Partial<StoredEvent> & {
+          tags?: { deleteMany?: Record<string, never>; create?: Array<{ tagId: string }> };
+        };
       }) => {
         const found = events.find((e) => e.id === where.id);
         if (!found) throw new Error("Event not found");
-        Object.assign(found, data, { updatedAt: new Date() });
-        return { ...found };
+        const { tags: nestedTags, ...rest } = data;
+        Object.assign(found, rest, { updatedAt: new Date() });
+        if (nestedTags) {
+          found.tagIds = (nestedTags.create ?? []).map((entry) => entry.tagId);
+        }
+        return toHydratedEvent(found);
       }
     },
     $queryRaw: vi.fn(async () => [{ id: "locked" }])
@@ -480,7 +640,9 @@ describe("Events discovery & credit spending integration", () => {
   });
 
   it("boosts a published event, debits EVENT_BOOST_COST, and filters discovery by location", async () => {
-    db.seedWalletBalance("user_1", 200);
+    expect(EVENT_PUBLISH_COST).toBe(100);
+    expect(EVENT_BOOST_COST).toBe(200);
+    db.seedWalletBalance("user_1", 600);
 
     const sp1 = (
       await app.inject({
@@ -576,7 +738,7 @@ describe("Events discovery & credit spending integration", () => {
       headers: { authorization: "Bearer token_user_1" }
     });
     expect(balanceRes.json().balance).toBe(
-      200 - 3 * EVENT_PUBLISH_COST - EVENT_BOOST_COST
+      600 - 3 * EVENT_PUBLISH_COST - EVENT_BOOST_COST
     );
   });
 
@@ -695,5 +857,200 @@ describe("Events discovery & credit spending integration", () => {
       "ARCHIVED",
       "PUBLISHED"
     ]);
+  });
+
+  it("enforces 2000-char descriptions, WhatsApp phone requirement, and validates dynamic tags", async () => {
+    const tagsRes = await app.inject({
+      method: "GET",
+      url: "/api/v1/events/tags"
+    });
+    expect(tagsRes.statusCode).toBe(200);
+    expect(tagsRes.json().items.length).toBeGreaterThanOrEqual(6);
+
+    const tooLongDescRes = await app.inject({
+      method: "POST",
+      url: "/api/v1/events",
+      headers: { authorization: "Bearer token_user_1" },
+      payload: sampleDraft({ description: "a".repeat(2001) })
+    });
+    expect(tooLongDescRes.statusCode).toBe(400);
+
+    const missingPhoneWhatsappRes = await app.inject({
+      method: "POST",
+      url: "/api/v1/events",
+      headers: { authorization: "Bearer token_user_1" },
+      payload: sampleDraft({ whatsappEnabled: true })
+    });
+    expect(missingPhoneWhatsappRes.statusCode).toBe(400);
+
+    const unknownTagRes = await app.inject({
+      method: "POST",
+      url: "/api/v1/events",
+      headers: { authorization: "Bearer token_user_1" },
+      payload: sampleDraft({ tagSlugs: ["FREE", "NON_EXISTENT_TAG"] })
+    });
+    expect(unknownTagRes.statusCode).toBe(400);
+
+    const validCreateRes = await app.inject({
+      method: "POST",
+      url: "/api/v1/events",
+      headers: { authorization: "Bearer token_user_1" },
+      payload: sampleDraft({
+        imageUrl: "https://example.com/banner.webp",
+        mapsUrl: "https://maps.google.com/?q=Sao+Paulo",
+        externalUrl: "https://example.com/register",
+        contactName: "Hugo Calderano",
+        contactPhone: "+55 11 99999-1234",
+        contactEmail: "hugo@club.example.com",
+        whatsappEnabled: true,
+        whatsappDefaultMessage: "Hi! Interested in the tournament.",
+        tagSlugs: ["FREE", "OFFICIAL_TOURNAMENT"]
+      })
+    });
+    expect(validCreateRes.statusCode).toBe(201);
+    const created = validCreateRes.json();
+    expect(created.externalUrl).toBe("https://example.com/register");
+    expect(created.whatsappEnabled).toBe(true);
+    expect(created.tags.map((tag: { slug: string }) => tag.slug)).toEqual([
+      "FREE",
+      "OFFICIAL_TOURNAMENT"
+    ]);
+
+    const clearPhoneWhileWhatsappOn = await app.inject({
+      method: "PATCH",
+      url: `/api/v1/events/${created.id}`,
+      headers: { authorization: "Bearer token_user_1" },
+      payload: { contactPhone: null }
+    });
+    expect(clearPhoneWhileWhatsappOn.statusCode).toBe(400);
+
+    const validUpdate = await app.inject({
+      method: "PATCH",
+      url: `/api/v1/events/${created.id}`,
+      headers: { authorization: "Bearer token_user_1" },
+      payload: {
+        tagSlugs: ["PRIZES_INCLUDED"]
+      }
+    });
+    expect(validUpdate.statusCode).toBe(200);
+    expect(validUpdate.json().tags.map((tag: { slug: string }) => tag.slug)).toEqual([
+      "PRIZES_INCLUDED"
+    ]);
+  });
+
+  it("buckets marketplace events into promoted, upcoming, ongoing, and finished with shared filters", async () => {
+    db.seedWalletBalance("user_1", 1000);
+    const now = Date.now();
+    const iso = (offsetMs: number) => new Date(now + offsetMs).toISOString();
+
+    const createAndPublish = async (
+      overrides: Record<string, unknown>,
+      keySuffix: string,
+      boost = false
+    ) => {
+      const draft = (
+        await app.inject({
+          method: "POST",
+          url: "/api/v1/events",
+          headers: { authorization: "Bearer token_user_1" },
+          payload: sampleDraft(overrides)
+        })
+      ).json();
+      await app.inject({
+        method: "POST",
+        url: `/api/v1/events/${draft.id}/publish`,
+        headers: { authorization: "Bearer token_user_1" },
+        payload: { idempotencyKey: `550e8400-e29b-41d4-a716-4466554407${keySuffix}` }
+      });
+      if (boost) {
+        await app.inject({
+          method: "POST",
+          url: `/api/v1/events/${draft.id}/boost`,
+          headers: { authorization: "Bearer token_user_1" },
+          payload: {
+            durationDays: 7,
+            idempotencyKey: `550e8400-e29b-41d4-a716-4466554408${keySuffix}`
+          }
+        });
+      }
+      return draft;
+    };
+
+    await createAndPublish(
+      {
+        title: "Promoted Future Masters",
+        city: "Sao Paulo",
+        startDate: iso(3 * 86400_000),
+        endDate: iso(4 * 86400_000),
+        tagSlugs: ["OFFICIAL_TOURNAMENT", "PRIZES_INCLUDED"]
+      },
+      "01",
+      true
+    );
+    await createAndPublish(
+      {
+        title: "Live Ongoing Open",
+        city: "Rio de Janeiro",
+        startDate: iso(-3600_000),
+        endDate: iso(3600_000),
+        tagSlugs: ["FREE", "COME_TO_WATCH"]
+      },
+      "02"
+    );
+    await createAndPublish(
+      {
+        title: "Finished Classics Cup",
+        city: "Sao Paulo",
+        startDate: iso(-5 * 86400_000),
+        endDate: iso(-4 * 86400_000),
+        tagSlugs: ["FREE"]
+      },
+      "03"
+    );
+
+    const allMarketplace = (
+      await app.inject({
+        method: "GET",
+        url: "/api/v1/events/marketplace"
+      })
+    ).json();
+
+    expect(allMarketplace.promoted.map((e: { title: string }) => e.title)).toEqual([
+      "Promoted Future Masters"
+    ]);
+    expect(allMarketplace.upcoming.map((e: { title: string }) => e.title)).toEqual([
+      "Promoted Future Masters"
+    ]);
+    expect(allMarketplace.ongoing.map((e: { title: string }) => e.title)).toEqual([
+      "Live Ongoing Open"
+    ]);
+    expect(allMarketplace.finished.map((e: { title: string }) => e.title)).toEqual([
+      "Finished Classics Cup"
+    ]);
+
+    const filteredByTag = (
+      await app.inject({
+        method: "GET",
+        url: "/api/v1/events/marketplace?tags=FREE&location=Sao+Paulo"
+      })
+    ).json();
+    expect(filteredByTag.promoted).toHaveLength(0);
+    expect(filteredByTag.upcoming).toHaveLength(0);
+    expect(filteredByTag.ongoing).toHaveLength(0);
+    expect(filteredByTag.finished.map((e: { title: string }) => e.title)).toEqual([
+      "Finished Classics Cup"
+    ]);
+
+    const filteredByName = (
+      await app.inject({
+        method: "GET",
+        url: "/api/v1/events/marketplace?name=Ongoing"
+      })
+    ).json();
+    expect(filteredByName.ongoing.map((e: { title: string }) => e.title)).toEqual([
+      "Live Ongoing Open"
+    ]);
+    expect(filteredByName.promoted).toHaveLength(0);
+    expect(filteredByName.finished).toHaveLength(0);
   });
 });

@@ -106,6 +106,114 @@ const checkoutSessions = new Map();
 const syncedSessionIds = new Set();
 const clubsList = [];
 const eventsList = [];
+const eventTagsList = [
+  { id: "tag_free", slug: "FREE", labelEn: "Free Entry", labelPtBr: "Entrada Gratuita", sortOrder: 1 },
+  { id: "tag_paid", slug: "PAID_REGISTRATION", labelEn: "Paid Registration", labelPtBr: "Inscrição Paga", sortOrder: 2 },
+  { id: "tag_official", slug: "OFFICIAL_TOURNAMENT", labelEn: "Official Tournament", labelPtBr: "Torneio Oficial", sortOrder: 3 },
+  { id: "tag_community", slug: "COMMUNITY_OPEN", labelEn: "Community Open", labelPtBr: "Aberto à Comunidade", sortOrder: 4 },
+  { id: "tag_prizes", slug: "PRIZES_INCLUDED", labelEn: "Prizes Included", labelPtBr: "Com Premiação", sortOrder: 5 },
+  { id: "tag_watch", slug: "COME_TO_WATCH", labelEn: "Come to Watch", labelPtBr: "Venha Assistir", sortOrder: 6 },
+  { id: "tag_singles", slug: "SINGLES", labelEn: "Singles", labelPtBr: "Individual", sortOrder: 7 },
+  { id: "tag_doubles", slug: "DOUBLES", labelEn: "Doubles", labelPtBr: "Duplas", sortOrder: 8 },
+  { id: "tag_beginner", slug: "BEGINNER_FRIENDLY", labelEn: "Beginner Friendly", labelPtBr: "Iniciantes Bem-vindos", sortOrder: 9 }
+];
+
+const resolveMockEventTags = (tagSlugs = []) =>
+  tagSlugs
+    .map((slug) => eventTagsList.find((tag) => tag.slug === slug))
+    .filter(Boolean);
+
+const createDefaultMockEvents = () => {
+  const now = Date.now();
+  const iso = (offsetMs) => new Date(now + offsetMs).toISOString();
+  return [
+    {
+      id: "mock_event_promoted_1",
+      clubId: null,
+      title: "Rio Table Tennis Open",
+      description: "Official coastal tournament with pro and amateur brackets.",
+      imageUrl: "https://images.unsplash.com/photo-1609710228159-0fa9bd7c0827?auto=format&fit=crop&w=1200&q=80",
+      city: "Rio de Janeiro",
+      state: "RJ",
+      country: "Brazil",
+      address: "Rua Conde de Bonfim, 480",
+      mapsUrl: "https://maps.google.com/?q=Rio+de+Janeiro",
+      externalUrl: "https://rallies.example.com/rio-open",
+      contactName: "Camila Ribeiro",
+      contactPhone: "+55 21 99123-4567",
+      contactEmail: "rio@example.com",
+      whatsappEnabled: true,
+      whatsappDefaultMessage: "Hi! Interested in Rio Open.",
+      startAt: iso(5 * 86400_000),
+      endAt: iso(6 * 86400_000),
+      registrationUrl: null,
+      tags: resolveMockEventTags(["PAID_REGISTRATION", "OFFICIAL_TOURNAMENT", "PRIZES_INCLUDED"]),
+      createdById: "user_e2e_2",
+      status: "PUBLISHED",
+      isBoosted: true,
+      boostedUntil: iso(10 * 86400_000),
+      createdAt: iso(-2 * 86400_000),
+      updatedAt: iso(-2 * 86400_000)
+    },
+    {
+      id: "mock_event_ongoing_1",
+      clubId: null,
+      title: "Porto Alegre Live Showdown",
+      description: "Live community league round happening right now.",
+      imageUrl: "https://images.unsplash.com/photo-1558365849-6ebd8b0454b2?auto=format&fit=crop&w=1200&q=80",
+      city: "Porto Alegre",
+      state: "RS",
+      country: "Brazil",
+      address: "Rua Jose de Alencar, 910",
+      mapsUrl: null,
+      externalUrl: null,
+      contactName: "Fernanda Costa",
+      contactPhone: "+55 51 98444-3322",
+      contactEmail: null,
+      whatsappEnabled: true,
+      whatsappDefaultMessage: null,
+      startAt: iso(-2 * 3600_000),
+      endAt: iso(4 * 3600_000),
+      registrationUrl: null,
+      tags: resolveMockEventTags(["FREE", "COMMUNITY_OPEN", "COME_TO_WATCH"]),
+      createdById: "user_e2e_2",
+      status: "PUBLISHED",
+      isBoosted: false,
+      boostedUntil: null,
+      createdAt: iso(-3 * 86400_000),
+      updatedAt: iso(-3 * 86400_000)
+    },
+    {
+      id: "mock_event_finished_1",
+      clubId: null,
+      title: "Recife Classic Results",
+      description: "Recently concluded regional open championship.",
+      imageUrl: "https://images.unsplash.com/photo-1546519638-68e109498ffc?auto=format&fit=crop&w=1200&q=80",
+      city: "Recife",
+      state: "PE",
+      country: "Brazil",
+      address: "Av. Boa Viagem, 1500",
+      mapsUrl: null,
+      externalUrl: "https://rallies.example.com/recife-results",
+      contactName: null,
+      contactPhone: null,
+      contactEmail: null,
+      whatsappEnabled: false,
+      whatsappDefaultMessage: null,
+      startAt: iso(-6 * 86400_000),
+      endAt: iso(-5 * 86400_000),
+      registrationUrl: null,
+      tags: resolveMockEventTags(["FREE", "SINGLES"]),
+      createdById: "user_e2e_2",
+      status: "PUBLISHED",
+      isBoosted: false,
+      boostedUntil: null,
+      createdAt: iso(-10 * 86400_000),
+      updatedAt: iso(-5 * 86400_000)
+    }
+  ];
+};
+eventsList.push(...createDefaultMockEvents());
 const supportTickets = [];
 const adminAuditLogs = [];
 const scoreboardRooms = new Map();
@@ -285,11 +393,25 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (req.method === "POST" && url.pathname === "/api/v1/e2e/community/reset") {
-    walletBalance = 200;
+    walletBalance = 500;
     activeE2eUserId = "user_e2e_1";
     clubsList.length = 0;
     eventsList.length = 0;
+    eventsList.push(...createDefaultMockEvents());
     sendJson(res, 200, { balance: walletBalance, userId: activeE2eUserId });
+    return;
+  }
+
+  if (req.method === "POST" && url.pathname === "/api/v1/uploads/images") {
+    const purpose = url.searchParams.get("purpose") ?? "event_banner";
+    sendJson(res, 201, {
+      url: `https://images.unsplash.com/photo-1534158914592-062992fbe900?auto=format&fit=crop&w=1200&q=80&mock=${encodeURIComponent(purpose)}`,
+      key: `mock_${purpose}_${Date.now()}.webp`,
+      contentType: "image/webp",
+      sizeBytes: 42000,
+      width: 1200,
+      height: 675
+    });
     return;
   }
 
@@ -519,24 +641,86 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
-  if (req.method === "GET" && url.pathname === "/api/v1/events") {
-    const locFilter = url.searchParams.get("location")?.toLowerCase() ?? "";
-    const boostedOnly = url.searchParams.get("boostedOnly") === "true";
-    const filtered = eventsList
-      .filter((e) => {
-        if (e.status !== "PUBLISHED") return false;
-        if (boostedOnly && !e.isBoosted) return false;
-        if (
-          locFilter &&
-          ![e.city, e.state, e.country, e.address].some((v) =>
-            v?.toLowerCase().includes(locFilter)
-          )
-        ) {
+  const filterMockEvents = (searchParams) => {
+    const nameFilter = searchParams.get("name")?.trim().toLowerCase() ?? "";
+    const locFilter = searchParams.get("location")?.trim().toLowerCase() ?? "";
+    const rawTags = searchParams.get("tags") ?? "";
+    const requiredTags = rawTags
+      .split(",")
+      .map((item) => item.trim())
+      .filter(Boolean);
+
+    return eventsList.filter((e) => {
+      if (e.status !== "PUBLISHED") return false;
+      if (nameFilter && !e.title.toLowerCase().includes(nameFilter)) return false;
+      if (
+        locFilter &&
+        ![e.city, e.state, e.country, e.address].some((v) =>
+          v?.toLowerCase().includes(locFilter)
+        )
+      ) {
+        return false;
+      }
+      if (requiredTags.length > 0) {
+        const eventTagSlugs = new Set((e.tags ?? []).map((tag) => tag.slug));
+        if (!requiredTags.every((slug) => eventTagSlugs.has(slug))) {
           return false;
         }
-        return true;
-      })
-      .sort((a, b) => Number(b.isBoosted) - Number(a.isBoosted));
+      }
+      return true;
+    });
+  };
+
+  if (req.method === "GET" && url.pathname === "/api/v1/events/tags") {
+    sendJson(res, 200, { items: eventTagsList });
+    return;
+  }
+
+  if (req.method === "GET" && url.pathname === "/api/v1/events/marketplace") {
+    const nowMs = Date.now();
+    const filtered = filterMockEvents(url.searchParams);
+    const promoted = filtered
+      .filter(
+        (e) =>
+          e.isBoosted &&
+          (!e.boostedUntil || Date.parse(e.boostedUntil) > nowMs)
+      )
+      .sort((a, b) => Date.parse(a.startAt) - Date.parse(b.startAt));
+    const upcoming = filtered
+      .filter((e) => Date.parse(e.startAt) > nowMs)
+      .sort(
+        (a, b) =>
+          Number(b.isBoosted) - Number(a.isBoosted) ||
+          Date.parse(a.startAt) - Date.parse(b.startAt)
+      );
+    const ongoing = filtered
+      .filter(
+        (e) => Date.parse(e.startAt) <= nowMs && Date.parse(e.endAt) >= nowMs
+      )
+      .sort(
+        (a, b) =>
+          Number(b.isBoosted) - Number(a.isBoosted) ||
+          Date.parse(a.endAt) - Date.parse(b.endAt)
+      );
+    const finished = filtered
+      .filter((e) => Date.parse(e.endAt) < nowMs)
+      .sort((a, b) => Date.parse(b.endAt) - Date.parse(a.endAt));
+
+    sendJson(res, 200, { promoted, upcoming, ongoing, finished });
+    return;
+  }
+
+  if (req.method === "GET" && url.pathname === "/api/v1/events/mine") {
+    sendJson(res, 200, {
+      items: eventsList.filter((e) => e.createdById === activeE2eUserId)
+    });
+    return;
+  }
+
+  if (req.method === "GET" && url.pathname === "/api/v1/events") {
+    const filtered = filterMockEvents(url.searchParams).sort(
+      (a, b) => Number(b.isBoosted) - Number(a.isBoosted)
+    );
     sendJson(res, 200, {
       items: filtered,
       page: 1,
@@ -554,15 +738,22 @@ const server = http.createServer(async (req, res) => {
       clubId: body.clubId ?? null,
       title: body.title,
       description: body.description,
-      imageUrl: null,
+      imageUrl: body.imageUrl ?? null,
       city: body.city ?? null,
       state: body.state ?? null,
       country: body.country ?? null,
       address: body.address,
-      mapsUrl: null,
+      mapsUrl: body.mapsUrl ?? null,
+      externalUrl: body.externalUrl ?? null,
+      contactName: body.contactName ?? null,
+      contactPhone: body.contactPhone ?? null,
+      contactEmail: body.contactEmail ?? null,
+      whatsappEnabled: Boolean(body.whatsappEnabled),
+      whatsappDefaultMessage: body.whatsappDefaultMessage ?? null,
       startAt: body.startDate,
       endAt: body.endDate,
-      registrationUrl: null,
+      registrationUrl: body.registrationUrl ?? null,
+      tags: resolveMockEventTags(body.tagSlugs ?? []),
       createdById: activeE2eUserId,
       status: "DRAFT",
       isBoosted: false,
@@ -588,11 +779,11 @@ const server = http.createServer(async (req, res) => {
       sendJson(res, 404, { error: { code: "EVENT_NOT_FOUND" } });
       return;
     }
-    if (walletBalance < 30) {
+    if (walletBalance < 100) {
       sendJson(res, 409, { error: { code: "INSUFFICIENT_BALANCE" } });
       return;
     }
-    walletBalance -= 30;
+    walletBalance -= 100;
     event.status = "PUBLISHED";
     event.updatedAt = new Date().toISOString();
     sendJson(res, 200, event);
@@ -612,11 +803,11 @@ const server = http.createServer(async (req, res) => {
       sendJson(res, 404, { error: { code: "EVENT_NOT_FOUND" } });
       return;
     }
-    if (walletBalance < 25) {
+    if (walletBalance < 200) {
       sendJson(res, 409, { error: { code: "INSUFFICIENT_BALANCE" } });
       return;
     }
-    walletBalance -= 25;
+    walletBalance -= 200;
     event.isBoosted = true;
     event.boostedUntil = new Date(Date.now() + 7 * 86400_000).toISOString();
     event.updatedAt = new Date().toISOString();
@@ -652,10 +843,11 @@ const server = http.createServer(async (req, res) => {
       return;
     }
     const body = await readBody(req);
-    const { startDate, endDate, ...rest } = body;
+    const { startDate, endDate, tagSlugs, ...rest } = body;
     Object.assign(event, rest, {
       ...(startDate ? { startAt: startDate } : {}),
       ...(endDate ? { endAt: endDate } : {}),
+      ...(tagSlugs !== undefined ? { tags: resolveMockEventTags(tagSlugs) } : {}),
       updatedAt: new Date().toISOString()
     });
     sendJson(res, 200, event);

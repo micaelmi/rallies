@@ -912,10 +912,16 @@ export function MyCreationsSection() {
                 </div>
 
                 <label className="block space-y-1">
-                  <span className="font-medium text-xs">{tEvents("descriptionLabel")}</span>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-medium text-xs">{tEvents("descriptionLabel")}</span>
+                    <span className="text-muted-foreground text-xs">
+                      {tEvents("descriptionCounter", { count: eventDescription.length })}
+                    </span>
+                  </div>
                   <textarea
                     required
                     rows={3}
+                    maxLength={2000}
                     value={eventDescription}
                     onChange={(e) => setEventDescription(e.target.value)}
                     className="flex w-full rounded-lg border border-input bg-background px-3 py-2 text-sm"

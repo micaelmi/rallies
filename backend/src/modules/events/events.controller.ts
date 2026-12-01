@@ -4,13 +4,18 @@ import type { EventsService } from "./events.service.js";
 import type {
   BoostEventInput,
   CreateEventDraftInput,
+  MarketplaceEventsQuery,
   PublishEventInput,
-  SearchEventsFilters,
+  SearchEventsQuery,
   UpdateEventInput
 } from "./events.types.js";
 
 type SearchEventsRequest = FastifyRequest<{
-  Querystring: SearchEventsFilters;
+  Querystring: SearchEventsQuery;
+}>;
+
+type MarketplaceEventsRequest = FastifyRequest<{
+  Querystring: MarketplaceEventsQuery;
 }>;
 
 type EventIdRequest = FastifyRequest<{
@@ -52,6 +57,19 @@ const getAuthenticatedUserId = (request: FastifyRequest): string => {
 
 export class EventsController {
   public constructor(private readonly eventsService: EventsService) {}
+
+  public listTags = async (_request: FastifyRequest, reply: FastifyReply) => {
+    const result = await this.eventsService.listActiveTags();
+    return reply.status(200).send(result);
+  };
+
+  public getMarketplace = async (
+    request: MarketplaceEventsRequest,
+    reply: FastifyReply
+  ) => {
+    const result = await this.eventsService.getMarketplace(request.query);
+    return reply.status(200).send(result);
+  };
 
   public searchEvents = async (
     request: SearchEventsRequest,

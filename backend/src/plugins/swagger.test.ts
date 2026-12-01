@@ -109,6 +109,8 @@ describe("OpenAPI & Swagger contract verification", () => {
     expect(
       paths["/api/v1/events/"]?.get ?? paths["/api/v1/events"]?.get
     ).toBeDefined();
+    expect(paths["/api/v1/events/tags"]?.get).toBeDefined();
+    expect(paths["/api/v1/events/marketplace"]?.get).toBeDefined();
     expect(paths["/api/v1/events/mine"]?.get).toBeDefined();
     expect(
       paths["/api/v1/events/"]?.post ?? paths["/api/v1/events"]?.post

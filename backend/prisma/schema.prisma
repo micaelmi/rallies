@@ -356,35 +356,70 @@ model ClubPrice {
 }
 
 model Event {
-  id              String      @id @default(cuid()) @db.VarChar(191)
-  clubId          String?     @db.VarChar(191)
-  title           String      @db.VarChar(160)
-  description     String
-  imageUrl        String?     @db.VarChar(2048)
-  city            String?     @db.VarChar(120)
-  state           String?     @db.VarChar(120)
-  country         String?     @db.VarChar(120)
-  address         String      @db.VarChar(255)
-  mapsUrl         String?     @db.VarChar(2048)
-  startAt         DateTime    @db.Timestamp(3)
-  endAt           DateTime    @db.Timestamp(3)
-  registrationUrl String?     @db.VarChar(2048)
-  createdById     String      @db.VarChar(191)
-  status          EventStatus @default(DRAFT)
-  isBoosted       Boolean     @default(false)
-  boostedUntil    DateTime?   @db.Timestamp(3)
-  createdAt       DateTime    @default(now()) @db.Timestamp(3)
-  updatedAt       DateTime    @updatedAt @db.Timestamp(3)
+  id                     String      @id @default(cuid()) @db.VarChar(191)
+  clubId                 String?     @db.VarChar(191)
+  title                  String      @db.VarChar(160)
+  description            String      @db.VarChar(2000)
+  imageUrl               String?     @db.VarChar(2048)
+  city                   String?     @db.VarChar(120)
+  state                  String?     @db.VarChar(120)
+  country                String?     @db.VarChar(120)
+  address                String      @db.VarChar(255)
+  mapsUrl                String?     @db.VarChar(2048)
+  externalUrl            String?     @db.VarChar(2048)
+  contactName            String?     @db.VarChar(120)
+  contactPhone           String?     @db.VarChar(40)
+  contactEmail           String?     @db.VarChar(255)
+  whatsappEnabled        Boolean     @default(false)
+  whatsappDefaultMessage String?     @db.VarChar(500)
+  startAt                DateTime    @db.Timestamp(3)
+  endAt                  DateTime    @db.Timestamp(3)
+  registrationUrl        String?     @db.VarChar(2048)
+  createdById            String      @db.VarChar(191)
+  status                 EventStatus @default(DRAFT)
+  isBoosted              Boolean     @default(false)
+  boostedUntil           DateTime?   @db.Timestamp(3)
+  createdAt              DateTime    @default(now()) @db.Timestamp(3)
+  updatedAt              DateTime    @updatedAt @db.Timestamp(3)
 
-  club      Club? @relation(fields: [clubId], references: [id], onDelete: SetNull)
-  createdBy User  @relation(fields: [createdById], references: [id], onDelete: Cascade)
+  club      Club?                @relation(fields: [clubId], references: [id], onDelete: SetNull)
+  createdBy User                 @relation(fields: [createdById], references: [id], onDelete: Cascade)
+  tags      EventTagAssignment[]
 
   @@index([clubId])
   @@index([createdById])
   @@index([startAt])
   @@index([status])
+  @@index([status, startAt, endAt])
   @@index([isBoosted, startAt])
   @@index([country, city])
+}
+
+model EventTag {
+  id        String   @id @default(cuid()) @db.VarChar(191)
+  slug      String   @unique @db.VarChar(64)
+  labelEn   String   @db.VarChar(80)
+  labelPtBr String   @db.VarChar(80)
+  sortOrder Int      @default(0)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now()) @db.Timestamp(3)
+  updatedAt DateTime @updatedAt @db.Timestamp(3)
+
+  events EventTagAssignment[]
+
+  @@index([isActive, sortOrder])
+}
+
+model EventTagAssignment {
+  eventId   String   @db.VarChar(191)
+  tagId     String   @db.VarChar(191)
+  createdAt DateTime @default(now()) @db.Timestamp(3)
+
+  event Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  tag   EventTag @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([eventId, tagId])
+  @@index([tagId])
 }
 
 model ClubAnnouncement {

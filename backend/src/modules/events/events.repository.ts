@@ -7,12 +7,23 @@ import { mapPrismaError } from "../../infra/database/prisma-errors.js";
 import type {
   CreateEventDraftInput,
   EventRecord,
+  EventsMarketplaceResponse,
   EventsRepository,
   EventStatus,
+  EventTagRecord,
+  MarketplaceEventsFilters,
   SearchEventsFilters,
   SearchEventsResponse,
   UpdateEventInput
 } from "./events.types.js";
+
+const eventTagSelect = {
+  id: true,
+  slug: true,
+  labelEn: true,
+  labelPtBr: true,
+  sortOrder: true
+} satisfies Prisma.EventTagSelect;
 
 const eventSelect = {
   id: true,
@@ -25,6 +36,12 @@ const eventSelect = {
   country: true,
   address: true,
   mapsUrl: true,
+  externalUrl: true,
+  contactName: true,
+  contactPhone: true,
+  contactEmail: true,
+  whatsappEnabled: true,
+  whatsappDefaultMessage: true,
   startAt: true,
   endAt: true,
   registrationUrl: true,
@@ -33,7 +50,19 @@ const eventSelect = {
   isBoosted: true,
   boostedUntil: true,
   createdAt: true,
-  updatedAt: true
+  updatedAt: true,
+  tags: {
+    orderBy: {
+      tag: {
+        sortOrder: "asc"
+      }
+    },
+    select: {
+      tag: {
+        select: eventTagSelect
+      }
+    }
+  }
 } satisfies Prisma.EventSelect;
 
 const toEventRecord = (
@@ -49,9 +78,16 @@ const toEventRecord = (
   country: record.country,
   address: record.address,
   mapsUrl: record.mapsUrl,
+  externalUrl: record.externalUrl,
+  contactName: record.contactName,
+  contactPhone: record.contactPhone,
+  contactEmail: record.contactEmail,
+  whatsappEnabled: record.whatsappEnabled,
+  whatsappDefaultMessage: record.whatsappDefaultMessage,
   startAt: record.startAt,
   endAt: record.endAt,
   registrationUrl: record.registrationUrl,
+  tags: record.tags.map((assignment) => assignment.tag),
   createdById: record.createdById,
   status: record.status,
   isBoosted: record.isBoosted,
@@ -60,12 +96,78 @@ const toEventRecord = (
   updatedAt: record.updatedAt
 });
 
+const buildDiscoveryWhere = (filters: {
+  name?: string | undefined;
+  location?: string | undefined;
+  tags?: string[] | undefined;
+}): Prisma.EventWhereInput => {
+  const andClauses: Prisma.EventWhereInput[] = [];
+
+  if (filters.name) {
+    andClauses.push({
+      title: { contains: filters.name, mode: "insensitive" }
+    });
+  }
+
+  if (filters.location) {
+    andClauses.push({
+      OR: [
+        { city: { contains: filters.location, mode: "insensitive" } },
+        { state: { contains: filters.location, mode: "insensitive" } },
+        { country: { contains: filters.location, mode: "insensitive" } },
+        { address: { contains: filters.location, mode: "insensitive" } }
+      ]
+    });
+  }
+
+  if (filters.tags && filters.tags.length > 0) {
+    for (const slug of filters.tags) {
+      andClauses.push({
+        tags: {
+          some: {
+            tag: {
+              slug,
+              isActive: true
+            }
+          }
+        }
+      });
+    }
+  }
+
+  return andClauses.length > 0 ? { AND: andClauses } : {};
+};
+
 export class PrismaEventsRepository implements EventsRepository {
   public constructor(private readonly prisma: PrismaClient) {}
 
+  public async listActiveTags(): Promise<EventTagRecord[]> {
+    return this.prisma.eventTag.findMany({
+      where: { isActive: true },
+      orderBy: [{ sortOrder: "asc" }, { labelEn: "asc" }],
+      select: eventTagSelect
+    });
+  }
+
+  public async findTagsBySlugs(slugs: string[]): Promise<EventTagRecord[]> {
+    if (slugs.length === 0) {
+      return [];
+    }
+
+    return this.prisma.eventTag.findMany({
+      where: {
+        slug: { in: slugs },
+        isActive: true
+      },
+      orderBy: [{ sortOrder: "asc" }],
+      select: eventTagSelect
+    });
+  }
+
   public async create(
     ownerId: string,
-    data: CreateEventDraftInput
+    data: CreateEventDraftInput,
+    tagIds: string[] = []
   ): Promise<EventRecord> {
     try {
       const event = await this.prisma.event.create({
@@ -79,12 +181,25 @@ export class PrismaEventsRepository implements EventsRepository {
           country: data.country,
           address: data.address,
           mapsUrl: data.mapsUrl ?? null,
+          externalUrl: data.externalUrl ?? null,
+          contactName: data.contactName ?? null,
+          contactPhone: data.contactPhone ?? null,
+          contactEmail: data.contactEmail ?? null,
+          whatsappEnabled: data.whatsappEnabled ?? false,
+          whatsappDefaultMessage: data.whatsappDefaultMessage ?? null,
           startAt: new Date(data.startDate),
           endAt: new Date(data.endDate),
           registrationUrl: data.registrationUrl ?? null,
           createdById: ownerId,
           status: PrismaEventStatus.DRAFT,
-          isBoosted: false
+          isBoosted: false,
+          ...(tagIds.length > 0
+            ? {
+                tags: {
+                  create: tagIds.map((tagId) => ({ tagId }))
+                }
+              }
+            : {})
         },
         select: eventSelect
       });
@@ -132,17 +247,11 @@ export class PrismaEventsRepository implements EventsRepository {
 
     const where: Prisma.EventWhereInput = {
       ...statusFilter,
-      ...(filters.boostedOnly === "true" ? { isBoosted: true } : {}),
-      ...(filters.location
-        ? {
-            OR: [
-              { city: { contains: filters.location, mode: "insensitive" } },
-              { state: { contains: filters.location, mode: "insensitive" } },
-              { country: { contains: filters.location, mode: "insensitive" } },
-              { address: { contains: filters.location, mode: "insensitive" } }
-            ]
-          }
-        : {})
+      ...buildDiscoveryWhere({
+        name: filters.name,
+        location: filters.location,
+        tags: filters.tags
+      })
     };
 
     const skip = (filters.page - 1) * filters.limit;
@@ -170,9 +279,73 @@ export class PrismaEventsRepository implements EventsRepository {
     };
   }
 
+  public async getMarketplaceSections(
+    filters: MarketplaceEventsFilters,
+    now: Date
+  ): Promise<EventsMarketplaceResponse> {
+    const baseWhere: Prisma.EventWhereInput = {
+      status: PrismaEventStatus.PUBLISHED,
+      ...buildDiscoveryWhere({
+        name: filters.name,
+        location: filters.location,
+        tags: filters.tags
+      })
+    };
+
+    const [promotedRows, upcomingRows, ongoingRows, finishedRows] =
+      await Promise.all([
+        this.prisma.event.findMany({
+          where: {
+            ...baseWhere,
+            isBoosted: true,
+            OR: [{ boostedUntil: null }, { boostedUntil: { gt: now } }]
+          },
+          orderBy: [{ startAt: "asc" }, { createdAt: "desc" }],
+          take: filters.limitPerSection,
+          select: eventSelect
+        }),
+        this.prisma.event.findMany({
+          where: {
+            ...baseWhere,
+            startAt: { gt: now }
+          },
+          orderBy: [{ isBoosted: "desc" }, { startAt: "asc" }],
+          take: filters.limitPerSection,
+          select: eventSelect
+        }),
+        this.prisma.event.findMany({
+          where: {
+            ...baseWhere,
+            startAt: { lte: now },
+            endAt: { gte: now }
+          },
+          orderBy: [{ isBoosted: "desc" }, { endAt: "asc" }],
+          take: filters.limitPerSection,
+          select: eventSelect
+        }),
+        this.prisma.event.findMany({
+          where: {
+            ...baseWhere,
+            endAt: { lt: now }
+          },
+          orderBy: [{ endAt: "desc" }],
+          take: filters.limitPerSection,
+          select: eventSelect
+        })
+      ]);
+
+    return {
+      promoted: promotedRows.map(toEventRecord),
+      upcoming: upcomingRows.map(toEventRecord),
+      ongoing: ongoingRows.map(toEventRecord),
+      finished: finishedRows.map(toEventRecord)
+    };
+  }
+
   public async update(
     eventId: string,
-    data: UpdateEventInput
+    data: UpdateEventInput,
+    tagIds?: string[]
   ): Promise<EventRecord> {
     try {
       const updateData: Prisma.EventUpdateInput = {};
@@ -190,8 +363,18 @@ export class PrismaEventsRepository implements EventsRepository {
       if (data.address !== undefined) updateData.address = data.address;
       if (data.imageUrl !== undefined) updateData.imageUrl = data.imageUrl;
       if (data.mapsUrl !== undefined) updateData.mapsUrl = data.mapsUrl;
+      if (data.externalUrl !== undefined) updateData.externalUrl = data.externalUrl;
       if (data.registrationUrl !== undefined) {
         updateData.registrationUrl = data.registrationUrl;
+      }
+      if (data.contactName !== undefined) updateData.contactName = data.contactName;
+      if (data.contactPhone !== undefined) updateData.contactPhone = data.contactPhone;
+      if (data.contactEmail !== undefined) updateData.contactEmail = data.contactEmail;
+      if (data.whatsappEnabled !== undefined) {
+        updateData.whatsappEnabled = data.whatsappEnabled;
+      }
+      if (data.whatsappDefaultMessage !== undefined) {
+        updateData.whatsappDefaultMessage = data.whatsappDefaultMessage;
       }
       if (data.startDate !== undefined) {
         updateData.startAt = new Date(data.startDate);
@@ -201,6 +384,16 @@ export class PrismaEventsRepository implements EventsRepository {
       }
       if (data.status !== undefined) {
         updateData.status = data.status as PrismaEventStatus;
+      }
+      if (tagIds !== undefined) {
+        updateData.tags = {
+          deleteMany: {},
+          ...(tagIds.length > 0
+            ? {
+                create: tagIds.map((tagId) => ({ tagId }))
+              }
+            : {})
+        };
       }
 
       const updated = await this.prisma.event.update({

@@ -1,76 +1,71 @@
 "use client";
 
 import React, { useCallback, useState } from "react";
-import { useTranslations } from "next-intl";
-import { Calendar, MapPin, Plus, Search, Sparkles } from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
+import { Plus, Search, Tag, X } from "lucide-react";
 import { Link } from "@/i18n/navigation";
-import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { EventCarousel } from "@/components/events/event-carousel";
+import {
+  getEventTagLabel,
+  type EventRecordView,
+  type EventsMarketplaceData,
+  type EventTagItem
+} from "@/components/events/event-types";
 import { getApiBaseUrl } from "@/lib/api/config";
 import { cn } from "@/lib/utils";
 
-export type EventRecordView = {
-  id: string;
-  clubId: string | null;
-  title: string;
-  description: string;
-  imageUrl: string | null;
-  city: string | null;
-  state: string | null;
-  country: string | null;
-  address: string;
-  mapsUrl: string | null;
-  startAt: string;
-  endAt: string;
-  registrationUrl: string | null;
-  createdById: string;
-  status: "DRAFT" | "PUBLISHED" | "CANCELLED" | "ARCHIVED";
-  isBoosted: boolean;
-  boostedUntil: string | null;
-};
+export type { EventRecordView, EventsMarketplaceData, EventTagItem };
 
 type EventsMarketplaceClientProps = {
-  initialEvents: EventRecordView[];
+  initialMarketplace: EventsMarketplaceData;
+  availableTags: EventTagItem[];
 };
-
-const formatDateShort = (iso: string): string =>
-  new Date(iso).toLocaleDateString(undefined, {
-    year: "numeric",
-    month: "short",
-    day: "numeric"
-  });
 
 export const EventsMarketplaceClient: React.FC<
   EventsMarketplaceClientProps
-> = ({ initialEvents }) => {
+> = ({ initialMarketplace, availableTags }) => {
   const t = useTranslations("events");
+  const locale = useLocale();
 
-  const [events, setEvents] = useState<EventRecordView[]>(initialEvents);
+  const [marketplace, setMarketplace] =
+    useState<EventsMarketplaceData>(initialMarketplace);
+  const [nameFilter, setNameFilter] = useState("");
   const [locationFilter, setLocationFilter] = useState("");
-  const [boostedOnly, setBoostedOnly] = useState(false);
+  const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [hasActiveFilter, setHasActiveFilter] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
 
   const runSearch = useCallback(
-    async (nextLocation: string, nextBoostedOnly: boolean) => {
+    async (nextName: string, nextLocation: string, nextTags: string[]) => {
       setIsLoading(true);
       try {
         const params = new URLSearchParams();
+        if (nextName.trim()) params.set("name", nextName.trim());
         if (nextLocation.trim()) params.set("location", nextLocation.trim());
-        if (nextBoostedOnly) params.set("boostedOnly", "true");
+        if (nextTags.length > 0) params.set("tags", nextTags.join(","));
 
         const query = params.toString();
         const res = await fetch(
-          `${getApiBaseUrl()}/events${query ? `?${query}` : ""}`,
+          `${getApiBaseUrl()}/events/marketplace${query ? `?${query}` : ""}`,
           { cache: "no-store" }
         );
         if (!res.ok) return;
 
-        const data = (await res.json()) as { items: EventRecordView[] };
-        setEvents(data.items);
-        setHasActiveFilter(Boolean(nextLocation.trim() || nextBoostedOnly));
+        const data = (await res.json()) as EventsMarketplaceData;
+        setMarketplace({
+          promoted: data.promoted ?? [],
+          upcoming: data.upcoming ?? [],
+          ongoing: data.ongoing ?? [],
+          finished: data.finished ?? []
+        });
+        setHasActiveFilter(
+          Boolean(
+            nextName.trim() || nextLocation.trim() || nextTags.length > 0
+          )
+        );
       } finally {
         setIsLoading(false);
       }
@@ -80,17 +75,32 @@ export const EventsMarketplaceClient: React.FC<
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    await runSearch(locationFilter, boostedOnly);
+    await runSearch(nameFilter, locationFilter, selectedTags);
+  };
+
+  const handleToggleTag = async (slug: string) => {
+    const nextTags = selectedTags.includes(slug)
+      ? selectedTags.filter((item) => item !== slug)
+      : [...selectedTags, slug];
+    setSelectedTags(nextTags);
+    await runSearch(nameFilter, locationFilter, nextTags);
   };
 
   const handleClear = async () => {
+    setNameFilter("");
     setLocationFilter("");
-    setBoostedOnly(false);
-    await runSearch("", false);
+    setSelectedTags([]);
+    await runSearch("", "", []);
   };
 
+  const totalResults =
+    marketplace.promoted.length +
+    marketplace.upcoming.length +
+    marketplace.ongoing.length +
+    marketplace.finished.length;
+
   return (
-    <div className="space-y-8">
+    <div className="space-y-10">
       <Card className="p-6 sm:p-8">
         <div className="flex flex-wrap justify-between items-start gap-4">
           <div>
@@ -113,108 +123,118 @@ export const EventsMarketplaceClient: React.FC<
           </Link>
         </div>
 
-        <form
-          onSubmit={handleSubmit}
-          className="flex flex-wrap items-center gap-3 mt-6"
-        >
-          <div className="flex-1 min-w-[220px]">
-            <Input
-              value={locationFilter}
-              onChange={(e) => setLocationFilter(e.target.value)}
-              placeholder={t("filterByCity")}
-            />
-          </div>
-          <label className="inline-flex items-center gap-2 px-3 py-2 border border-border rounded-md text-sm cursor-pointer">
-            <input
-              type="checkbox"
-              checked={boostedOnly}
-              onChange={(e) => setBoostedOnly(e.target.checked)}
-              className="accent-primary"
-            />
-            <span>{t("promotedOnly")}</span>
-          </label>
-          <Button type="submit" disabled={isLoading} className="gap-2">
-            <Search className="w-4 h-4" />
-            <span>{t("searchButton")}</span>
-          </Button>
-          {hasActiveFilter && (
-            <Button type="button" variant="ghost" onClick={handleClear}>
-              {t("clearFilters")}
+        <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="flex-1 min-w-[200px]">
+              <Input
+                value={nameFilter}
+                onChange={(e) => setNameFilter(e.target.value)}
+                placeholder={t("namePlaceholder")}
+                data-testid="events-name-input"
+              />
+            </div>
+            <div className="flex-1 min-w-[200px]">
+              <Input
+                value={locationFilter}
+                onChange={(e) => setLocationFilter(e.target.value)}
+                placeholder={t("filterByCity")}
+                data-testid="events-location-input"
+              />
+            </div>
+            <Button type="submit" disabled={isLoading} className="gap-2">
+              <Search className="w-4 h-4" />
+              <span>{t("searchButton")}</span>
             </Button>
-          )}
+            {hasActiveFilter ? (
+              <Button
+                type="button"
+                variant="ghost"
+                disabled={isLoading}
+                onClick={handleClear}
+                className="gap-1.5"
+              >
+                <X className="w-4 h-4" />
+                <span>{t("clearFilters")}</span>
+              </Button>
+            ) : null}
+          </div>
+
+          {availableTags.length > 0 ? (
+            <div className="space-y-2">
+              <div className="flex items-center gap-1.5 text-muted-foreground text-xs font-medium">
+                <Tag className="h-3.5 w-3.5 text-primary" />
+                <span>{t("tagsFilterLabel")}</span>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {availableTags.map((tag) => {
+                  const isSelected = selectedTags.includes(tag.slug);
+                  return (
+                    <button
+                      key={tag.id}
+                      type="button"
+                      disabled={isLoading}
+                      onClick={() => void handleToggleTag(tag.slug)}
+                      data-testid={`events-tag-filter-${tag.slug}`}
+                      aria-pressed={isSelected}
+                      className={cn(
+                        "inline-flex items-center rounded-full border px-3 py-1 text-xs font-medium transition-colors",
+                        isSelected
+                          ? "border-primary bg-primary text-primary-foreground"
+                          : "border-border bg-background text-muted-foreground hover:border-primary/50 hover:text-foreground"
+                      )}
+                    >
+                      {getEventTagLabel(tag, locale)}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ) : null}
         </form>
       </Card>
 
-      {events.length === 0 ? (
+      {hasActiveFilter && totalResults === 0 ? (
         <Card className="p-6 text-muted-foreground text-sm">
           {t("emptyState")}
         </Card>
       ) : (
-        <div className="gap-6 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3">
-          {events.map((event) => {
-            const locationParts = [
-              event.city,
-              event.state,
-              event.country
-            ].filter(Boolean);
+        <div className="space-y-10">
+          <EventCarousel
+            title={t("sections.promoted")}
+            subtitle={t("sections.promotedSubtitle")}
+            items={marketplace.promoted}
+            rows={2}
+            locale={locale}
+            emptyLabel={t("sections.emptySection")}
+            sectionTestId="events-section-promoted"
+          />
 
-            return (
-              <Card
-                key={event.id}
-                className={cn(
-                  "flex flex-col justify-between p-6",
-                  event.isBoosted
-                    ? "border-primary/60 bg-primary/5"
-                    : "border-border"
-                )}
-              >
-                <div>
-                  <div className="flex flex-wrap justify-between items-center gap-2">
-                    <Badge variant="secondary">
-                      {t(`statuses.${event.status}`)}
-                    </Badge>
-                    {event.isBoosted && (
-                      <Badge variant="default" className="gap-1">
-                        <Sparkles className="w-3 h-3" />
-                        <span>{t("promotedBadge")}</span>
-                      </Badge>
-                    )}
-                  </div>
+          <EventCarousel
+            title={t("sections.upcoming")}
+            items={marketplace.upcoming}
+            rows={1}
+            locale={locale}
+            emptyLabel={t("sections.emptySection")}
+            sectionTestId="events-section-upcoming"
+          />
 
-                  <h2 className="mt-4 font-bold text-foreground text-xl">
-                    {event.title}
-                  </h2>
+          <EventCarousel
+            title={t("sections.ongoing")}
+            items={marketplace.ongoing}
+            rows={1}
+            locale={locale}
+            emptyLabel={t("sections.emptySection")}
+            sectionTestId="events-section-ongoing"
+          />
 
-                  <p className="flex items-center gap-1.5 mt-2 text-muted-foreground text-xs">
-                    <Calendar className="w-3.5 h-3.5 shrink-0" />
-                    <span>
-                      {formatDateShort(event.startAt)} —{" "}
-                      {formatDateShort(event.endAt)}
-                    </span>
-                  </p>
-
-                  <p className="flex items-center gap-1.5 mt-1 text-muted-foreground text-xs">
-                    <MapPin className="w-3.5 h-3.5 shrink-0" />
-                    <span>{locationParts.join(", ")}</span>
-                  </p>
-
-                  <p className="mt-3 text-muted-foreground text-sm line-clamp-3">
-                    {event.description}
-                  </p>
-                </div>
-
-                <Link
-                  href={`/events/${event.id}`}
-                  className={cn(
-                    buttonVariants({ variant: "outline" }),
-                    "mt-6 w-full"
-                  )}
-                >
-                  {t("viewEvent")}
-                </Link>
-              </Card>
-            );
-          })}
+          <EventCarousel
+            title={t("sections.finished")}
+            items={marketplace.finished}
+            rows={1}
+            locale={locale}
+            emptyLabel={t("sections.emptySection")}
+            sectionTestId="events-section-finished"
+          />
         </div>
       )}
     </div>

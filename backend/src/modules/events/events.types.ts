@@ -4,6 +4,10 @@ import type {
   boostEventBodySchema,
   createEventDraftSchema,
   eventRecordSchema,
+  eventsMarketplaceResponseSchema,
+  eventTagSchema,
+  eventTagsResponseSchema,
+  marketplaceEventsQuerySchema,
   ownedEventsResponseSchema,
   publishEventBodySchema,
   searchEventsQuerySchema,
@@ -19,8 +23,8 @@ export const EVENT_STATUSES = [
 ] as const;
 export type EventStatus = (typeof EVENT_STATUSES)[number];
 
-export const EVENT_PUBLISH_COST = 30;
-export const EVENT_BOOST_COST = 25;
+export const EVENT_PUBLISH_COST = 100;
+export const EVENT_BOOST_COST = 200;
 
 export class EventNotFoundError extends AppError {
   public constructor(eventId: string) {
@@ -58,24 +62,50 @@ export class InvalidEventStateError extends AppError {
   }
 }
 
+export type EventTagRecord = z.infer<typeof eventTagSchema>;
 export type CreateEventDraftInput = z.infer<typeof createEventDraftSchema>;
-export type SearchEventsFilters = z.infer<typeof searchEventsQuerySchema>;
+export type SearchEventsQuery = z.infer<typeof searchEventsQuerySchema>;
+export type MarketplaceEventsQuery = z.infer<typeof marketplaceEventsQuerySchema>;
+export type SearchEventsFilters = Omit<SearchEventsQuery, "tags"> & {
+  tags?: string[] | undefined;
+};
+export type MarketplaceEventsFilters = Omit<MarketplaceEventsQuery, "tags"> & {
+  tags?: string[] | undefined;
+};
 export type PublishEventInput = z.infer<typeof publishEventBodySchema>;
 export type BoostEventInput = z.infer<typeof boostEventBodySchema>;
 export type UpdateEventInput = z.infer<typeof updateEventBodySchema>;
 export type EventRecord = z.infer<typeof eventRecordSchema>;
 export type SearchEventsResponse = z.infer<typeof searchEventsResponseSchema>;
+export type EventsMarketplaceResponse = z.infer<
+  typeof eventsMarketplaceResponseSchema
+>;
+export type EventTagsResponse = z.infer<typeof eventTagsResponseSchema>;
 export type OwnedEventsResponse = z.infer<typeof ownedEventsResponseSchema>;
 
 export interface EventsRepository {
-  create(ownerId: string, data: CreateEventDraftInput): Promise<EventRecord>;
+  listActiveTags(): Promise<EventTagRecord[]>;
+  findTagsBySlugs(slugs: string[]): Promise<EventTagRecord[]>;
+  create(
+    ownerId: string,
+    data: CreateEventDraftInput,
+    tagIds?: string[]
+  ): Promise<EventRecord>;
   findById(eventId: string): Promise<EventRecord | null>;
   listOwned(ownerId: string): Promise<EventRecord[]>;
   search(
     filters: SearchEventsFilters,
     requesterUserId?: string
   ): Promise<SearchEventsResponse>;
-  update(eventId: string, data: UpdateEventInput): Promise<EventRecord>;
+  getMarketplaceSections(
+    filters: MarketplaceEventsFilters,
+    now: Date
+  ): Promise<EventsMarketplaceResponse>;
+  update(
+    eventId: string,
+    data: UpdateEventInput,
+    tagIds?: string[]
+  ): Promise<EventRecord>;
   updateStatus(eventId: string, status: EventStatus): Promise<EventRecord>;
   markBoosted(eventId: string, boostedUntil: Date): Promise<EventRecord>;
 }
