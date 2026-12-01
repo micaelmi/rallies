@@ -1,7 +1,10 @@
+import { randomUUID } from "node:crypto";
 import { AppError } from "../../shared/errors/app-error.js";
 import type { WalletService } from "../wallet/wallet.service.js";
+import { InsufficientBalanceError } from "../wallet/wallet.types.js";
 import {
-  CLUB_CREATE_COST,
+  CLUB_TIER_CONFIG,
+  ClubMemberLimitReachedError,
   ClubNotFoundError,
   UnauthorizedClubActionError,
   type ClubDetailResponse,
@@ -9,12 +12,15 @@ import {
   type ClubMemberStatus,
   type ClubMemberView,
   type ClubsRepository,
+  type ClubTier,
   type CreateClubInput,
   type OwnedClubsResponse,
+  type ProcessRenewalsResult,
   type SearchClubsFilters,
   type SearchClubsResponse,
   type UpdateClubInput,
-  type UpdateClubMemberInput
+  type UpdateClubMemberInput,
+  type UpdateClubPersistenceInput
 } from "./clubs.types.js";
 
 const slugifyClubName = (name: string): string => {
@@ -29,6 +35,12 @@ const slugifyClubName = (name: string): string => {
   return base || "club";
 };
 
+const addOneMonth = (from: Date): Date => {
+  const next = new Date(from.getTime());
+  next.setUTCMonth(next.getUTCMonth() + 1);
+  return next;
+};
+
 export class ClubsService {
   public constructor(
     private readonly clubsRepository: ClubsRepository,
@@ -39,21 +51,40 @@ export class ClubsService {
     ownerId: string,
     input: CreateClubInput
   ): Promise<ClubDetailResponse> {
+    const tier: ClubTier = input.tier ?? "FREE";
+    const tierConfig = CLUB_TIER_CONFIG[tier];
+    const now = new Date();
+    const isPaid = tierConfig.monthlyCoinCost > 0;
+
     const slug =
       input.slug ?? `${slugifyClubName(input.name)}-${Date.now().toString(36)}`;
 
-    await this.walletService.consumeCredits(
-      ownerId,
-      CLUB_CREATE_COST,
-      "CREATE_CLUB",
-      input.idempotencyKey,
-      `Create club ${input.name}`
-    );
+    if (isPaid) {
+      await this.walletService.consumeCredits(
+        ownerId,
+        tierConfig.monthlyCoinCost,
+        "CLUB_SUBSCRIPTION_CREATE",
+        input.idempotencyKey,
+        `Create ${tier} club ${input.name} (monthly plan)`
+      );
+    }
 
-    const { idempotencyKey: _idempotencyKey, slug: _slug, ...rest } = input;
+    const {
+      idempotencyKey: _idempotencyKey,
+      slug: _slug,
+      tier: _tier,
+      ...rest
+    } = input;
+
     return this.clubsRepository.createClub(ownerId, {
       ...rest,
-      slug
+      slug,
+      tier,
+      maxMembers: tierConfig.maxMembers,
+      monthlyCoinCost: tierConfig.monthlyCoinCost,
+      lastBilledAt: isPaid ? now : null,
+      nextBillingAt: isPaid ? addOneMonth(now) : null,
+      billingCycleKey: isPaid ? randomUUID() : null
     });
   }
 
@@ -68,10 +99,24 @@ export class ClubsService {
     return { items };
   }
 
-  public async getClubById(clubId: string): Promise<ClubDetailResponse> {
+  public async getClubById(
+    clubId: string,
+    requester?: {
+      userId?: string | undefined;
+      role?: "USER" | "PLATFORM_ADMIN" | undefined;
+    }
+  ): Promise<ClubDetailResponse> {
     const club = await this.clubsRepository.findClubById(clubId);
 
     if (!club) {
+      throw new ClubNotFoundError(clubId);
+    }
+
+    if (
+      club.status !== "ACTIVE" &&
+      requester?.userId !== club.ownerId &&
+      requester?.role !== "PLATFORM_ADMIN"
+    ) {
       throw new ClubNotFoundError(clubId);
     }
 
@@ -101,7 +146,75 @@ export class ClubsService {
     }
 
     this.assertOwnerOrAdmin(club, actor);
-    return this.clubsRepository.updateClub(clubId, input);
+
+    const { idempotencyKey, ...restInput } = input;
+    const persistenceData: UpdateClubPersistenceInput = { ...restInput };
+
+    const targetTier: ClubTier = input.tier ?? club.tier;
+    const targetConfig = CLUB_TIER_CONFIG[targetTier];
+
+    if (input.tier !== undefined) {
+      persistenceData.tier = targetTier;
+      persistenceData.maxMembers = targetConfig.maxMembers;
+      persistenceData.monthlyCoinCost = targetConfig.monthlyCoinCost;
+    }
+
+    // Deactivating or archiving stops billing and removes non-owner members
+    if (input.status === "INACTIVE" || input.status === "ARCHIVED") {
+      return this.clubsRepository.deactivateClubAndRemoveMembers(
+        clubId,
+        input.status,
+        persistenceData
+      );
+    }
+
+    const nextStatus = input.status ?? club.status;
+    if (nextStatus === "ACTIVE") {
+      if (targetConfig.monthlyCoinCost === 0) {
+        if (input.tier !== undefined) {
+          persistenceData.lastBilledAt = null;
+          persistenceData.nextBillingAt = null;
+          persistenceData.billingCycleKey = null;
+        }
+      } else {
+        const needsCharge =
+          club.status !== "ACTIVE" ||
+          (input.tier !== undefined && targetTier !== club.tier) ||
+          club.nextBillingAt === null;
+
+        if (needsCharge) {
+          const now = new Date();
+          await this.walletService.consumeCredits(
+            club.ownerId,
+            targetConfig.monthlyCoinCost,
+            "CLUB_SUBSCRIPTION_ACTIVATE",
+            idempotencyKey ?? randomUUID(),
+            `Activate ${targetTier} club ${input.name ?? club.name}`
+          );
+          persistenceData.lastBilledAt = now;
+          persistenceData.nextBillingAt = addOneMonth(now);
+          persistenceData.billingCycleKey = randomUUID();
+        }
+      }
+    }
+
+    return this.clubsRepository.updateClub(clubId, persistenceData);
+  }
+
+  public async deactivateClub(
+    clubId: string,
+    actor: { userId: string; role?: "USER" | "PLATFORM_ADMIN" | undefined }
+  ): Promise<ClubDetailResponse> {
+    const club = await this.clubsRepository.findClubById(clubId);
+    if (!club) {
+      throw new ClubNotFoundError(clubId);
+    }
+
+    this.assertOwnerOrAdmin(club, actor);
+    return this.clubsRepository.deactivateClubAndRemoveMembers(
+      clubId,
+      "INACTIVE"
+    );
   }
 
   public async archiveClub(
@@ -114,7 +227,18 @@ export class ClubsService {
     }
 
     this.assertOwnerOrAdmin(club, actor);
-    return this.clubsRepository.updateClub(clubId, { status: "ARCHIVED" });
+    return this.clubsRepository.deactivateClubAndRemoveMembers(
+      clubId,
+      "ARCHIVED"
+    );
+  }
+
+  private assertHasMemberSlot(club: ClubDetailResponse): void {
+    const effectiveLimit =
+      club.maxMembers ?? CLUB_TIER_CONFIG[club.tier]?.maxMembers ?? null;
+    if (effectiveLimit !== null && club.memberCount >= effectiveLimit) {
+      throw new ClubMemberLimitReachedError(club.id, effectiveLimit);
+    }
   }
 
   public async requestMembership(
@@ -141,6 +265,8 @@ export class ClubsService {
     if (existing?.status === "REQUESTED") {
       return existing;
     }
+
+    this.assertHasMemberSlot(club);
 
     return this.clubsRepository.upsertClubMember(
       clubId,
@@ -187,18 +313,22 @@ export class ClubsService {
       });
     }
 
-    if (target.role === "OWNER" && actor.role !== "OWNER") {
-      throw new UnauthorizedClubActionError({ clubId, targetUserId });
+    // Nobody can modify/remove the club OWNER except owner preserving ownership
+    if (target.role === "OWNER") {
+      if (actor.role !== "OWNER" || input.status === "REMOVED" || input.action === "REMOVE" || input.action === "REJECT") {
+        throw new UnauthorizedClubActionError({ clubId, targetUserId });
+      }
     }
 
-    if (input.role === "OWNER" && actor.role !== "OWNER") {
+    // Only OWNER can promote to ADMIN, demote ADMIN -> MEMBER, or remove an ADMIN
+    if (input.role === "OWNER") {
       throw new UnauthorizedClubActionError({ clubId, targetUserId });
     }
 
     if (
       actor.role === "ADMIN" &&
-      target.role === "ADMIN" &&
-      target.userId !== actorUserId
+      (target.role === "ADMIN" ||
+        (input.role !== undefined && input.role !== target.role))
     ) {
       throw new UnauthorizedClubActionError({ clubId, targetUserId });
     }
@@ -208,15 +338,24 @@ export class ClubsService {
     let nextJoinedAt: Date | null = target.joinedAt;
 
     if (input.action === "ACCEPT") {
+      if (target.status !== "ACTIVE") {
+        this.assertHasMemberSlot(club);
+      }
       nextStatus = "ACTIVE";
       nextJoinedAt = target.joinedAt ?? new Date();
-    } else if (input.action === "REJECT") {
+    } else if (input.action === "REJECT" || input.action === "REMOVE") {
       nextStatus = "REMOVED";
       nextRole = "MEMBER";
       nextJoinedAt = null;
-    } else if (nextStatus === "ACTIVE" && !nextJoinedAt) {
-      nextJoinedAt = new Date();
+    } else if (nextStatus === "ACTIVE") {
+      if (target.status !== "ACTIVE") {
+        this.assertHasMemberSlot(club);
+      }
+      if (!nextJoinedAt) {
+        nextJoinedAt = new Date();
+      }
     } else if (nextStatus === "REMOVED") {
+      nextRole = "MEMBER";
       nextJoinedAt = null;
     }
 
@@ -227,5 +366,61 @@ export class ClubsService {
       nextRole,
       nextJoinedAt
     );
+  }
+
+  public async processDueClubRenewals(
+    now: Date = new Date()
+  ): Promise<ProcessRenewalsResult> {
+    const dueClubs = await this.clubsRepository.findDueRenewalClubs(now);
+    let renewed = 0;
+    let deactivated = 0;
+
+    for (const club of dueClubs) {
+      if (club.monthlyCoinCost <= 0) {
+        continue;
+      }
+
+      let cycleKey = club.billingCycleKey;
+      if (!cycleKey) {
+        cycleKey = randomUUID();
+        await this.clubsRepository.ensureBillingCycleKey(club.id, cycleKey);
+      }
+
+      try {
+        await this.walletService.consumeCredits(
+          club.ownerId,
+          club.monthlyCoinCost,
+          "CLUB_MONTHLY_RENEWAL",
+          cycleKey,
+          `Monthly renewal for ${club.tier} club ${club.name}`
+        );
+
+        const nextBillingBase =
+          club.nextBillingAt && club.nextBillingAt.getTime() <= now.getTime()
+            ? club.nextBillingAt
+            : now;
+
+        await this.clubsRepository.markClubRenewed(club.id, {
+          lastBilledAt: now,
+          nextBillingAt: addOneMonth(nextBillingBase),
+          billingCycleKey: randomUUID()
+        });
+        renewed++;
+      } catch (error) {
+        if (error instanceof InsufficientBalanceError) {
+          await this.clubsRepository.deactivateClubAndRemoveMembers(
+            club.id,
+            "INACTIVE"
+          );
+          deactivated++;
+        }
+      }
+    }
+
+    return {
+      processed: dueClubs.length,
+      renewed,
+      deactivated
+    };
   }
 }

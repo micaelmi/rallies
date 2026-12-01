@@ -27,21 +27,44 @@ import {
 import { Input } from "@/components/ui/input";
 import { getApiBaseUrl } from "@/lib/api/config";
 import { cn } from "@/lib/utils";
+import { dispatchWalletUpdated } from "@/components/wallet/wallet-balance-badge";
+import { TrainingTimesEditor } from "@/components/clubs/training-times-editor";
+import {
+  CLUB_TIER_META,
+  formatCepDisplay,
+  isBrazilCountry,
+  lookupViaCep,
+  normalizeCepDigits,
+  parseTrainingTimes,
+  serializeTrainingTimes,
+  type ClubTier,
+  type TrainingTimeEntry
+} from "@/components/clubs/club-types";
 
 type OwnedClubItem = {
   id: string;
   name: string;
   slug: string;
   description: string;
+  logoUrl: string | null;
+  backgroundImageUrl: string | null;
+  backgroundColorHex: string | null;
   email: string;
   phone: string | null;
   instagramUrl: string | null;
+  otherContacts: string | null;
+  pricesDescription: string | null;
+  trainingTimes: string | null;
   country: string;
+  cep: string | null;
   state: string | null;
   city: string | null;
   address: string;
+  addressComplement: string | null;
   mapsUrl: string | null;
+  tier: ClubTier;
   maxMembers: number | null;
+  monthlyCoinCost: number;
   status: "ACTIVE" | "INACTIVE" | "ARCHIVED";
   memberCount: number;
 };
@@ -97,11 +120,19 @@ export function MyCreationsSection() {
   const [clubName, setClubName] = useState("");
   const [clubEmail, setClubEmail] = useState("");
   const [clubPhone, setClubPhone] = useState("");
+  const [clubInstagram, setClubInstagram] = useState("");
+  const [clubOtherContacts, setClubOtherContacts] = useState("");
+  const [clubPricesDescription, setClubPricesDescription] = useState("");
+  const [clubTrainingTimes, setClubTrainingTimes] = useState<TrainingTimeEntry[]>([]);
   const [clubCountry, setClubCountry] = useState("");
+  const [clubCep, setClubCep] = useState("");
   const [clubState, setClubState] = useState("");
   const [clubCity, setClubCity] = useState("");
   const [clubAddress, setClubAddress] = useState("");
+  const [clubComplement, setClubComplement] = useState("");
+  const [clubMapsUrl, setClubMapsUrl] = useState("");
   const [clubDescription, setClubDescription] = useState("");
+  const [clubTier, setClubTier] = useState<ClubTier>("FREE");
   const [clubStatus, setClubStatus] = useState<"ACTIVE" | "INACTIVE" | "ARCHIVED">("ACTIVE");
 
   // Event editor fields
@@ -169,11 +200,19 @@ export function MyCreationsSection() {
     setClubName(club.name);
     setClubEmail(club.email);
     setClubPhone(club.phone ?? "");
+    setClubInstagram(club.instagramUrl ?? "");
+    setClubOtherContacts(club.otherContacts ?? "");
+    setClubPricesDescription(club.pricesDescription ?? "");
+    setClubTrainingTimes(parseTrainingTimes(club.trainingTimes).entries);
     setClubCountry(club.country);
+    setClubCep(club.cep ? formatCepDisplay(club.cep) : "");
     setClubState(club.state ?? "");
     setClubCity(club.city ?? "");
     setClubAddress(club.address);
+    setClubComplement(club.addressComplement ?? "");
+    setClubMapsUrl(club.mapsUrl ?? "");
     setClubDescription(club.description);
+    setClubTier(club.tier ?? "FREE");
     setClubStatus(club.status);
     setBannerMessage(null);
   }
@@ -191,6 +230,19 @@ export function MyCreationsSection() {
     setEventEndDate(toDatetimeLocalValue(item.endAt));
     setEventStatus(item.status);
     setBannerMessage(null);
+  }
+
+  async function handleClubCepChange(raw: string) {
+    setClubCep(formatCepDisplay(raw));
+    const digits = normalizeCepDigits(raw);
+    if (digits.length === 8) {
+      const found = await lookupViaCep(digits);
+      if (found) {
+        if (found.state) setClubState(found.state);
+        if (found.city) setClubCity(found.city);
+        if (found.street && !clubAddress.trim()) setClubAddress(found.street);
+      }
+    }
   }
 
   async function handleSaveClub(e: FormEvent<HTMLFormElement>) {
@@ -213,12 +265,30 @@ export function MyCreationsSection() {
             name: clubName.trim(),
             email: clubEmail.trim(),
             phone: clubPhone.trim() ? clubPhone.trim() : null,
+            instagramUrl: clubInstagram.trim() ? clubInstagram.trim() : null,
+            otherContacts: clubOtherContacts.trim()
+              ? clubOtherContacts.trim()
+              : null,
+            pricesDescription: clubPricesDescription.trim()
+              ? clubPricesDescription.trim()
+              : null,
+            trainingTimes: serializeTrainingTimes(clubTrainingTimes) || null,
             country: clubCountry.trim(),
+            cep:
+              isBrazilCountry(clubCountry) && normalizeCepDigits(clubCep)
+                ? normalizeCepDigits(clubCep)
+                : null,
             state: clubState.trim() ? clubState.trim() : null,
             city: clubCity.trim() ? clubCity.trim() : null,
             address: clubAddress.trim(),
+            addressComplement: clubComplement.trim()
+              ? clubComplement.trim()
+              : null,
+            mapsUrl: clubMapsUrl.trim() ? clubMapsUrl.trim() : null,
             description: clubDescription.trim(),
-            status: clubStatus
+            tier: clubTier,
+            status: clubStatus,
+            idempotencyKey: crypto.randomUUID()
           })
         }
       );
@@ -234,6 +304,17 @@ export function MyCreationsSection() {
       );
       setEditingClub(null);
       setBannerMessage({ type: "success", text: t("updatedBanner") });
+
+      const balanceRes = await fetch(`${getApiBaseUrl()}/wallet/balance`, {
+        headers: {
+          ...(token ? { Authorization: `Bearer ${token}` } : {})
+        },
+        cache: "no-store"
+      }).catch(() => null);
+      if (balanceRes?.ok) {
+        const balanceData = (await balanceRes.json()) as { balance: number };
+        dispatchWalletUpdated(balanceData.balance);
+      }
     } catch {
       setBannerMessage({ type: "error", text: t("updateFailedBanner") });
     } finally {
@@ -499,6 +580,33 @@ export function MyCreationsSection() {
                     />
                   </label>
                   <label className="space-y-1">
+                    <span className="font-medium text-xs">{tClubs("instagramLabel")}</span>
+                    <Input
+                      type="url"
+                      value={clubInstagram}
+                      onChange={(e) => setClubInstagram(e.target.value)}
+                    />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="font-medium text-xs">{tClubs("otherContactsLabel")}</span>
+                    <Input
+                      value={clubOtherContacts}
+                      onChange={(e) => setClubOtherContacts(e.target.value)}
+                    />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="font-medium text-xs">{tClubs("tierLabel")}</span>
+                    <select
+                      value={clubTier}
+                      onChange={(e) => setClubTier(e.target.value as ClubTier)}
+                      className="flex h-10 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm"
+                    >
+                      <option value="FREE">{tClubs("tierFreeSubtitle")}</option>
+                      <option value="STANDARD">{tClubs("tierStandardSubtitle")}</option>
+                      <option value="SUPER">{tClubs("tierSuperSubtitle")}</option>
+                    </select>
+                  </label>
+                  <label className="space-y-1">
                     <span className="font-medium text-xs">{t("clubStatusLabel")}</span>
                     <select
                       value={clubStatus}
@@ -522,6 +630,16 @@ export function MyCreationsSection() {
                       onChange={(e) => setClubCountry(e.target.value)}
                     />
                   </label>
+                  {isBrazilCountry(clubCountry) ? (
+                    <label className="space-y-1">
+                      <span className="font-medium text-xs">{tClubs("cepLabel")}</span>
+                      <Input
+                        value={clubCep}
+                        onChange={(e) => void handleClubCepChange(e.target.value)}
+                        maxLength={9}
+                      />
+                    </label>
+                  ) : null}
                   <label className="space-y-1">
                     <span className="font-medium text-xs">{tClubs("stateLabel")}</span>
                     <Input
@@ -544,7 +662,37 @@ export function MyCreationsSection() {
                       onChange={(e) => setClubAddress(e.target.value)}
                     />
                   </label>
+                  <label className="space-y-1">
+                    <span className="font-medium text-xs">{tClubs("complementLabel")}</span>
+                    <Input
+                      value={clubComplement}
+                      onChange={(e) => setClubComplement(e.target.value)}
+                    />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="font-medium text-xs">{tClubs("mapsUrlLabel")}</span>
+                    <Input
+                      type="url"
+                      value={clubMapsUrl}
+                      onChange={(e) => setClubMapsUrl(e.target.value)}
+                    />
+                  </label>
                 </div>
+
+                <label className="block space-y-1">
+                  <span className="font-medium text-xs">{tClubs("pricesDescriptionLabel")}</span>
+                  <textarea
+                    rows={2}
+                    value={clubPricesDescription}
+                    onChange={(e) => setClubPricesDescription(e.target.value)}
+                    className="flex w-full rounded-lg border border-input bg-background px-3 py-2 text-sm"
+                  />
+                </label>
+
+                <TrainingTimesEditor
+                  entries={clubTrainingTimes}
+                  onChange={setClubTrainingTimes}
+                />
 
                 <label className="block space-y-1">
                   <span className="font-medium text-xs">{tClubs("descriptionLabel")}</span>
@@ -588,9 +736,29 @@ export function MyCreationsSection() {
                   >
                     <div>
                       <div className="flex items-start justify-between gap-2">
-                        <h4 className="font-semibold text-foreground text-base">
-                          {club.name}
-                        </h4>
+                        <div className="flex items-center gap-2.5">
+                          {club.logoUrl ? (
+                            <img
+                              src={club.logoUrl}
+                              alt={club.name}
+                              className="h-9 w-9 shrink-0 rounded-lg object-cover border border-border"
+                            />
+                          ) : null}
+                          <div>
+                            <h4 className="font-semibold text-foreground text-base">
+                              {club.name}
+                            </h4>
+                            <p className="text-[11px] text-muted-foreground">
+                              {tClubs(`tierBadge${club.tier ?? "FREE"}`)} ·{" "}
+                              {tClubs("membersCapacity", {
+                                count: club.memberCount,
+                                max:
+                                  club.maxMembers ??
+                                  CLUB_TIER_META[club.tier ?? "FREE"].maxMembers
+                              })}
+                            </p>
+                          </div>
+                        </div>
                         <Badge
                           variant={
                             club.status === "ACTIVE" ? "success" : "secondary"

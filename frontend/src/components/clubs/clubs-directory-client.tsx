@@ -2,50 +2,34 @@
 
 import React, { useCallback, useState } from "react";
 import { useTranslations } from "next-intl";
-import { MapPin, Plus, Search, Users, X } from "lucide-react";
+import {
+  MapPin,
+  Plus,
+  Search,
+  Sparkles,
+  Users,
+  X
+} from "lucide-react";
 import { Link } from "@/i18n/navigation";
-import { useOptionalAuthToken } from "@/components/shared/client-auth-token";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { dispatchWalletUpdated } from "@/components/wallet/wallet-balance-badge";
 import { getApiBaseUrl } from "@/lib/api/config";
 import { cn } from "@/lib/utils";
+import type { ClubSummaryView } from "./club-types";
+import { CreateClubWizard } from "./create-club-wizard";
 
-export type ClubSummaryView = {
-  id: string;
-  name: string;
-  slug: string;
-  description: string;
-  country: string;
-  state: string | null;
-  city: string | null;
-  address: string;
-  ownerId: string;
-  status: "ACTIVE" | "INACTIVE" | "ARCHIVED";
-  memberCount: number;
-};
+export type { ClubSummaryView };
 
 type ClubsDirectoryClientProps = {
   initialClubs: ClubSummaryView[];
 };
 
-const createEmptyForm = () => ({
-  name: "",
-  description: "",
-  email: "",
-  country: "Brazil",
-  state: "",
-  city: "",
-  address: ""
-});
-
 export const ClubsDirectoryClient: React.FC<ClubsDirectoryClientProps> = ({
   initialClubs
 }) => {
   const t = useTranslations("clubs");
-  const getToken = useOptionalAuthToken();
 
   const [clubs, setClubs] = useState<ClubSummaryView[]>(initialClubs);
   const [nameFilter, setNameFilter] = useState("");
@@ -57,9 +41,6 @@ export const ClubsDirectoryClient: React.FC<ClubsDirectoryClientProps> = ({
   const [isSearching, setIsSearching] = useState(false);
 
   const [showCreateForm, setShowCreateForm] = useState(false);
-  const [formState, setFormState] = useState(createEmptyForm);
-  const [isCreating, setIsCreating] = useState(false);
-  const [createError, setCreateError] = useState<string | null>(null);
 
   const runSearch = useCallback(
     async (nextName: string, nextLocation: string) => {
@@ -100,57 +81,6 @@ export const ClubsDirectoryClient: React.FC<ClubsDirectoryClientProps> = ({
     await runSearch("", "");
   };
 
-  const handleCreateClub = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setIsCreating(true);
-    setCreateError(null);
-
-    try {
-      const token = await getToken();
-      const response = await fetch(`${getApiBaseUrl()}/clubs`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          ...(token ? { Authorization: `Bearer ${token}` } : {})
-        },
-        body: JSON.stringify({
-          name: formState.name,
-          description: formState.description,
-          email: formState.email,
-          country: formState.country,
-          ...(formState.state.trim() ? { state: formState.state.trim() } : {}),
-          ...(formState.city.trim() ? { city: formState.city.trim() } : {}),
-          address: formState.address,
-          idempotencyKey: crypto.randomUUID()
-        })
-      });
-
-      if (!response.ok) {
-        setCreateError(t("createError"));
-        return;
-      }
-
-      const balanceRes = await fetch(`${getApiBaseUrl()}/wallet/balance`, {
-        headers: {
-          ...(token ? { Authorization: `Bearer ${token}` } : {})
-        },
-        cache: "no-store"
-      }).catch(() => null);
-      if (balanceRes?.ok) {
-        const balanceData = (await balanceRes.json()) as { balance: number };
-        dispatchWalletUpdated(balanceData.balance);
-      }
-
-      setFormState(createEmptyForm());
-      setShowCreateForm(false);
-      await runSearch(activeFilters.name, activeFilters.location);
-    } catch {
-      setCreateError(t("createError"));
-    } finally {
-      setIsCreating(false);
-    }
-  };
-
   return (
     <div className="space-y-8">
       <Card className="p-6 sm:p-8">
@@ -167,12 +97,10 @@ export const ClubsDirectoryClient: React.FC<ClubsDirectoryClientProps> = ({
             </p>
           </div>
           <Button
-            onClick={() => {
-              setShowCreateForm((prev) => !prev);
-              setCreateError(null);
-            }}
+            onClick={() => setShowCreateForm((prev) => !prev)}
             variant={showCreateForm ? "outline" : "default"}
             className="gap-2"
+            data-testid="clubs-create-toggle-btn"
           >
             {showCreateForm ? (
               <X className="w-4 h-4" />
@@ -229,114 +157,15 @@ export const ClubsDirectoryClient: React.FC<ClubsDirectoryClientProps> = ({
         )}
       </Card>
 
-      {showCreateForm && (
-        <Card className="p-6 sm:p-8">
-          <div className="mb-4">
-            <h2 className="font-semibold text-foreground text-xl">
-              {t("createToggle")}
-            </h2>
-            <p className="mt-1 text-muted-foreground text-sm">
-              {t("createCostNotice")}
-            </p>
-          </div>
-
-          <form onSubmit={handleCreateClub} className="space-y-4">
-            <div className="gap-4 grid grid-cols-1 md:grid-cols-2">
-              <div className="space-y-1.5">
-                <label className="font-medium text-sm">{t("nameLabel")}</label>
-                <Input
-                  required
-                  value={formState.name}
-                  onChange={(e) =>
-                    setFormState((s) => ({ ...s, name: e.target.value }))
-                  }
-                  placeholder={t("namePlaceholder")}
-                />
-              </div>
-              <div className="space-y-1.5">
-                <label className="font-medium text-sm">{t("emailLabel")}</label>
-                <Input
-                  required
-                  type="email"
-                  value={formState.email}
-                  onChange={(e) =>
-                    setFormState((s) => ({ ...s, email: e.target.value }))
-                  }
-                  placeholder={t("emailPlaceholder")}
-                />
-              </div>
-              <div className="space-y-1.5">
-                <label className="font-medium text-sm">
-                  {t("countryLabel")}
-                </label>
-                <Input
-                  required
-                  value={formState.country}
-                  onChange={(e) =>
-                    setFormState((s) => ({ ...s, country: e.target.value }))
-                  }
-                  placeholder={t("countryPlaceholder")}
-                />
-              </div>
-              <div className="space-y-1.5">
-                <label className="font-medium text-sm">{t("stateLabel")}</label>
-                <Input
-                  value={formState.state}
-                  onChange={(e) =>
-                    setFormState((s) => ({ ...s, state: e.target.value }))
-                  }
-                  placeholder={t("statePlaceholder")}
-                />
-              </div>
-              <div className="space-y-1.5">
-                <label className="font-medium text-sm">{t("cityLabel")}</label>
-                <Input
-                  value={formState.city}
-                  onChange={(e) =>
-                    setFormState((s) => ({ ...s, city: e.target.value }))
-                  }
-                  placeholder={t("cityPlaceholder")}
-                />
-              </div>
-              <div className="space-y-1.5">
-                <label className="font-medium text-sm">
-                  {t("addressLabel")}
-                </label>
-                <Input
-                  required
-                  value={formState.address}
-                  onChange={(e) =>
-                    setFormState((s) => ({ ...s, address: e.target.value }))
-                  }
-                  placeholder={t("addressPlaceholder")}
-                />
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <label className="font-medium text-sm">
-                {t("descriptionLabel")}
-              </label>
-              <Input
-                required
-                value={formState.description}
-                onChange={(e) =>
-                  setFormState((s) => ({ ...s, description: e.target.value }))
-                }
-                placeholder={t("descriptionPlaceholder")}
-              />
-            </div>
-
-            {createError && (
-              <p className="text-destructive text-sm">{createError}</p>
-            )}
-
-            <Button type="submit" disabled={isCreating}>
-              {isCreating ? t("creating") : t("createSubmit")}
-            </Button>
-          </form>
-        </Card>
-      )}
+      {showCreateForm ? (
+        <CreateClubWizard
+          onCancel={() => setShowCreateForm(false)}
+          onSuccess={async () => {
+            setShowCreateForm(false);
+            await runSearch(activeFilters.name, activeFilters.location);
+          }}
+        />
+      ) : null}
 
       {clubs.length === 0 ? (
         <Card className="p-6 text-muted-foreground text-sm">
@@ -348,40 +177,89 @@ export const ClubsDirectoryClient: React.FC<ClubsDirectoryClientProps> = ({
             const locationParts = [club.city, club.state, club.country].filter(
               Boolean
             );
+            const coverStyle =
+              club.backgroundImageUrl
+                ? undefined
+                : { backgroundColor: club.backgroundColorHex || "#0f172a" };
+
             return (
               <Card
                 key={club.id}
-                className="flex flex-col justify-between p-6 border-border"
+                className={cn(
+                  "flex flex-col justify-between overflow-hidden border-border",
+                  club.tier === "SUPER" && "border-amber-400/50 shadow-md"
+                )}
               >
                 <div>
-                  <div className="flex justify-between items-center gap-2">
-                    <Badge variant="secondary">{club.status}</Badge>
-                    <span className="inline-flex items-center gap-1 text-muted-foreground text-xs">
-                      <Users className="w-3.5 h-3.5" />
-                      {t("membersCount", { count: club.memberCount })}
-                    </span>
+                  <div
+                    className="relative h-24 w-full bg-slate-900 bg-cover bg-center"
+                    style={coverStyle}
+                  >
+                    {club.backgroundImageUrl ? (
+                      <img
+                        src={club.backgroundImageUrl}
+                        alt={club.name}
+                        className="h-full w-full object-cover"
+                      />
+                    ) : null}
+                    {club.tier === "SUPER" ? (
+                      <Badge className="absolute right-3 top-3 gap-1 bg-amber-400 text-slate-950">
+                        <Sparkles className="h-3 w-3" />
+                        {t("tierBadgeSUPER")}
+                      </Badge>
+                    ) : null}
                   </div>
-                  <h2 className="mt-4 font-bold text-foreground text-xl">
-                    {club.name}
-                  </h2>
-                  <p className="flex items-center gap-1.5 mt-1 text-muted-foreground text-xs">
-                    <MapPin className="w-3.5 h-3.5 shrink-0" />
-                    <span>{locationParts.join(", ")}</span>
-                  </p>
-                  <p className="mt-3 text-muted-foreground text-sm line-clamp-3">
-                    {club.description}
-                  </p>
+
+                  <div className="p-6 pt-0">
+                    <div className="relative z-10 -mt-7 flex items-end justify-between gap-2">
+                      <div className="flex h-14 w-14 items-center justify-center overflow-hidden rounded-xl border-2 border-card bg-background shadow-sm">
+                        {club.logoUrl ? (
+                          <img
+                            src={club.logoUrl}
+                            alt={club.name}
+                            className="h-full w-full object-cover"
+                          />
+                        ) : (
+                          <span className="font-bold text-primary text-lg">
+                            {club.name.slice(0, 2).toUpperCase()}
+                          </span>
+                        )}
+                      </div>
+                      <span className="inline-flex items-center gap-1 text-muted-foreground text-xs pt-8">
+                        <Users className="w-3.5 h-3.5" />
+                        {club.maxMembers
+                          ? t("membersCapacity", {
+                              count: club.memberCount,
+                              max: club.maxMembers
+                            })
+                          : t("membersCount", { count: club.memberCount })}
+                      </span>
+                    </div>
+
+                    <h2 className="mt-4 font-bold text-foreground text-xl">
+                      {club.name}
+                    </h2>
+                    <p className="flex items-center gap-1.5 mt-1 text-muted-foreground text-xs">
+                      <MapPin className="w-3.5 h-3.5 shrink-0" />
+                      <span>{locationParts.join(", ")}</span>
+                    </p>
+                    <p className="mt-3 text-muted-foreground text-sm line-clamp-3">
+                      {club.description}
+                    </p>
+                  </div>
                 </div>
 
-                <Link
-                  href={`/clubs/${club.id}`}
-                  className={cn(
-                    buttonVariants({ variant: "outline" }),
-                    "mt-6 w-full"
-                  )}
-                >
-                  {t("viewDetails")}
-                </Link>
+                <div className="p-6 pt-0">
+                  <Link
+                    href={`/clubs/${club.id}`}
+                    className={cn(
+                      buttonVariants({ variant: "outline" }),
+                      "w-full"
+                    )}
+                  >
+                    {t("viewDetails")}
+                  </Link>
+                </div>
               </Card>
             );
           })}

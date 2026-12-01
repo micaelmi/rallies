@@ -66,7 +66,10 @@ export class ClubsController {
   };
 
   public getClubById = async (request: ClubIdRequest, reply: FastifyReply) => {
-    const result = await this.clubsService.getClubById(request.params.id);
+    const result = await this.clubsService.getClubById(request.params.id, {
+      userId: request.authUser?.userId,
+      role: request.authUser?.role
+    });
     return reply.status(200).send(result);
   };
 
@@ -94,6 +97,18 @@ export class ClubsController {
         role: request.authUser?.role
       }
     );
+
+    return reply.status(200).send(result);
+  };
+
+  public deactivateClub = async (
+    request: ClubIdRequest,
+    reply: FastifyReply
+  ) => {
+    const result = await this.clubsService.deactivateClub(request.params.id, {
+      userId: getAuthenticatedUserId(request),
+      role: request.authUser?.role
+    });
 
     return reply.status(200).send(result);
   };

@@ -59,6 +59,12 @@ enum ClubStatus {
   ARCHIVED
 }
 
+enum ClubTier {
+  FREE
+  STANDARD
+  SUPER
+}
+
 enum ClubMemberRole {
   OWNER
   ADMIN
@@ -266,12 +272,22 @@ model Club {
   email              String     @db.VarChar(320)
   phone              String?    @db.VarChar(30)
   instagramUrl       String?    @db.VarChar(2048)
+  otherContacts      String?
+  pricesDescription  String?
+  trainingTimes      String?
   country            String     @db.VarChar(120)
+  cep                String?    @db.VarChar(20)
   state              String?    @db.VarChar(120)
   city               String?    @db.VarChar(120)
   address            String     @db.VarChar(255)
+  addressComplement  String?    @db.VarChar(160)
   mapsUrl            String?    @db.VarChar(2048)
   maxMembers         Int?
+  tier               ClubTier   @default(FREE)
+  monthlyCoinCost    Int        @default(0)
+  lastBilledAt       DateTime?  @db.Timestamp(3)
+  nextBillingAt      DateTime?  @db.Timestamp(3)
+  billingCycleKey    String?    @db.VarChar(36)
   ownerId            String     @db.VarChar(191)
   status             ClubStatus @default(ACTIVE)
   createdAt          DateTime   @default(now()) @db.Timestamp(3)
@@ -288,6 +304,8 @@ model Club {
   @@index([city])
   @@index([country, city])
   @@index([status])
+  @@index([tier, status])
+  @@index([status, nextBillingAt])
 }
 
 model ClubMember {

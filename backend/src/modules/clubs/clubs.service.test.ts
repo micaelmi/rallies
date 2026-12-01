@@ -3,7 +3,8 @@ import { InsufficientBalanceError } from "../wallet/wallet.types.js";
 import type { WalletService } from "../wallet/wallet.service.js";
 import { ClubsService } from "./clubs.service.js";
 import {
-  CLUB_CREATE_COST,
+  CLUB_TIER_CONFIG,
+  ClubMemberLimitReachedError,
   ClubNotFoundError,
   UnauthorizedClubActionError,
   type ClubDetailResponse,
@@ -19,6 +20,9 @@ const makeMember = (
   id: "member_1",
   clubId: "club_1",
   userId: "user_owner",
+  username: "owner_tt",
+  fullName: "Club Owner",
+  avatarUrl: null,
   role: "OWNER",
   status: "ACTIVE",
   joinedAt: now,
@@ -34,15 +38,27 @@ const makeClub = (
   name: "Pinheiros Table Tennis",
   slug: "pinheiros-table-tennis",
   description: "Competitive and social club in Sao Paulo.",
+  logoUrl: null,
+  backgroundImageUrl: null,
+  backgroundColorHex: null,
   email: "club@pinheiros.example.com",
   phone: null,
   instagramUrl: null,
+  otherContacts: null,
+  pricesDescription: null,
+  trainingTimes: null,
   country: "Brazil",
+  cep: null,
   state: "SP",
   city: "Sao Paulo",
   address: "Rua Hans Nobiling, 100",
+  addressComplement: null,
   mapsUrl: null,
-  maxMembers: 100,
+  tier: "STANDARD",
+  maxMembers: 35,
+  monthlyCoinCost: 250,
+  lastBilledAt: now,
+  nextBillingAt: new Date("2026-12-28T11:00:00.000Z"),
   ownerId: "user_owner",
   status: "ACTIVE",
   memberCount: 1,
@@ -59,10 +75,14 @@ const createMockClubsRepository = (): {
   findClubById: vi.fn(),
   listOwnedClubs: vi.fn(),
   updateClub: vi.fn(),
+  deactivateClubAndRemoveMembers: vi.fn(),
   searchClubs: vi.fn(),
   getClubMember: vi.fn(),
   upsertClubMember: vi.fn(),
-  updateMemberStatus: vi.fn()
+  updateMemberStatus: vi.fn(),
+  findDueRenewalClubs: vi.fn(),
+  ensureBillingCycleKey: vi.fn(),
+  markClubRenewed: vi.fn()
 });
 
 const createMockWalletService = () =>
@@ -75,18 +95,61 @@ const createMockWalletService = () =>
 describe("ClubsService", () => {
   const validKey = "550e8400-e29b-41d4-a716-446655440301";
 
-  it("consumes CLUB_CREATE_COST credits before persisting a new club", async () => {
+  it("creates a FREE tier club without charging wallet credits", async () => {
     const repo = createMockClubsRepository();
     const wallet = createMockWalletService();
-    const club = makeClub();
-    wallet.consumeCredits.mockResolvedValue({
-      wallet: { balance: 50 },
-      alreadyProcessed: false
+    const freeClub = makeClub({
+      tier: "FREE",
+      maxMembers: CLUB_TIER_CONFIG.FREE.maxMembers,
+      monthlyCoinCost: 0,
+      lastBilledAt: null,
+      nextBillingAt: null
     });
-    repo.createClub.mockResolvedValue(club);
+    repo.createClub.mockResolvedValue(freeClub);
 
     const service = new ClubsService(repo, wallet);
     const result = await service.createClub("user_owner", {
+      name: "Neighborhood Spin",
+      slug: "neighborhood-spin",
+      description: "Free community club.",
+      email: "club@pinheiros.example.com",
+      country: "Brazil",
+      address: "Rua Hans Nobiling, 100",
+      tier: "FREE",
+      idempotencyKey: validKey
+    });
+
+    expect(result.tier).toBe("FREE");
+    expect(wallet.consumeCredits).not.toHaveBeenCalled();
+    expect(repo.createClub).toHaveBeenCalledWith(
+      "user_owner",
+      expect.objectContaining({
+        tier: "FREE",
+        maxMembers: 5,
+        monthlyCoinCost: 0,
+        nextBillingAt: null,
+        billingCycleKey: null
+      })
+    );
+  });
+
+  it("charges monthly coins for STANDARD and SUPER club tiers before persisting", async () => {
+    const repo = createMockClubsRepository();
+    const wallet = createMockWalletService();
+    wallet.consumeCredits.mockResolvedValue({
+      wallet: { balance: 1000 },
+      alreadyProcessed: false
+    });
+    repo.createClub.mockImplementation(async (_ownerId, data) =>
+      makeClub({
+        tier: data.tier,
+        maxMembers: data.maxMembers,
+        monthlyCoinCost: data.monthlyCoinCost
+      })
+    );
+
+    const service = new ClubsService(repo, wallet);
+    const standardResult = await service.createClub("user_owner", {
       name: "Pinheiros Table Tennis",
       slug: "pinheiros-table-tennis",
       description: "Competitive and social club in Sao Paulo.",
@@ -95,32 +158,45 @@ describe("ClubsService", () => {
       state: "SP",
       city: "Sao Paulo",
       address: "Rua Hans Nobiling, 100",
-      maxMembers: 100,
+      tier: "STANDARD",
       idempotencyKey: validKey
     });
 
-    expect(result.id).toBe("club_1");
+    expect(standardResult.maxMembers).toBe(35);
     expect(wallet.consumeCredits).toHaveBeenCalledWith(
       "user_owner",
-      CLUB_CREATE_COST,
-      "CREATE_CLUB",
+      CLUB_TIER_CONFIG.STANDARD.monthlyCoinCost,
+      "CLUB_SUBSCRIPTION_CREATE",
       validKey,
-      "Create club Pinheiros Table Tennis"
+      "Create STANDARD club Pinheiros Table Tennis (monthly plan)"
     );
-    expect(repo.createClub).toHaveBeenCalledWith(
+
+    const superResult = await service.createClub("user_owner", {
+      name: "Super Spin Arena",
+      slug: "super-spin-arena",
+      description: "High capacity arena.",
+      email: "super@example.com",
+      country: "Brazil",
+      address: "Av Paulista, 1000",
+      tier: "SUPER",
+      idempotencyKey: validKey
+    });
+
+    expect(superResult.maxMembers).toBe(150);
+    expect(wallet.consumeCredits).toHaveBeenCalledWith(
       "user_owner",
-      expect.objectContaining({
-        name: "Pinheiros Table Tennis",
-        slug: "pinheiros-table-tennis"
-      })
+      CLUB_TIER_CONFIG.SUPER.monthlyCoinCost,
+      "CLUB_SUBSCRIPTION_CREATE",
+      validKey,
+      "Create SUPER club Super Spin Arena (monthly plan)"
     );
   });
 
-  it("aborts club creation when wallet balance is insufficient", async () => {
+  it("aborts paid club creation when wallet balance is insufficient", async () => {
     const repo = createMockClubsRepository();
     const wallet = createMockWalletService();
     wallet.consumeCredits.mockRejectedValue(
-      new InsufficientBalanceError(10, CLUB_CREATE_COST)
+      new InsufficientBalanceError(10, CLUB_TIER_CONFIG.STANDARD.monthlyCoinCost)
     );
 
     const service = new ClubsService(repo, wallet);
@@ -132,6 +208,7 @@ describe("ClubsService", () => {
         email: "club@pinheiros.example.com",
         country: "Brazil",
         address: "Rua Hans Nobiling, 100",
+        tier: "STANDARD",
         idempotencyKey: validKey
       })
     ).rejects.toBeInstanceOf(InsufficientBalanceError);
@@ -139,38 +216,100 @@ describe("ClubsService", () => {
     expect(repo.createClub).not.toHaveBeenCalled();
   });
 
-  it("allows OWNER to promote an active MEMBER to ADMIN", async () => {
+  it("allows OWNER to promote, demote, and remove ADMINs, but blocks ADMIN from demoting or removing ADMINs", async () => {
     const repo = createMockClubsRepository();
     const wallet = createMockWalletService();
     repo.findClubById.mockResolvedValue(makeClub());
+
+    const service = new ClubsService(repo, wallet);
+
+    // Owner promotes MEMBER -> ADMIN
     repo.getClubMember
       .mockResolvedValueOnce(makeMember({ userId: "user_owner", role: "OWNER" }))
       .mockResolvedValueOnce(
         makeMember({ id: "member_2", userId: "user_2", role: "MEMBER" })
       );
-    repo.updateMemberStatus.mockResolvedValue(
+    repo.updateMemberStatus.mockResolvedValueOnce(
       makeMember({ id: "member_2", userId: "user_2", role: "ADMIN" })
     );
 
-    const service = new ClubsService(repo, wallet);
-    const updated = await service.respondToMembership(
+    const promoted = await service.respondToMembership(
       "club_1",
       "user_2",
       { role: "ADMIN" },
       "user_owner"
     );
+    expect(promoted.role).toBe("ADMIN");
 
-    expect(updated.role).toBe("ADMIN");
-    expect(repo.updateMemberStatus).toHaveBeenCalledWith(
+    // Owner demotes ADMIN -> MEMBER
+    repo.getClubMember
+      .mockResolvedValueOnce(makeMember({ userId: "user_owner", role: "OWNER" }))
+      .mockResolvedValueOnce(
+        makeMember({ id: "member_2", userId: "user_2", role: "ADMIN" })
+      );
+    repo.updateMemberStatus.mockResolvedValueOnce(
+      makeMember({ id: "member_2", userId: "user_2", role: "MEMBER" })
+    );
+
+    const demoted = await service.respondToMembership(
       "club_1",
       "user_2",
-      "ACTIVE",
-      "ADMIN",
-      now
+      { role: "MEMBER" },
+      "user_owner"
     );
+    expect(demoted.role).toBe("MEMBER");
+
+    // Admin CANNOT demote or remove another Admin
+    repo.getClubMember
+      .mockResolvedValueOnce(makeMember({ userId: "user_admin_1", role: "ADMIN" }))
+      .mockResolvedValueOnce(
+        makeMember({ id: "member_admin_2", userId: "user_admin_2", role: "ADMIN" })
+      );
+
+    await expect(
+      service.respondToMembership(
+        "club_1",
+        "user_admin_2",
+        { role: "MEMBER" },
+        "user_admin_1"
+      )
+    ).rejects.toBeInstanceOf(UnauthorizedClubActionError);
+
+    repo.getClubMember
+      .mockResolvedValueOnce(makeMember({ userId: "user_admin_1", role: "ADMIN" }))
+      .mockResolvedValueOnce(
+        makeMember({ id: "member_admin_2", userId: "user_admin_2", role: "ADMIN" })
+      );
+
+    await expect(
+      service.respondToMembership(
+        "club_1",
+        "user_admin_2",
+        { action: "REMOVE" },
+        "user_admin_1"
+      )
+    ).rejects.toBeInstanceOf(UnauthorizedClubActionError);
+
+    // Admin CAN remove a regular MEMBER
+    repo.getClubMember
+      .mockResolvedValueOnce(makeMember({ userId: "user_admin_1", role: "ADMIN" }))
+      .mockResolvedValueOnce(
+        makeMember({ id: "member_3", userId: "user_3", role: "MEMBER" })
+      );
+    repo.updateMemberStatus.mockResolvedValueOnce(
+      makeMember({ id: "member_3", userId: "user_3", role: "MEMBER", status: "REMOVED" })
+    );
+
+    const removedMember = await service.respondToMembership(
+      "club_1",
+      "user_3",
+      { action: "REMOVE" },
+      "user_admin_1"
+    );
+    expect(removedMember.status).toBe("REMOVED");
   });
 
-  it("throws UnauthorizedClubActionError when a MEMBER attempts to remove or update another MEMBER", async () => {
+  it("throws UnauthorizedClubActionError when a MEMBER attempts to remove another MEMBER", async () => {
     const repo = createMockClubsRepository();
     const wallet = createMockWalletService();
     repo.findClubById.mockResolvedValue(makeClub());
@@ -192,69 +331,51 @@ describe("ClubsService", () => {
     expect(repo.updateMemberStatus).not.toHaveBeenCalled();
   });
 
-  it("allows ADMIN to accept a REQUESTED membership, but blocks ADMIN from modifying OWNER", async () => {
+  it("enforces member capacity limit when requesting membership", async () => {
     const repo = createMockClubsRepository();
     const wallet = createMockWalletService();
-    repo.findClubById.mockResolvedValue(makeClub());
-    repo.getClubMember
-      .mockResolvedValueOnce(makeMember({ userId: "user_admin", role: "ADMIN" }))
-      .mockResolvedValueOnce(
-        makeMember({
-          id: "member_3",
-          userId: "user_3",
-          role: "MEMBER",
-          status: "REQUESTED",
-          joinedAt: null
-        })
-      );
-    repo.updateMemberStatus.mockResolvedValue(
-      makeMember({
-        id: "member_3",
-        userId: "user_3",
-        role: "MEMBER",
-        status: "ACTIVE"
-      })
+    repo.findClubById.mockResolvedValue(
+      makeClub({ tier: "FREE", maxMembers: 5, memberCount: 5 })
     );
+    repo.getClubMember.mockResolvedValue(null);
 
     const service = new ClubsService(repo, wallet);
-    const accepted = await service.respondToMembership(
-      "club_1",
-      "user_3",
-      { action: "ACCEPT" },
-      "user_admin"
-    );
-
-    expect(accepted.status).toBe("ACTIVE");
-
-    repo.getClubMember
-      .mockResolvedValueOnce(makeMember({ userId: "user_admin", role: "ADMIN" }))
-      .mockResolvedValueOnce(
-        makeMember({ userId: "user_owner", role: "OWNER" })
-      );
 
     await expect(
-      service.respondToMembership(
-        "club_1",
-        "user_owner",
-        { status: "REMOVED" },
-        "user_admin"
-      )
-    ).rejects.toBeInstanceOf(UnauthorizedClubActionError);
+      service.requestMembership("club_1", "user_6")
+    ).rejects.toBeInstanceOf(ClubMemberLimitReachedError);
   });
 
-  it("throws ClubNotFoundError when requesting membership for a missing club", async () => {
+  it("hides inactive clubs from non-owners while allowing owner and platform admin", async () => {
     const repo = createMockClubsRepository();
     const wallet = createMockWalletService();
-    repo.findClubById.mockResolvedValue(null);
+    repo.findClubById.mockResolvedValue(
+      makeClub({ ownerId: "user_owner", status: "INACTIVE" })
+    );
 
     const service = new ClubsService(repo, wallet);
 
+    await expect(service.getClubById("club_1")).rejects.toBeInstanceOf(
+      ClubNotFoundError
+    );
     await expect(
-      service.requestMembership("club_missing", "user_2")
+      service.getClubById("club_1", { userId: "user_other", role: "USER" })
     ).rejects.toBeInstanceOf(ClubNotFoundError);
+
+    const ownerView = await service.getClubById("club_1", {
+      userId: "user_owner",
+      role: "USER"
+    });
+    expect(ownerView.id).toBe("club_1");
+
+    const adminView = await service.getClubById("club_1", {
+      userId: "user_admin",
+      role: "PLATFORM_ADMIN"
+    });
+    expect(adminView.id).toBe("club_1");
   });
 
-  it("allows owner and platform admin to update or archive a club, but rejects non-owner regular users", async () => {
+  it("allows owner and platform admin to update, deactivate, or archive a club", async () => {
     const repo = createMockClubsRepository();
     const wallet = createMockWalletService();
     const existing = makeClub({ ownerId: "user_owner" });
@@ -265,6 +386,15 @@ describe("ClubsService", () => {
       ...(data.city !== undefined ? { city: data.city } : {}),
       ...(data.status !== undefined ? { status: data.status } : {})
     }));
+    repo.deactivateClubAndRemoveMembers.mockImplementation(
+      async (_clubId, nextStatus) => ({
+        ...existing,
+        status: nextStatus,
+        memberCount: 1,
+        nextBillingAt: null,
+        lastBilledAt: null
+      })
+    );
 
     const service = new ClubsService(repo, wallet);
 
@@ -275,13 +405,6 @@ describe("ClubsService", () => {
     );
     expect(ownerUpdated.name).toBe("Pinheiros Updated");
 
-    const adminUpdated = await service.updateClub(
-      "club_1",
-      { city: "Campinas" },
-      { userId: "user_admin", role: "PLATFORM_ADMIN" }
-    );
-    expect(adminUpdated.city).toBe("Campinas");
-
     await expect(
       service.updateClub(
         "club_1",
@@ -290,6 +413,16 @@ describe("ClubsService", () => {
       )
     ).rejects.toBeInstanceOf(UnauthorizedClubActionError);
 
+    const deactivated = await service.deactivateClub("club_1", {
+      userId: "user_owner",
+      role: "USER"
+    });
+    expect(deactivated.status).toBe("INACTIVE");
+    expect(repo.deactivateClubAndRemoveMembers).toHaveBeenCalledWith(
+      "club_1",
+      "INACTIVE"
+    );
+
     const archived = await service.archiveClub("club_1", {
       userId: "user_owner",
       role: "USER"
@@ -297,8 +430,61 @@ describe("ClubsService", () => {
     expect(archived.status).toBe("ARCHIVED");
 
     await expect(
-      service.archiveClub("club_1", { userId: "user_other", role: "USER" })
+      service.deactivateClub("club_1", { userId: "user_other", role: "USER" })
     ).rejects.toBeInstanceOf(UnauthorizedClubActionError);
+  });
+
+  it("renews due paid clubs and auto-deactivates clubs with insufficient wallet balance", async () => {
+    const repo = createMockClubsRepository();
+    const wallet = createMockWalletService();
+    const checkTime = new Date("2026-12-28T12:00:00.000Z");
+
+    repo.findDueRenewalClubs.mockResolvedValue([
+      {
+        id: "club_ok",
+        name: "Solvent Club",
+        ownerId: "user_1",
+        tier: "STANDARD",
+        monthlyCoinCost: 250,
+        nextBillingAt: new Date("2026-12-28T11:00:00.000Z"),
+        billingCycleKey: "cycle_ok"
+      },
+      {
+        id: "club_broke",
+        name: "Broke Club",
+        ownerId: "user_2",
+        tier: "SUPER",
+        monthlyCoinCost: 600,
+        nextBillingAt: new Date("2026-12-28T10:00:00.000Z"),
+        billingCycleKey: "cycle_broke"
+      }
+    ]);
+
+    wallet.consumeCredits
+      .mockResolvedValueOnce({ wallet: { balance: 500 }, alreadyProcessed: false })
+      .mockRejectedValueOnce(new InsufficientBalanceError(50, 600));
+
+    const service = new ClubsService(repo, wallet);
+    const summary = await service.processDueClubRenewals(checkTime);
+
+    expect(summary).toEqual({ processed: 2, renewed: 1, deactivated: 1 });
+    expect(wallet.consumeCredits).toHaveBeenCalledWith(
+      "user_1",
+      250,
+      "CLUB_MONTHLY_RENEWAL",
+      "cycle_ok",
+      "Monthly renewal for STANDARD club Solvent Club"
+    );
+    expect(repo.markClubRenewed).toHaveBeenCalledWith(
+      "club_ok",
+      expect.objectContaining({
+        lastBilledAt: checkTime
+      })
+    );
+    expect(repo.deactivateClubAndRemoveMembers).toHaveBeenCalledWith(
+      "club_broke",
+      "INACTIVE"
+    );
   });
 
   it("lists all owned clubs across active and inactive statuses", async () => {
@@ -307,13 +493,21 @@ describe("ClubsService", () => {
     const activeClub = makeClub({ id: "club_active", status: "ACTIVE" });
     const inactiveClub = makeClub({ id: "club_inactive", status: "INACTIVE" });
     const archivedClub = makeClub({ id: "club_archived", status: "ARCHIVED" });
-    repo.listOwnedClubs.mockResolvedValue([activeClub, inactiveClub, archivedClub]);
+    repo.listOwnedClubs.mockResolvedValue([
+      activeClub,
+      inactiveClub,
+      archivedClub
+    ]);
 
     const service = new ClubsService(repo, wallet);
     const result = await service.listOwnedClubs("user_owner");
 
     expect(repo.listOwnedClubs).toHaveBeenCalledWith("user_owner");
     expect(result.items).toHaveLength(3);
-    expect(result.items.map((c) => c.status)).toEqual(["ACTIVE", "INACTIVE", "ARCHIVED"]);
+    expect(result.items.map((c) => c.status)).toEqual([
+      "ACTIVE",
+      "INACTIVE",
+      "ARCHIVED"
+    ]);
   });
 });

@@ -3,14 +3,24 @@
 import React, { useEffect, useState, type FormEvent } from "react";
 import { useTranslations } from "next-intl";
 import {
+  AlertTriangle,
   Archive,
   ArrowLeft,
   CheckCircle2,
+  Clock,
+  Coins,
+  ExternalLink,
+  Globe,
+  Loader2,
+  Mail,
   MapPin,
   Pencil,
+  Phone,
+  PowerOff,
   Save,
-  Shield,
+  Sparkles,
   UserCheck,
+  UserMinus,
   UserPlus,
   Users,
   X
@@ -21,37 +31,26 @@ import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { dispatchWalletUpdated } from "@/components/wallet/wallet-balance-badge";
 import { getApiBaseUrl } from "@/lib/api/config";
 import { cn } from "@/lib/utils";
+import { ClubImageUpload } from "./club-image-upload";
+import { TrainingTimesEditor } from "./training-times-editor";
+import {
+  COVER_COLOR_PRESETS,
+  formatCepDisplay,
+  isBrazilCountry,
+  lookupViaCep,
+  normalizeCepDigits,
+  parseTrainingTimes,
+  serializeTrainingTimes,
+  type ClubDetailView,
+  type ClubMemberView,
+  type ClubTier,
+  type TrainingTimeEntry
+} from "./club-types";
 
-export type ClubMemberView = {
-  id: string;
-  clubId: string;
-  userId: string;
-  role: "OWNER" | "ADMIN" | "MEMBER";
-  status: "ACTIVE" | "INVITED" | "REQUESTED" | "REMOVED";
-  joinedAt: string | null;
-};
-
-export type ClubDetailView = {
-  id: string;
-  name: string;
-  slug: string;
-  description: string;
-  email: string;
-  phone: string | null;
-  instagramUrl: string | null;
-  country: string;
-  state: string | null;
-  city: string | null;
-  address: string;
-  mapsUrl: string | null;
-  maxMembers: number | null;
-  ownerId: string;
-  status: "ACTIVE" | "INACTIVE" | "ARCHIVED";
-  memberCount: number;
-  members: ClubMemberView[];
-};
+export type { ClubDetailView, ClubMemberView };
 
 type ClubDetailClientProps = {
   initialClub: ClubDetailView;
@@ -62,6 +61,15 @@ type IdentitySummary = {
   role?: "USER" | "PLATFORM_ADMIN";
 };
 
+type DetailTab = "overview" | "location" | "members";
+
+function getMemberInitials(fullName: string): string {
+  const parts = fullName.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "?";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
+
 export const ClubDetailClient: React.FC<ClubDetailClientProps> = ({
   initialClub
 }) => {
@@ -70,8 +78,11 @@ export const ClubDetailClient: React.FC<ClubDetailClientProps> = ({
   const getToken = useOptionalAuthToken();
 
   const [club, setClub] = useState<ClubDetailView>(initialClub);
+  const [activeTab, setActiveTab] = useState<DetailTab>("overview");
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
-  const [currentUserRole, setCurrentUserRole] = useState<"USER" | "PLATFORM_ADMIN" | null>(null);
+  const [currentUserRole, setCurrentUserRole] = useState<
+    "USER" | "PLATFORM_ADMIN" | null
+  >(null);
   const [isJoining, setIsJoining] = useState(false);
   const [updatingUserId, setUpdatingUserId] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -81,21 +92,53 @@ export const ClubDetailClient: React.FC<ClubDetailClientProps> = ({
   const [updateSuccess, setUpdateSuccess] = useState(false);
   const [updateError, setUpdateError] = useState<string | null>(null);
 
+  const [showDeactivateConfirm, setShowDeactivateConfirm] = useState(false);
+  const [isDeactivating, setIsDeactivating] = useState(false);
+
   const [showArchiveConfirm, setShowArchiveConfirm] = useState(false);
   const [isArchiving, setIsArchiving] = useState(false);
 
+  // Edit form fields
+  const [logoUrl, setLogoUrl] = useState(initialClub.logoUrl ?? "");
+  const [coverMode, setCoverMode] = useState<"image" | "color">(
+    initialClub.backgroundImageUrl || !initialClub.backgroundColorHex
+      ? "image"
+      : "color"
+  );
+  const [backgroundImageUrl, setBackgroundImageUrl] = useState(
+    initialClub.backgroundImageUrl ?? ""
+  );
+  const [backgroundColorHex, setBackgroundColorHex] = useState(
+    initialClub.backgroundColorHex ?? "#1d4ed8"
+  );
   const [name, setName] = useState(initialClub.name);
   const [email, setEmail] = useState(initialClub.email);
   const [phone, setPhone] = useState(initialClub.phone ?? "");
-  const [instagramUrl, setInstagramUrl] = useState(initialClub.instagramUrl ?? "");
+  const [instagramUrl, setInstagramUrl] = useState(
+    initialClub.instagramUrl ?? ""
+  );
+  const [otherContacts, setOtherContacts] = useState(
+    initialClub.otherContacts ?? ""
+  );
+  const [pricesDescription, setPricesDescription] = useState(
+    initialClub.pricesDescription ?? ""
+  );
+  const [trainingTimes, setTrainingTimes] = useState<TrainingTimeEntry[]>(
+    () => parseTrainingTimes(initialClub.trainingTimes).entries
+  );
   const [country, setCountry] = useState(initialClub.country);
+  const [cep, setCep] = useState(
+    initialClub.cep ? formatCepDisplay(initialClub.cep) : ""
+  );
+  const [cepLoading, setCepLoading] = useState(false);
   const [stateRegion, setStateRegion] = useState(initialClub.state ?? "");
   const [city, setCity] = useState(initialClub.city ?? "");
   const [address, setAddress] = useState(initialClub.address);
-  const [mapsUrl, setMapsUrl] = useState(initialClub.mapsUrl ?? "");
-  const [maxMembers, setMaxMembers] = useState(
-    initialClub.maxMembers ? String(initialClub.maxMembers) : ""
+  const [addressComplement, setAddressComplement] = useState(
+    initialClub.addressComplement ?? ""
   );
+  const [mapsUrl, setMapsUrl] = useState(initialClub.mapsUrl ?? "");
+  const [tier, setTier] = useState<ClubTier>(initialClub.tier ?? "FREE");
   const [description, setDescription] = useState(initialClub.description);
 
   useEffect(() => {
@@ -125,8 +168,25 @@ export const ClubDetailClient: React.FC<ClubDetailClientProps> = ({
     };
   }, [getToken]);
 
+  const syncWalletBadge = async (token: string | null) => {
+    const balanceRes = await fetch(`${getApiBaseUrl()}/wallet/balance`, {
+      headers: {
+        ...(token ? { Authorization: `Bearer ${token}` } : {})
+      },
+      cache: "no-store"
+    }).catch(() => null);
+    if (balanceRes?.ok) {
+      const balanceData = (await balanceRes.json()) as { balance: number };
+      dispatchWalletUpdated(balanceData.balance);
+    }
+  };
+
   const refreshClub = async () => {
+    const token = await getToken();
     const res = await fetch(`${getApiBaseUrl()}/clubs/${club.id}`, {
+      headers: {
+        ...(token ? { Authorization: `Bearer ${token}` } : {})
+      },
       cache: "no-store"
     });
     if (res.ok) {
@@ -159,6 +219,8 @@ export const ClubDetailClient: React.FC<ClubDetailClientProps> = ({
     myMembership?.status === "ACTIVE" &&
     (myMembership.role === "OWNER" || myMembership.role === "ADMIN");
 
+  const isClubOwner = myMembership?.role === "OWNER" || currentUserId === club.ownerId;
+
   const canEditOrArchive = Boolean(
     currentUserId &&
       (club.ownerId === currentUserId || currentUserRole === "PLATFORM_ADMIN")
@@ -189,7 +251,10 @@ export const ClubDetailClient: React.FC<ClubDetailClientProps> = ({
 
   const handleMemberUpdate = async (
     targetUserId: string,
-    payload: { action?: "ACCEPT" | "REJECT"; role?: "ADMIN" | "MEMBER" }
+    payload: {
+      action?: "ACCEPT" | "REJECT" | "REMOVE";
+      role?: "ADMIN" | "MEMBER";
+    }
   ) => {
     setUpdatingUserId(targetUserId);
     setErrorMessage(null);
@@ -218,6 +283,22 @@ export const ClubDetailClient: React.FC<ClubDetailClientProps> = ({
     }
   };
 
+  const handleEditCepChange = async (raw: string) => {
+    const formatted = formatCepDisplay(raw);
+    setCep(formatted);
+    const digits = normalizeCepDigits(raw);
+    if (digits.length === 8) {
+      setCepLoading(true);
+      const found = await lookupViaCep(digits);
+      setCepLoading(false);
+      if (found) {
+        if (found.state) setStateRegion(found.state);
+        if (found.city) setCity(found.city);
+        if (found.street && !address.trim()) setAddress(found.street);
+      }
+    }
+  };
+
   const handleUpdateClub = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setIsSavingEdit(true);
@@ -226,27 +307,51 @@ export const ClubDetailClient: React.FC<ClubDetailClientProps> = ({
 
     try {
       const token = await getToken();
-      const parsedMax = maxMembers.trim() ? Number.parseInt(maxMembers.trim(), 10) : null;
-      const res = await fetch(`${getApiBaseUrl()}/clubs/${encodeURIComponent(club.id)}`, {
-        method: "PATCH",
-        headers: {
-          "Content-Type": "application/json",
-          ...(token ? { Authorization: `Bearer ${token}` } : {})
-        },
-        body: JSON.stringify({
-          name: name.trim(),
-          email: email.trim(),
-          phone: phone.trim() ? phone.trim() : null,
-          instagramUrl: instagramUrl.trim() ? instagramUrl.trim() : null,
-          country: country.trim(),
-          state: stateRegion.trim() ? stateRegion.trim() : null,
-          city: city.trim() ? city.trim() : null,
-          address: address.trim(),
-          mapsUrl: mapsUrl.trim() ? mapsUrl.trim() : null,
-          maxMembers: Number.isFinite(parsedMax) && parsedMax ? parsedMax : null,
-          description: description.trim()
-        })
-      });
+      const res = await fetch(
+        `${getApiBaseUrl()}/clubs/${encodeURIComponent(club.id)}`,
+        {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            ...(token ? { Authorization: `Bearer ${token}` } : {})
+          },
+          body: JSON.stringify({
+            name: name.trim(),
+            logoUrl: logoUrl.trim() ? logoUrl.trim() : null,
+            backgroundImageUrl:
+              coverMode === "image" && backgroundImageUrl.trim()
+                ? backgroundImageUrl.trim()
+                : null,
+            backgroundColorHex:
+              coverMode === "color" && backgroundColorHex.trim()
+                ? backgroundColorHex.trim()
+                : null,
+            email: email.trim(),
+            phone: phone.trim() ? phone.trim() : null,
+            instagramUrl: instagramUrl.trim() ? instagramUrl.trim() : null,
+            otherContacts: otherContacts.trim() ? otherContacts.trim() : null,
+            pricesDescription: pricesDescription.trim()
+              ? pricesDescription.trim()
+              : null,
+            trainingTimes: serializeTrainingTimes(trainingTimes) || null,
+            country: country.trim(),
+            cep:
+              isBrazilCountry(country) && normalizeCepDigits(cep)
+                ? normalizeCepDigits(cep)
+                : null,
+            state: stateRegion.trim() ? stateRegion.trim() : null,
+            city: city.trim() ? city.trim() : null,
+            address: address.trim(),
+            addressComplement: addressComplement.trim()
+              ? addressComplement.trim()
+              : null,
+            mapsUrl: mapsUrl.trim() ? mapsUrl.trim() : null,
+            tier,
+            description: description.trim(),
+            idempotencyKey: crypto.randomUUID()
+          })
+        }
+      );
 
       if (!res.ok) {
         setUpdateError(t("updateError"));
@@ -257,10 +362,39 @@ export const ClubDetailClient: React.FC<ClubDetailClientProps> = ({
       setClub(updated);
       setShowEditForm(false);
       setUpdateSuccess(true);
+      await syncWalletBadge(token);
     } catch {
       setUpdateError(t("updateError"));
     } finally {
       setIsSavingEdit(false);
+    }
+  };
+
+  const handleDeactivateClub = async () => {
+    setIsDeactivating(true);
+    setErrorMessage(null);
+    try {
+      const token = await getToken();
+      const res = await fetch(
+        `${getApiBaseUrl()}/clubs/${encodeURIComponent(club.id)}/deactivate`,
+        {
+          method: "POST",
+          headers: {
+            ...(token ? { Authorization: `Bearer ${token}` } : {})
+          }
+        }
+      );
+      if (!res.ok) {
+        setErrorMessage(t("deactivateError"));
+        return;
+      }
+      const updated = (await res.json()) as ClubDetailView;
+      setClub(updated);
+      setShowDeactivateConfirm(false);
+    } catch {
+      setErrorMessage(t("deactivateError"));
+    } finally {
+      setIsDeactivating(false);
     }
   };
 
@@ -269,12 +403,15 @@ export const ClubDetailClient: React.FC<ClubDetailClientProps> = ({
     setErrorMessage(null);
     try {
       const token = await getToken();
-      const res = await fetch(`${getApiBaseUrl()}/clubs/${encodeURIComponent(club.id)}`, {
-        method: "DELETE",
-        headers: {
-          ...(token ? { Authorization: `Bearer ${token}` } : {})
+      const res = await fetch(
+        `${getApiBaseUrl()}/clubs/${encodeURIComponent(club.id)}`,
+        {
+          method: "DELETE",
+          headers: {
+            ...(token ? { Authorization: `Bearer ${token}` } : {})
+          }
         }
-      });
+      );
       if (!res.ok) {
         setErrorMessage(t("archiveError"));
         return;
@@ -288,13 +425,19 @@ export const ClubDetailClient: React.FC<ClubDetailClientProps> = ({
   };
 
   const locationParts = [club.city, club.state, club.country].filter(Boolean);
+  const coverStyle = club.backgroundImageUrl
+    ? undefined
+    : { backgroundColor: club.backgroundColorHex || "#0f172a" };
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link
           href="/clubs"
-          className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "gap-2")}
+          className={cn(
+            buttonVariants({ variant: "ghost", size: "sm" }),
+            "gap-2"
+          )}
         >
           <ArrowLeft className="w-4 h-4" />
           <span>{t("backToClubs")}</span>
@@ -313,9 +456,27 @@ export const ClubDetailClient: React.FC<ClubDetailClientProps> = ({
               data-testid="club-edit-toggle"
               className="gap-1.5"
             >
-              {showEditForm ? <X className="w-4 h-4" /> : <Pencil className="w-4 h-4" />}
+              {showEditForm ? (
+                <X className="w-4 h-4" />
+              ) : (
+                <Pencil className="w-4 h-4" />
+              )}
               <span>{showEditForm ? t("cancelAction") : t("editToggle")}</span>
             </Button>
+
+            {club.status === "ACTIVE" ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setShowDeactivateConfirm(true)}
+                data-testid="club-deactivate-btn"
+                className="gap-1.5 border-amber-500/40 text-amber-400 hover:bg-amber-500/10"
+              >
+                <PowerOff className="w-4 h-4" />
+                <span>{t("deactivateButton")}</span>
+              </Button>
+            ) : null}
 
             {club.status !== "ARCHIVED" ? (
               <Button
@@ -334,6 +495,13 @@ export const ClubDetailClient: React.FC<ClubDetailClientProps> = ({
         ) : null}
       </div>
 
+      {club.status === "INACTIVE" ? (
+        <div className="flex items-center gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-200">
+          <AlertTriangle className="h-4 w-4 shrink-0 text-amber-400" />
+          <span>{t("inactiveNotice")}</span>
+        </div>
+      ) : null}
+
       {updateSuccess ? (
         <p
           className="flex items-center gap-2 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-4 py-2 text-sm text-emerald-700 dark:text-emerald-300"
@@ -344,13 +512,52 @@ export const ClubDetailClient: React.FC<ClubDetailClientProps> = ({
         </p>
       ) : null}
 
+      {showDeactivateConfirm ? (
+        <Card
+          className="border-amber-500/40 bg-amber-500/5 p-5"
+          data-testid="club-deactivate-confirm-box"
+        >
+          <h2 className="font-semibold text-foreground">
+            {t("deactivateConfirmTitle")}
+          </h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {t("deactivateConfirmDescription")}
+          </p>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <Button
+              type="button"
+              variant="destructive"
+              size="sm"
+              disabled={isDeactivating}
+              onClick={() => void handleDeactivateClub()}
+              data-testid="club-deactivate-confirm-btn"
+            >
+              {isDeactivating ? t("deactivating") : t("deactivateConfirmAction")}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={isDeactivating}
+              onClick={() => setShowDeactivateConfirm(false)}
+            >
+              {t("cancelAction")}
+            </Button>
+          </div>
+        </Card>
+      ) : null}
+
       {showArchiveConfirm ? (
         <Card
           className="border-destructive/40 bg-destructive/5 p-5"
           data-testid="club-archive-confirm-box"
         >
-          <h2 className="font-semibold text-foreground">{t("archiveConfirmTitle")}</h2>
-          <p className="mt-1 text-sm text-muted-foreground">{t("archiveConfirmDescription")}</p>
+          <h2 className="font-semibold text-foreground">
+            {t("archiveConfirmTitle")}
+          </h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {t("archiveConfirmDescription")}
+          </p>
           <div className="mt-4 flex flex-wrap gap-2">
             <Button
               type="button"
@@ -378,13 +585,82 @@ export const ClubDetailClient: React.FC<ClubDetailClientProps> = ({
 
       {showEditForm ? (
         <Card className="p-6 sm:p-8">
-          <h2 className="font-semibold text-foreground text-xl">{t("editTitle")}</h2>
+          <h2 className="font-semibold text-foreground text-xl">
+            {t("editTitle")}
+          </h2>
           <form
             onSubmit={handleUpdateClub}
-            className="mt-4 space-y-4"
+            className="mt-4 space-y-5"
             data-testid="club-edit-form"
           >
             <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-1.5 sm:col-span-2">
+                <span className="text-sm font-medium">{t("logoLabel")}</span>
+                <ClubImageUpload
+                  endpoint="clubLogo"
+                  value={logoUrl}
+                  onChange={setLogoUrl}
+                  previewVariant="square"
+                />
+              </div>
+
+              <div className="space-y-2 sm:col-span-2">
+                <span className="text-sm font-medium">{t("coverLabel")}</span>
+                <div className="flex items-center gap-4 text-sm">
+                  <label className="inline-flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="radio"
+                      name="edit-cover-mode"
+                      checked={coverMode === "image"}
+                      onChange={() => setCoverMode("image")}
+                      className="accent-primary"
+                    />
+                    <span>{t("coverImageOption")}</span>
+                  </label>
+                  <label className="inline-flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="radio"
+                      name="edit-cover-mode"
+                      checked={coverMode === "color"}
+                      onChange={() => setCoverMode("color")}
+                      className="accent-primary"
+                    />
+                    <span>{t("coverColorOption")}</span>
+                  </label>
+                </div>
+                {coverMode === "image" ? (
+                  <ClubImageUpload
+                    endpoint="clubCover"
+                    value={backgroundImageUrl}
+                    onChange={setBackgroundImageUrl}
+                    previewVariant="banner"
+                  />
+                ) : (
+                  <div className="flex flex-wrap items-center gap-3 rounded-lg border border-input bg-background px-3 py-2">
+                    <input
+                      type="color"
+                      value={backgroundColorHex}
+                      onChange={(e) => setBackgroundColorHex(e.target.value)}
+                      className="h-8 w-10 cursor-pointer border-0 bg-transparent p-0"
+                    />
+                    {COVER_COLOR_PRESETS.map((preset) => (
+                      <button
+                        key={preset}
+                        type="button"
+                        onClick={() => setBackgroundColorHex(preset)}
+                        className={cn(
+                          "h-6 w-6 rounded-full border-2",
+                          backgroundColorHex.toLowerCase() === preset
+                            ? "border-white scale-110"
+                            : "border-transparent"
+                        )}
+                        style={{ backgroundColor: preset }}
+                      />
+                    ))}
+                  </div>
+                )}
+              </div>
+
               <label className="space-y-1.5">
                 <span className="text-sm font-medium">{t("nameLabel")}</span>
                 <Input
@@ -419,13 +695,39 @@ export const ClubDetailClient: React.FC<ClubDetailClientProps> = ({
               </label>
 
               <label className="space-y-1.5">
-                <span className="text-sm font-medium">{t("instagramLabel")}</span>
+                <span className="text-sm font-medium">
+                  {t("instagramLabel")}
+                </span>
                 <Input
                   type="url"
                   value={instagramUrl}
                   onChange={(e) => setInstagramUrl(e.target.value)}
                   data-testid="club-edit-instagram"
                 />
+              </label>
+
+              <label className="space-y-1.5">
+                <span className="text-sm font-medium">
+                  {t("otherContactsLabel")}
+                </span>
+                <Input
+                  maxLength={1000}
+                  value={otherContacts}
+                  onChange={(e) => setOtherContacts(e.target.value)}
+                />
+              </label>
+
+              <label className="space-y-1.5">
+                <span className="text-sm font-medium">{t("tierLabel")}</span>
+                <select
+                  value={tier}
+                  onChange={(e) => setTier(e.target.value as ClubTier)}
+                  className="flex h-10 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm"
+                >
+                  <option value="FREE">{t("tierFreeSubtitle")}</option>
+                  <option value="STANDARD">{t("tierStandardSubtitle")}</option>
+                  <option value="SUPER">{t("tierSuperSubtitle")}</option>
+                </select>
               </label>
 
               <label className="space-y-1.5">
@@ -437,6 +739,22 @@ export const ClubDetailClient: React.FC<ClubDetailClientProps> = ({
                   data-testid="club-edit-country"
                 />
               </label>
+
+              {isBrazilCountry(country) ? (
+                <label className="space-y-1.5">
+                  <span className="text-sm font-medium">{t("cepLabel")}</span>
+                  <div className="relative">
+                    <Input
+                      value={cep}
+                      onChange={(e) => void handleEditCepChange(e.target.value)}
+                      maxLength={9}
+                    />
+                    {cepLoading ? (
+                      <Loader2 className="absolute right-3 top-3 h-4 w-4 animate-spin text-primary" />
+                    ) : null}
+                  </div>
+                </label>
+              ) : null}
 
               <label className="space-y-1.5">
                 <span className="text-sm font-medium">{t("stateLabel")}</span>
@@ -467,6 +785,16 @@ export const ClubDetailClient: React.FC<ClubDetailClientProps> = ({
               </label>
 
               <label className="space-y-1.5">
+                <span className="text-sm font-medium">
+                  {t("complementLabel")}
+                </span>
+                <Input
+                  value={addressComplement}
+                  onChange={(e) => setAddressComplement(e.target.value)}
+                />
+              </label>
+
+              <label className="space-y-1.5 sm:col-span-2">
                 <span className="text-sm font-medium">{t("mapsUrlLabel")}</span>
                 <Input
                   type="url"
@@ -475,22 +803,30 @@ export const ClubDetailClient: React.FC<ClubDetailClientProps> = ({
                   data-testid="club-edit-maps"
                 />
               </label>
-
-              <label className="space-y-1.5">
-                <span className="text-sm font-medium">{t("maxMembersLabel")}</span>
-                <Input
-                  type="number"
-                  min={1}
-                  max={10000}
-                  value={maxMembers}
-                  onChange={(e) => setMaxMembers(e.target.value)}
-                  data-testid="club-edit-max-members"
-                />
-              </label>
             </div>
 
             <label className="block space-y-1.5">
-              <span className="text-sm font-medium">{t("descriptionLabel")}</span>
+              <span className="text-sm font-medium">
+                {t("pricesDescriptionLabel")}
+              </span>
+              <textarea
+                rows={2}
+                maxLength={2000}
+                value={pricesDescription}
+                onChange={(e) => setPricesDescription(e.target.value)}
+                className="flex w-full rounded-lg border border-input bg-background px-3.5 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              />
+            </label>
+
+            <TrainingTimesEditor
+              entries={trainingTimes}
+              onChange={setTrainingTimes}
+            />
+
+            <label className="block space-y-1.5">
+              <span className="text-sm font-medium">
+                {t("descriptionLabel")}
+              </span>
               <textarea
                 required
                 rows={4}
@@ -529,127 +865,476 @@ export const ClubDetailClient: React.FC<ClubDetailClientProps> = ({
         </Card>
       ) : null}
 
-      <Card className="p-6 sm:p-8">
-        <div className="flex flex-wrap justify-between items-start gap-4">
-          <div className="space-y-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge variant="secondary">{getMyStatusLabel()}</Badge>
-              {club.status === "ARCHIVED" ? (
-                <Badge variant="destructive">{t("archivedBadge")}</Badge>
-              ) : null}
-              <span className="inline-flex items-center gap-1 text-muted-foreground text-sm">
-                <Users className="w-4 h-4" />
-                {t("membersCount", { count: club.memberCount })}
-              </span>
-            </div>
-            <h1 className="font-bold text-foreground text-3xl tracking-tight">
-              {club.name}
-            </h1>
-            <p className="flex items-center gap-1.5 text-muted-foreground text-sm">
-              <MapPin className="w-4 h-4 shrink-0" />
-              <span>
-                {club.address} — {locationParts.join(", ")}
-              </span>
-            </p>
-          </div>
-
-          {(!myMembership || myMembership.status === "REMOVED") && club.status === "ACTIVE" ? (
-            <Button
-              onClick={handleJoinRequest}
-              disabled={isJoining}
-              className="gap-2"
-            >
-              <UserPlus className="w-4 h-4" />
-              <span>{isJoining ? t("requestingJoin") : t("joinRequest")}</span>
-            </Button>
+      {/* Hero banner + header */}
+      <Card className="overflow-hidden">
+        <div
+          className="relative h-36 sm:h-48 w-full bg-slate-900 bg-cover bg-center"
+          style={coverStyle}
+        >
+          {club.backgroundImageUrl ? (
+            <img
+              src={club.backgroundImageUrl}
+              alt={club.name}
+              className="h-full w-full object-cover"
+            />
           ) : null}
         </div>
 
-        <p className="mt-6 text-foreground/90 text-sm leading-relaxed whitespace-pre-wrap">
-          {club.description}
-        </p>
-
-        {errorMessage && (
-          <p className="mt-4 text-destructive text-sm">{errorMessage}</p>
-        )}
-      </Card>
-
-      <Card className="p-6 sm:p-8">
-        <h2 className="font-semibold text-foreground text-xl">{t("roster")}</h2>
-        <div className="space-y-3 mt-4">
-          {club.members.map((member) => (
-            <div
-              key={member.id}
-              className="flex flex-wrap justify-between items-center gap-3 p-3 border border-border rounded-lg"
-            >
-              <div className="flex items-center gap-3">
-                <Shield className="w-4 h-4 text-primary shrink-0" />
-                <div>
-                  <p className="font-medium text-foreground text-sm">
-                    {member.userId}
-                  </p>
-                  <div className="flex items-center gap-2 mt-1">
-                    <Badge variant="outline">
-                      {t(`roles.${member.role}`)}
-                    </Badge>
-                    <Badge
-                      variant={
-                        member.status === "ACTIVE" ? "default" : "secondary"
-                      }
-                    >
-                      {t(`memberStatuses.${member.status}`)}
-                    </Badge>
-                  </div>
-                </div>
+        <div className="p-6 sm:p-8 pt-0">
+          <div className="flex flex-wrap justify-between items-start gap-4">
+            <div className="flex flex-wrap items-start gap-4">
+              <div className="relative z-10 -mt-10 sm:-mt-12 flex h-20 w-20 sm:h-24 sm:w-24 shrink-0 items-center justify-center overflow-hidden rounded-2xl border-4 border-card bg-background shadow-md">
+                {club.logoUrl ? (
+                  <img
+                    src={club.logoUrl}
+                    alt={club.name}
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  <span className="font-bold text-primary text-2xl">
+                    {club.name.slice(0, 2).toUpperCase()}
+                  </span>
+                )}
               </div>
 
-              {canManageRoster && member.userId !== currentUserId && (
+              <div className="space-y-1.5 pt-4">
                 <div className="flex flex-wrap items-center gap-2">
-                  {member.status === "REQUESTED" && (
-                    <>
-                      <Button
-                        size="sm"
-                        disabled={updatingUserId === member.userId}
-                        onClick={() =>
-                          handleMemberUpdate(member.userId, { action: "ACCEPT" })
-                        }
-                        className="gap-1.5"
-                      >
-                        <UserCheck className="w-3.5 h-3.5" />
-                        <span>{t("acceptMember")}</span>
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        disabled={updatingUserId === member.userId}
-                        onClick={() =>
-                          handleMemberUpdate(member.userId, { action: "REJECT" })
-                        }
-                      >
-                        {t("rejectMember")}
-                      </Button>
-                    </>
-                  )}
-                  {member.status === "ACTIVE" &&
-                    member.role === "MEMBER" &&
-                    myMembership?.role === "OWNER" && (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        disabled={updatingUserId === member.userId}
-                        onClick={() =>
-                          handleMemberUpdate(member.userId, { role: "ADMIN" })
-                        }
-                      >
-                        {t("promoteAdmin")}
-                      </Button>
+                  <Badge variant="secondary">{getMyStatusLabel()}</Badge>
+                  <Badge
+                    variant={club.tier === "SUPER" ? "default" : "outline"}
+                    className={cn(
+                      club.tier === "SUPER" && "gap-1 bg-amber-400 text-slate-950"
                     )}
+                  >
+                    {club.tier === "SUPER" ? (
+                      <Sparkles className="h-3 w-3" />
+                    ) : null}
+                    {t(`tierBadge${club.tier ?? "FREE"}`)}
+                  </Badge>
+                  {club.status === "INACTIVE" ? (
+                    <Badge variant="secondary">{t("inactiveBadge")}</Badge>
+                  ) : null}
+                  {club.status === "ARCHIVED" ? (
+                    <Badge variant="destructive">{t("archivedBadge")}</Badge>
+                  ) : null}
+                  <span className="inline-flex items-center gap-1 text-muted-foreground text-sm">
+                    <Users className="w-4 h-4" />
+                    {club.maxMembers
+                      ? t("membersCapacity", {
+                          count: club.memberCount,
+                          max: club.maxMembers
+                        })
+                      : t("membersCount", { count: club.memberCount })}
+                  </span>
                 </div>
-              )}
+                <h1 className="font-bold text-foreground text-2xl sm:text-3xl tracking-tight">
+                  {club.name}
+                </h1>
+                <p className="flex items-center gap-1.5 text-muted-foreground text-sm">
+                  <MapPin className="w-4 h-4 shrink-0" />
+                  <span>
+                    {club.address}
+                    {locationParts.length > 0
+                      ? ` — ${locationParts.join(", ")}`
+                      : ""}
+                  </span>
+                </p>
+              </div>
             </div>
-          ))}
+
+            {(!myMembership || myMembership.status === "REMOVED") &&
+            club.status === "ACTIVE" ? (
+              <Button
+                onClick={handleJoinRequest}
+                disabled={isJoining}
+                className="mt-4 gap-2"
+              >
+                <UserPlus className="w-4 h-4" />
+                <span>
+                  {isJoining ? t("requestingJoin") : t("joinRequest")}
+                </span>
+              </Button>
+            ) : null}
+          </div>
+
+          {errorMessage ? (
+            <p className="mt-4 text-destructive text-sm">{errorMessage}</p>
+          ) : null}
+
+          {/* Tabs */}
+          <div className="mt-6 flex flex-wrap gap-2 border-b border-border pb-3">
+            {(
+              [
+                { key: "overview", label: t("tabOverview") },
+                { key: "location", label: t("tabLocation") },
+                {
+                  key: "members",
+                  label: `${t("tabMembers")} (${club.members.length})`
+                }
+              ] as const
+            ).map((tab) => (
+              <Button
+                key={tab.key}
+                type="button"
+                variant={activeTab === tab.key ? "default" : "ghost"}
+                size="sm"
+                onClick={() => setActiveTab(tab.key)}
+                data-testid={`club-tab-${tab.key}`}
+              >
+                {tab.label}
+              </Button>
+            ))}
+          </div>
         </div>
       </Card>
+
+      {activeTab === "overview" ? (
+        <div className="grid gap-6 md:grid-cols-[2fr_1fr]">
+          <Card className="space-y-6 p-6 sm:p-8">
+            <div>
+              <h2 className="font-semibold text-foreground text-lg">
+                {t("tabOverview")}
+              </h2>
+              <p className="mt-3 text-foreground/90 text-sm leading-relaxed whitespace-pre-wrap">
+                {club.description}
+              </p>
+            </div>
+
+            {club.pricesDescription ? (
+              <div className="border-t border-border pt-5">
+                <h3 className="flex items-center gap-2 font-semibold text-foreground text-base">
+                  <Coins className="h-4 w-4 text-primary" />
+                  <span>{t("pricesSectionTitle")}</span>
+                </h3>
+                <p className="mt-2 text-foreground/90 text-sm whitespace-pre-wrap">
+                  {club.pricesDescription}
+                </p>
+              </div>
+            ) : null}
+
+            {club.trainingTimes ? (() => {
+              const parsed = parseTrainingTimes(club.trainingTimes);
+              if (parsed.entries.length === 0 && parsed.fallbackLines.length === 0) {
+                return null;
+              }
+              return (
+                <div className="border-t border-border pt-5">
+                  <h3 className="flex items-center gap-2 font-semibold text-foreground text-base">
+                    <Clock className="h-4 w-4 text-primary" />
+                    <span>{t("trainingTimesSectionTitle")}</span>
+                  </h3>
+                  <div className="mt-3 space-y-2">
+                    {parsed.entries.map((entry, idx) => (
+                      <div
+                        key={idx}
+                        className="flex flex-wrap items-center gap-2.5 rounded-lg border border-border/70 bg-muted/20 px-3 py-2 text-sm"
+                      >
+                        <Badge variant="secondary">{t(`days.${entry.day}`)}</Badge>
+                        <span className="font-medium text-foreground">
+                          {entry.start} – {entry.end}
+                        </span>
+                        {entry.description ? (
+                          <span className="text-muted-foreground">
+                            · {entry.description}
+                          </span>
+                        ) : null}
+                      </div>
+                    ))}
+                    {parsed.fallbackLines.map((line, idx) => (
+                      <p key={`raw-${idx}`} className="text-foreground/90 text-sm">
+                        {line}
+                      </p>
+                    ))}
+                  </div>
+                </div>
+              );
+            })() : null}
+          </Card>
+
+          <Card className="space-y-4 p-6">
+            <h3 className="font-semibold text-foreground text-base">
+              {t("contactSectionTitle")}
+            </h3>
+            <div className="space-y-3 text-sm">
+              <div className="flex items-center gap-2.5 text-muted-foreground">
+                <Mail className="h-4 w-4 shrink-0 text-primary" />
+                <a
+                  href={`mailto:${club.email}`}
+                  className="truncate text-foreground hover:underline"
+                >
+                  {club.email}
+                </a>
+              </div>
+              {club.phone ? (
+                <div className="flex items-center gap-2.5 text-muted-foreground">
+                  <Phone className="h-4 w-4 shrink-0 text-primary" />
+                  <span className="text-foreground">{club.phone}</span>
+                </div>
+              ) : null}
+              {club.instagramUrl ? (
+                <div className="flex items-center gap-2.5 text-muted-foreground">
+                  <Globe className="h-4 w-4 shrink-0 text-primary" />
+                  <a
+                    href={club.instagramUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="truncate text-primary hover:underline"
+                  >
+                    {club.instagramUrl}
+                  </a>
+                </div>
+              ) : null}
+              {club.otherContacts ? (
+                <div className="rounded-lg border border-border/70 bg-muted/20 p-3">
+                  <p className="font-medium text-muted-foreground text-xs">
+                    {t("otherContactsLabel")}
+                  </p>
+                  <p className="mt-1 text-foreground text-xs whitespace-pre-wrap">
+                    {club.otherContacts}
+                  </p>
+                </div>
+              ) : null}
+            </div>
+          </Card>
+        </div>
+      ) : null}
+
+      {activeTab === "location" ? (
+        <Card className="space-y-4 p-6 sm:p-8">
+          <h2 className="font-semibold text-foreground text-xl">
+            {t("tabLocation")}
+          </h2>
+          <div className="grid gap-4 sm:grid-cols-2 text-sm">
+            <div>
+              <p className="text-muted-foreground text-xs">
+                {t("countryLabel")}
+              </p>
+              <p className="mt-0.5 font-medium text-foreground">
+                {club.country}
+              </p>
+            </div>
+            {club.cep ? (
+              <div>
+                <p className="text-muted-foreground text-xs">CEP</p>
+                <p className="mt-0.5 font-medium text-foreground">
+                  {formatCepDisplay(club.cep)}
+                </p>
+              </div>
+            ) : null}
+            {club.state ? (
+              <div>
+                <p className="text-muted-foreground text-xs">
+                  {t("stateLabel")}
+                </p>
+                <p className="mt-0.5 font-medium text-foreground">
+                  {club.state}
+                </p>
+              </div>
+            ) : null}
+            {club.city ? (
+              <div>
+                <p className="text-muted-foreground text-xs">
+                  {t("cityLabel")}
+                </p>
+                <p className="mt-0.5 font-medium text-foreground">
+                  {club.city}
+                </p>
+              </div>
+            ) : null}
+            <div className="sm:col-span-2">
+              <p className="text-muted-foreground text-xs">
+                {t("addressLabel")}
+              </p>
+              <p className="mt-0.5 font-medium text-foreground">
+                {club.address}
+                {club.addressComplement ? ` (${club.addressComplement})` : ""}
+              </p>
+            </div>
+          </div>
+
+          {club.mapsUrl ? (
+            <div className="pt-2">
+              <a
+                href={club.mapsUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={cn(
+                  buttonVariants({ variant: "outline", size: "sm" }),
+                  "gap-2"
+                )}
+              >
+                <MapPin className="h-4 w-4 text-primary" />
+                <span>{t("mapsOpenLink")}</span>
+                <ExternalLink className="h-3.5 w-3.5" />
+              </a>
+            </div>
+          ) : null}
+        </Card>
+      ) : null}
+
+      {activeTab === "members" ? (
+        <Card className="p-6 sm:p-8">
+          <h2 className="font-semibold text-foreground text-xl">
+            {t("roster")}
+          </h2>
+          <div className="space-y-3 mt-4">
+            {club.members.map((member) => {
+              const displayName = member.fullName || member.userId;
+              const isSelf = member.userId === currentUserId;
+              const canOwnerPromoteOrDemote =
+                isClubOwner &&
+                !isSelf &&
+                member.status === "ACTIVE" &&
+                member.role !== "OWNER";
+              const canRemoveMember =
+                canManageRoster &&
+                !isSelf &&
+                member.status === "ACTIVE" &&
+                member.role !== "OWNER" &&
+                (isClubOwner || member.role === "MEMBER");
+
+              return (
+                <div
+                  key={member.id}
+                  data-testid={`club-member-${member.userId}`}
+                  className="flex flex-wrap justify-between items-center gap-3 p-3.5 border border-border rounded-xl bg-background/40"
+                >
+                  <div className="flex items-center gap-3.5">
+                    {member.avatarUrl ? (
+                      <img
+                        src={member.avatarUrl}
+                        alt={displayName}
+                        className="h-11 w-11 shrink-0 rounded-full object-cover border border-border"
+                      />
+                    ) : (
+                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary/15 font-semibold text-primary text-xs border border-primary/30">
+                        {getMemberInitials(displayName)}
+                      </div>
+                    )}
+
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        {member.username ? (
+                          <Link
+                            href={`/profiles/${encodeURIComponent(member.username)}`}
+                            className="font-semibold text-foreground text-sm hover:text-primary hover:underline"
+                          >
+                            {displayName}
+                          </Link>
+                        ) : (
+                          <p className="font-semibold text-foreground text-sm">
+                            {displayName}
+                          </p>
+                        )}
+                        {member.username ? (
+                          <Link
+                            href={`/profiles/${encodeURIComponent(member.username)}`}
+                            className="text-muted-foreground text-xs hover:text-primary hover:underline"
+                          >
+                            @{member.username}
+                          </Link>
+                        ) : null}
+                      </div>
+
+                      <div className="flex items-center gap-2 mt-1.5">
+                        <Badge variant="outline">
+                          {t(`roles.${member.role}`)}
+                        </Badge>
+                        <Badge
+                          variant={
+                            member.status === "ACTIVE" ? "default" : "secondary"
+                          }
+                        >
+                          {t(`memberStatuses.${member.status}`)}
+                        </Badge>
+                      </div>
+                    </div>
+                  </div>
+
+                  {canManageRoster && !isSelf && (
+                    <div className="flex flex-wrap items-center gap-2">
+                      {member.status === "REQUESTED" && (
+                        <>
+                          <Button
+                            size="sm"
+                            disabled={updatingUserId === member.userId}
+                            onClick={() =>
+                              handleMemberUpdate(member.userId, {
+                                action: "ACCEPT"
+                              })
+                            }
+                            className="gap-1.5"
+                          >
+                            <UserCheck className="w-3.5 h-3.5" />
+                            <span>{t("acceptMember")}</span>
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={updatingUserId === member.userId}
+                            onClick={() =>
+                              handleMemberUpdate(member.userId, {
+                                action: "REJECT"
+                              })
+                            }
+                          >
+                            {t("rejectMember")}
+                          </Button>
+                        </>
+                      )}
+
+                      {canOwnerPromoteOrDemote && member.role === "MEMBER" && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={updatingUserId === member.userId}
+                          onClick={() =>
+                            handleMemberUpdate(member.userId, { role: "ADMIN" })
+                          }
+                        >
+                          {t("promoteAdmin")}
+                        </Button>
+                      )}
+
+                      {canOwnerPromoteOrDemote && member.role === "ADMIN" && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={updatingUserId === member.userId}
+                          onClick={() =>
+                            handleMemberUpdate(member.userId, {
+                              role: "MEMBER"
+                            })
+                          }
+                        >
+                          {t("demoteMember")}
+                        </Button>
+                      )}
+
+                      {canRemoveMember && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={updatingUserId === member.userId}
+                          onClick={() =>
+                            handleMemberUpdate(member.userId, {
+                              action: "REMOVE"
+                            })
+                          }
+                          className="gap-1.5 border-destructive/40 text-destructive hover:bg-destructive/10"
+                        >
+                          <UserMinus className="w-3.5 h-3.5" />
+                          <span>{t("removeMember")}</span>
+                        </Button>
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </Card>
+      ) : null}
     </div>
   );
 };

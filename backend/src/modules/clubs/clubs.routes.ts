@@ -6,6 +6,7 @@ import { PrismaClubsRepository } from "./clubs.repository.js";
 import {
   archiveClubRouteSchema,
   createClubRouteSchema,
+  deactivateClubRouteSchema,
   getClubByIdRouteSchema,
   joinClubRouteSchema,
   listOwnedClubsRouteSchema,
@@ -15,13 +16,17 @@ import {
 } from "./clubs.schemas.js";
 import { ClubsService } from "./clubs.service.js";
 
-export const registerClubsRoutes = async (
-  app: FastifyInstance
-): Promise<void> => {
+export const createClubsServiceForApp = (app: FastifyInstance): ClubsService => {
   const clubsRepository = new PrismaClubsRepository(app.prisma);
   const walletRepository = new PrismaWalletRepository(app.prisma);
   const walletService = new WalletService(walletRepository);
-  const clubsService = new ClubsService(clubsRepository, walletService);
+  return new ClubsService(clubsRepository, walletService);
+};
+
+export const registerClubsRoutes = async (
+  app: FastifyInstance
+): Promise<void> => {
+  const clubsService = createClubsServiceForApp(app);
   const clubsController = new ClubsController(clubsService);
 
   app.get(
@@ -41,9 +46,10 @@ export const registerClubsRoutes = async (
     clubsController.listOwnedClubs
   );
 
-  app.get(
+  app.get<{ Params: { id: string } }>(
     "/:id",
     {
+      preHandler: app.optionalAuth,
       schema: getClubByIdRouteSchema
     },
     clubsController.getClubById
@@ -66,6 +72,14 @@ export const registerClubsRoutes = async (
         schema: updateClubRouteSchema
       },
       clubsController.updateClub
+    );
+
+    protectedApp.post(
+      "/:id/deactivate",
+      {
+        schema: deactivateClubRouteSchema
+      },
+      clubsController.deactivateClub
     );
 
     protectedApp.delete(

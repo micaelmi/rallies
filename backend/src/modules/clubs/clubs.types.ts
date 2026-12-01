@@ -15,6 +15,18 @@ import type {
 export const CLUB_STATUSES = ["ACTIVE", "INACTIVE", "ARCHIVED"] as const;
 export type ClubStatus = (typeof CLUB_STATUSES)[number];
 
+export const CLUB_TIERS = ["FREE", "STANDARD", "SUPER"] as const;
+export type ClubTier = (typeof CLUB_TIERS)[number];
+
+export const CLUB_TIER_CONFIG: Record<
+  ClubTier,
+  { maxMembers: number; monthlyCoinCost: number; extraVisibility: boolean }
+> = {
+  FREE: { maxMembers: 5, monthlyCoinCost: 0, extraVisibility: false },
+  STANDARD: { maxMembers: 35, monthlyCoinCost: 250, extraVisibility: false },
+  SUPER: { maxMembers: 150, monthlyCoinCost: 600, extraVisibility: true }
+};
+
 export const CLUB_MEMBER_ROLES = ["OWNER", "ADMIN", "MEMBER"] as const;
 export type ClubMemberRole = (typeof CLUB_MEMBER_ROLES)[number];
 
@@ -26,10 +38,8 @@ export const CLUB_MEMBER_STATUSES = [
 ] as const;
 export type ClubMemberStatus = (typeof CLUB_MEMBER_STATUSES)[number];
 
-export const CLUB_MEMBERSHIP_ACTIONS = ["ACCEPT", "REJECT"] as const;
+export const CLUB_MEMBERSHIP_ACTIONS = ["ACCEPT", "REJECT", "REMOVE"] as const;
 export type ClubMembershipAction = (typeof CLUB_MEMBERSHIP_ACTIONS)[number];
-
-export const CLUB_CREATE_COST = 50;
 
 export class UnauthorizedClubActionError extends AppError {
   public constructor(details?: Record<string, unknown>) {
@@ -55,6 +65,18 @@ export class ClubNotFoundError extends AppError {
   }
 }
 
+export class ClubMemberLimitReachedError extends AppError {
+  public constructor(clubId: string, maxMembers: number) {
+    super({
+      code: "CLUB_MEMBER_LIMIT_REACHED",
+      messageKey: "errors.clubs.member_limit_reached",
+      statusCode: 409,
+      details: { clubId, maxMembers }
+    });
+    this.name = "ClubMemberLimitReachedError";
+  }
+}
+
 export type CreateClubInput = z.infer<typeof createClubRequestSchema>;
 export type SearchClubsFilters = z.infer<typeof searchClubsQuerySchema>;
 export type UpdateClubInput = z.infer<typeof updateClubBodySchema>;
@@ -68,9 +90,38 @@ export type OwnedClubsResponse = z.infer<typeof ownedClubsResponseSchema>;
 
 export type CreateClubPersistenceInput = Omit<
   CreateClubInput,
-  "idempotencyKey" | "slug"
+  "idempotencyKey" | "slug" | "tier"
 > & {
   slug: string;
+  tier: ClubTier;
+  maxMembers: number;
+  monthlyCoinCost: number;
+  lastBilledAt: Date | null;
+  nextBillingAt: Date | null;
+  billingCycleKey: string | null;
+};
+
+export type UpdateClubPersistenceInput = Omit<UpdateClubInput, "idempotencyKey"> & {
+  monthlyCoinCost?: number | undefined;
+  lastBilledAt?: Date | null | undefined;
+  nextBillingAt?: Date | null | undefined;
+  billingCycleKey?: string | null | undefined;
+};
+
+export type DueRenewalClubRecord = {
+  id: string;
+  name: string;
+  ownerId: string;
+  tier: ClubTier;
+  monthlyCoinCost: number;
+  nextBillingAt: Date | null;
+  billingCycleKey: string | null;
+};
+
+export type ProcessRenewalsResult = {
+  processed: number;
+  renewed: number;
+  deactivated: number;
 };
 
 export interface ClubsRepository {
@@ -82,7 +133,12 @@ export interface ClubsRepository {
   listOwnedClubs(ownerId: string): Promise<ClubDetailResponse[]>;
   updateClub(
     clubId: string,
-    data: UpdateClubInput
+    data: UpdateClubPersistenceInput
+  ): Promise<ClubDetailResponse>;
+  deactivateClubAndRemoveMembers(
+    clubId: string,
+    nextStatus: "INACTIVE" | "ARCHIVED",
+    extraData?: UpdateClubPersistenceInput
   ): Promise<ClubDetailResponse>;
   searchClubs(filters: SearchClubsFilters): Promise<SearchClubsResponse>;
   getClubMember(
@@ -103,4 +159,14 @@ export interface ClubsRepository {
     role: ClubMemberRole,
     joinedAt: Date | null
   ): Promise<ClubMemberView>;
+  findDueRenewalClubs(now: Date): Promise<DueRenewalClubRecord[]>;
+  ensureBillingCycleKey(clubId: string, billingCycleKey: string): Promise<void>;
+  markClubRenewed(
+    clubId: string,
+    params: {
+      lastBilledAt: Date;
+      nextBillingAt: Date;
+      billingCycleKey: string;
+    }
+  ): Promise<void>;
 }

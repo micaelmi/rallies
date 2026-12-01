@@ -5,7 +5,8 @@ import {
   CLUB_MEMBERSHIP_ACTIONS,
   CLUB_MEMBER_ROLES,
   CLUB_MEMBER_STATUSES,
-  CLUB_STATUSES
+  CLUB_STATUSES,
+  CLUB_TIERS
 } from "./clubs.types.js";
 
 export const clubAuthenticatedHeadersSchema = localeHeaderSchema.extend({
@@ -15,6 +16,7 @@ export const clubAuthenticatedHeadersSchema = localeHeaderSchema.extend({
 export const ClubMemberRoleEnum = z.enum(CLUB_MEMBER_ROLES);
 export const ClubMemberStatusEnum = z.enum(CLUB_MEMBER_STATUSES);
 export const ClubStatusEnum = z.enum(CLUB_STATUSES);
+export const ClubTierEnum = z.enum(CLUB_TIERS);
 
 export const createClubRequestSchema = z
   .object({
@@ -27,21 +29,23 @@ export const createClubRequestSchema = z
       .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
       .optional(),
     description: z.string().trim().min(1).max(4000),
+    logoUrl: z.url({ protocol: /^https?$/ }).max(2048).optional(),
+    backgroundImageUrl: z.url({ protocol: /^https?$/ }).max(2048).optional(),
+    backgroundColorHex: z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
     email: z.email().max(320),
     phone: z.string().trim().min(1).max(30).optional(),
-    instagramUrl: z
-      .url({ protocol: /^https?$/ })
-      .max(2048)
-      .optional(),
+    instagramUrl: z.url({ protocol: /^https?$/ }).max(2048).optional(),
+    otherContacts: z.string().trim().max(1000).optional(),
+    pricesDescription: z.string().trim().max(2000).optional(),
+    trainingTimes: z.string().trim().max(4000).optional(),
     country: z.string().trim().min(1).max(120),
+    cep: z.string().trim().max(20).optional(),
     state: z.string().trim().min(1).max(120).optional(),
     city: z.string().trim().min(1).max(120).optional(),
     address: z.string().trim().min(1).max(255),
-    mapsUrl: z
-      .url({ protocol: /^https?$/ })
-      .max(2048)
-      .optional(),
-    maxMembers: z.number().int().positive().max(10000).optional(),
+    addressComplement: z.string().trim().max(160).optional(),
+    mapsUrl: z.url({ protocol: /^https?$/ }).max(2048).optional(),
+    tier: ClubTierEnum.default("FREE"),
     idempotencyKey: z.uuid({ version: "v4" })
   })
   .strict();
@@ -68,6 +72,17 @@ export const updateClubBodySchema = z
   .object({
     name: z.string().trim().min(2).max(120).optional(),
     description: z.string().trim().min(1).max(4000).optional(),
+    logoUrl: z.url({ protocol: /^https?$/ }).max(2048).nullable().optional(),
+    backgroundImageUrl: z
+      .url({ protocol: /^https?$/ })
+      .max(2048)
+      .nullable()
+      .optional(),
+    backgroundColorHex: z
+      .string()
+      .regex(/^#[0-9a-fA-F]{6}$/)
+      .nullable()
+      .optional(),
     email: z.email().max(320).optional(),
     phone: z.string().trim().min(1).max(30).nullable().optional(),
     instagramUrl: z
@@ -75,17 +90,24 @@ export const updateClubBodySchema = z
       .max(2048)
       .nullable()
       .optional(),
+    otherContacts: z.string().trim().max(1000).nullable().optional(),
+    pricesDescription: z.string().trim().max(2000).nullable().optional(),
+    trainingTimes: z.string().trim().max(4000).nullable().optional(),
     country: z.string().trim().min(1).max(120).optional(),
+    cep: z.string().trim().max(20).nullable().optional(),
     state: z.string().trim().min(1).max(120).nullable().optional(),
     city: z.string().trim().min(1).max(120).nullable().optional(),
     address: z.string().trim().min(1).max(255).optional(),
+    addressComplement: z.string().trim().max(160).nullable().optional(),
     mapsUrl: z
       .url({ protocol: /^https?$/ })
       .max(2048)
       .nullable()
       .optional(),
     maxMembers: z.number().int().positive().max(10000).nullable().optional(),
-    status: ClubStatusEnum.optional()
+    tier: ClubTierEnum.optional(),
+    status: ClubStatusEnum.optional(),
+    idempotencyKey: z.uuid({ version: "v4" }).optional()
   })
   .strict()
   .refine((value) => Object.keys(value).length > 0, {
@@ -113,6 +135,9 @@ export const clubMemberViewSchema = z.object({
   id: z.string(),
   clubId: z.string(),
   userId: z.string(),
+  username: z.string().nullable(),
+  fullName: z.string().nullable(),
+  avatarUrl: z.string().nullable(),
   role: ClubMemberRoleEnum,
   status: ClubMemberStatusEnum,
   joinedAt: z.date().nullable(),
@@ -125,12 +150,18 @@ export const clubSummarySchema = z.object({
   name: z.string(),
   slug: z.string(),
   description: z.string(),
+  logoUrl: z.string().nullable(),
+  backgroundImageUrl: z.string().nullable(),
+  backgroundColorHex: z.string().nullable(),
   country: z.string(),
   state: z.string().nullable(),
   city: z.string().nullable(),
   address: z.string(),
   ownerId: z.string(),
   status: ClubStatusEnum,
+  tier: ClubTierEnum,
+  maxMembers: z.number().int().positive().nullable(),
+  monthlyCoinCost: z.number().int().nonnegative(),
   memberCount: z.number().int().nonnegative(),
   createdAt: z.date(),
   updatedAt: z.date()
@@ -140,8 +171,14 @@ export const clubDetailResponseSchema = clubSummarySchema.extend({
   email: z.string(),
   phone: z.string().nullable(),
   instagramUrl: z.string().nullable(),
+  otherContacts: z.string().nullable(),
+  pricesDescription: z.string().nullable(),
+  trainingTimes: z.string().nullable(),
+  cep: z.string().nullable(),
+  addressComplement: z.string().nullable(),
   mapsUrl: z.string().nullable(),
-  maxMembers: z.number().int().positive().nullable(),
+  lastBilledAt: z.date().nullable(),
+  nextBillingAt: z.date().nullable(),
   members: z.array(clubMemberViewSchema)
 });
 
@@ -178,7 +215,8 @@ export const searchClubsRouteSchema = {
   tags: ["clubs"],
   headers: localeHeaderSchema,
   summary: "Search active clubs",
-  description: "Publicly discovers active table tennis clubs by name or location.",
+  description:
+    "Publicly discovers active table tennis clubs by name or location, giving SUPER tier clubs extra visibility.",
   querystring: searchClubsQuerySchema,
   response: {
     200: searchClubsResponseSchema,
@@ -189,9 +227,10 @@ export const searchClubsRouteSchema = {
 
 export const getClubByIdRouteSchema = {
   tags: ["clubs"],
-  headers: localeHeaderSchema,
-  summary: "Get club details and roster",
-  description: "Returns a club's public details and membership roster.",
+  headers: clubAuthenticatedHeadersSchema,
+  summary: "Get club details and members",
+  description:
+    "Returns club details and members. Inactive/archived clubs are visible only to the club owner or platform admin.",
   params: clubIdParamsSchema,
   response: {
     200: clubDetailResponseSchema,
@@ -205,7 +244,7 @@ export const createClubRouteSchema = {
   ...protectedClubsRouteBaseSchema,
   summary: "Create a new club",
   description:
-    "Consumes wallet credits idempotently and creates a new club owned by the authenticated user.",
+    "Consumes wallet credits according to the selected tier and creates a new club owned by the authenticated user.",
   body: createClubRequestSchema,
   response: {
     201: clubDetailResponseSchema,
@@ -219,7 +258,8 @@ export const createClubRouteSchema = {
 export const joinClubRouteSchema = {
   ...protectedClubsRouteBaseSchema,
   summary: "Request to join a club",
-  description: "Creates or re-opens a REQUESTED membership for the authenticated user.",
+  description:
+    "Creates or re-opens a REQUESTED membership for the authenticated user if the club has available slots.",
   params: clubIdParamsSchema,
   response: {
     200: clubMemberViewSchema,
@@ -233,9 +273,9 @@ export const joinClubRouteSchema = {
 
 export const updateClubMemberRouteSchema = {
   ...protectedClubsRouteBaseSchema,
-  summary: "Respond to a join request or update a club member's role/status",
+  summary: "Manage club member requests, roles, and removals",
   description:
-    "Allows club OWNER or ADMIN to accept/reject join requests or manage member roles.",
+    "Allows club OWNER or ADMIN to accept/reject requests, OWNER to promote/demote ADMINs, and OWNER/ADMIN to remove eligible members.",
   params: clubMemberParamsSchema,
   body: updateClubMemberBodySchema,
   response: {
@@ -244,14 +284,16 @@ export const updateClubMemberRouteSchema = {
     401: errorResponseSchema,
     403: errorResponseSchema,
     404: errorResponseSchema,
+    409: errorResponseSchema,
     500: errorResponseSchema
   }
 };
 
 export const updateClubRouteSchema = {
   ...protectedClubsRouteBaseSchema,
-  summary: "Update club details",
-  description: "Allows the club creator/owner or a platform admin to update club fields.",
+  summary: "Update club details, tier, or status",
+  description:
+    "Allows the club owner or a platform admin to update club fields, change tier, or deactivate/reactivate.",
   params: clubIdParamsSchema,
   body: updateClubBodySchema,
   response: {
@@ -265,10 +307,27 @@ export const updateClubRouteSchema = {
   }
 };
 
+export const deactivateClubRouteSchema = {
+  ...protectedClubsRouteBaseSchema,
+  summary: "Deactivate a club and remove non-owner members",
+  description:
+    "Sets club to INACTIVE, clears recurring billing, and removes all non-owner members.",
+  params: clubIdParamsSchema,
+  response: {
+    200: clubDetailResponseSchema,
+    400: errorResponseSchema,
+    401: errorResponseSchema,
+    403: errorResponseSchema,
+    404: errorResponseSchema,
+    500: errorResponseSchema
+  }
+};
+
 export const archiveClubRouteSchema = {
   ...protectedClubsRouteBaseSchema,
   summary: "Archive a club",
-  description: "Archives an existing club when requested by its owner or a platform admin.",
+  description:
+    "Archives an existing club, clears billing, and removes non-owner members when requested by its owner or a platform admin.",
   params: clubIdParamsSchema,
   response: {
     200: clubDetailResponseSchema,

@@ -2,6 +2,7 @@ import {
   ClubMemberRole as PrismaClubMemberRole,
   ClubMemberStatus as PrismaClubMemberStatus,
   ClubStatus as PrismaClubStatus,
+  ClubTier as PrismaClubTier,
   type Prisma,
   type PrismaClient
 } from "@prisma/client";
@@ -13,10 +14,12 @@ import type {
   ClubMemberView,
   ClubsRepository,
   ClubSummary,
+  ClubTier,
   CreateClubPersistenceInput,
+  DueRenewalClubRecord,
   SearchClubsFilters,
   SearchClubsResponse,
-  UpdateClubInput
+  UpdateClubPersistenceInput
 } from "./clubs.types.js";
 
 const memberSelect = {
@@ -27,7 +30,20 @@ const memberSelect = {
   status: true,
   joinedAt: true,
   createdAt: true,
-  updatedAt: true
+  updatedAt: true,
+  user: {
+    select: {
+      firstName: true,
+      lastName: true,
+      fullName: true,
+      avatarUrl: true,
+      profile: {
+        select: {
+          username: true
+        }
+      }
+    }
+  }
 } satisfies Prisma.ClubMemberSelect;
 
 const clubSelect = {
@@ -35,15 +51,27 @@ const clubSelect = {
   name: true,
   slug: true,
   description: true,
+  logoUrl: true,
+  backgroundImageUrl: true,
+  backgroundColorHex: true,
   email: true,
   phone: true,
   instagramUrl: true,
+  otherContacts: true,
+  pricesDescription: true,
+  trainingTimes: true,
   country: true,
+  cep: true,
   state: true,
   city: true,
   address: true,
+  addressComplement: true,
   mapsUrl: true,
   maxMembers: true,
+  tier: true,
+  monthlyCoinCost: true,
+  lastBilledAt: true,
+  nextBillingAt: true,
   ownerId: true,
   status: true,
   createdAt: true,
@@ -62,12 +90,18 @@ const clubSummarySelect = {
   name: true,
   slug: true,
   description: true,
+  logoUrl: true,
+  backgroundImageUrl: true,
+  backgroundColorHex: true,
   country: true,
   state: true,
   city: true,
   address: true,
   ownerId: true,
   status: true,
+  tier: true,
+  maxMembers: true,
+  monthlyCoinCost: true,
   createdAt: true,
   updatedAt: true,
   _count: {
@@ -79,12 +113,30 @@ const clubSummarySelect = {
   }
 } satisfies Prisma.ClubSelect;
 
+const resolveUserFullName = (user?: {
+  fullName: string | null;
+  firstName: string | null;
+  lastName: string | null;
+} | null): string | null => {
+  if (!user) return null;
+  const full = user.fullName?.trim();
+  if (full) return full;
+  const combined = [user.firstName?.trim(), user.lastName?.trim()]
+    .filter(Boolean)
+    .join(" ")
+    .trim();
+  return combined || null;
+};
+
 const toMemberView = (
   record: Prisma.ClubMemberGetPayload<{ select: typeof memberSelect }>
 ): ClubMemberView => ({
   id: record.id,
   clubId: record.clubId,
   userId: record.userId,
+  username: record.user?.profile?.username ?? null,
+  fullName: resolveUserFullName(record.user),
+  avatarUrl: record.user?.avatarUrl ?? null,
   role: record.role,
   status: record.status,
   joinedAt: record.joinedAt,
@@ -103,15 +155,27 @@ const toClubDetail = (
     name: record.name,
     slug: record.slug,
     description: record.description,
+    logoUrl: record.logoUrl ?? null,
+    backgroundImageUrl: record.backgroundImageUrl ?? null,
+    backgroundColorHex: record.backgroundColorHex ?? null,
     email: record.email,
     phone: record.phone,
     instagramUrl: record.instagramUrl,
+    otherContacts: record.otherContacts ?? null,
+    pricesDescription: record.pricesDescription ?? null,
+    trainingTimes: record.trainingTimes ?? null,
     country: record.country,
+    cep: record.cep ?? null,
     state: record.state,
     city: record.city,
     address: record.address,
+    addressComplement: record.addressComplement ?? null,
     mapsUrl: record.mapsUrl,
     maxMembers: record.maxMembers,
+    tier: (record.tier ?? "FREE") as ClubTier,
+    monthlyCoinCost: record.monthlyCoinCost ?? 0,
+    lastBilledAt: record.lastBilledAt ?? null,
+    nextBillingAt: record.nextBillingAt ?? null,
     ownerId: record.ownerId,
     status: record.status,
     memberCount,
@@ -128,16 +192,80 @@ const toClubSummary = (
   name: record.name,
   slug: record.slug,
   description: record.description,
+  logoUrl: record.logoUrl ?? null,
+  backgroundImageUrl: record.backgroundImageUrl ?? null,
+  backgroundColorHex: record.backgroundColorHex ?? null,
   country: record.country,
   state: record.state,
   city: record.city,
   address: record.address,
   ownerId: record.ownerId,
   status: record.status,
+  tier: (record.tier ?? "FREE") as ClubTier,
+  maxMembers: record.maxMembers ?? null,
+  monthlyCoinCost: record.monthlyCoinCost ?? 0,
   memberCount: record._count.members,
   createdAt: record.createdAt,
   updatedAt: record.updatedAt
 });
+
+const buildClubUpdateData = (
+  data: UpdateClubPersistenceInput
+): Prisma.ClubUpdateInput => {
+  const updateData: Prisma.ClubUpdateInput = {};
+
+  if (data.name !== undefined) updateData.name = data.name;
+  if (data.description !== undefined) updateData.description = data.description;
+  if (data.logoUrl !== undefined) updateData.logoUrl = data.logoUrl;
+  if (data.backgroundImageUrl !== undefined) {
+    updateData.backgroundImageUrl = data.backgroundImageUrl;
+  }
+  if (data.backgroundColorHex !== undefined) {
+    updateData.backgroundColorHex = data.backgroundColorHex;
+  }
+  if (data.email !== undefined) updateData.email = data.email;
+  if (data.phone !== undefined) updateData.phone = data.phone;
+  if (data.instagramUrl !== undefined) {
+    updateData.instagramUrl = data.instagramUrl;
+  }
+  if (data.otherContacts !== undefined) {
+    updateData.otherContacts = data.otherContacts;
+  }
+  if (data.pricesDescription !== undefined) {
+    updateData.pricesDescription = data.pricesDescription;
+  }
+  if (data.trainingTimes !== undefined) {
+    updateData.trainingTimes = data.trainingTimes;
+  }
+  if (data.country !== undefined) updateData.country = data.country;
+  if (data.cep !== undefined) updateData.cep = data.cep;
+  if (data.state !== undefined) updateData.state = data.state;
+  if (data.city !== undefined) updateData.city = data.city;
+  if (data.address !== undefined) updateData.address = data.address;
+  if (data.addressComplement !== undefined) {
+    updateData.addressComplement = data.addressComplement;
+  }
+  if (data.mapsUrl !== undefined) updateData.mapsUrl = data.mapsUrl;
+  if (data.maxMembers !== undefined) updateData.maxMembers = data.maxMembers;
+  if (data.tier !== undefined) updateData.tier = data.tier as PrismaClubTier;
+  if (data.monthlyCoinCost !== undefined) {
+    updateData.monthlyCoinCost = data.monthlyCoinCost;
+  }
+  if (data.lastBilledAt !== undefined) {
+    updateData.lastBilledAt = data.lastBilledAt;
+  }
+  if (data.nextBillingAt !== undefined) {
+    updateData.nextBillingAt = data.nextBillingAt;
+  }
+  if (data.billingCycleKey !== undefined) {
+    updateData.billingCycleKey = data.billingCycleKey;
+  }
+  if (data.status !== undefined) {
+    updateData.status = data.status as PrismaClubStatus;
+  }
+
+  return updateData;
+};
 
 export class PrismaClubsRepository implements ClubsRepository {
   public constructor(private readonly prisma: PrismaClient) {}
@@ -153,15 +281,28 @@ export class PrismaClubsRepository implements ClubsRepository {
             name: data.name,
             slug: data.slug,
             description: data.description,
+            logoUrl: data.logoUrl ?? null,
+            backgroundImageUrl: data.backgroundImageUrl ?? null,
+            backgroundColorHex: data.backgroundColorHex ?? null,
             email: data.email,
             phone: data.phone ?? null,
             instagramUrl: data.instagramUrl ?? null,
+            otherContacts: data.otherContacts ?? null,
+            pricesDescription: data.pricesDescription ?? null,
+            trainingTimes: data.trainingTimes ?? null,
             country: data.country,
+            cep: data.cep ?? null,
             state: data.state ?? null,
             city: data.city ?? null,
             address: data.address,
+            addressComplement: data.addressComplement ?? null,
             mapsUrl: data.mapsUrl ?? null,
-            maxMembers: data.maxMembers ?? null,
+            maxMembers: data.maxMembers,
+            tier: data.tier as PrismaClubTier,
+            monthlyCoinCost: data.monthlyCoinCost,
+            lastBilledAt: data.lastBilledAt,
+            nextBillingAt: data.nextBillingAt,
+            billingCycleKey: data.billingCycleKey,
             ownerId,
             status: PrismaClubStatus.ACTIVE,
             members: {
@@ -235,7 +376,7 @@ export class PrismaClubsRepository implements ClubsRepository {
     const [rows, total] = await Promise.all([
       this.prisma.club.findMany({
         where,
-        orderBy: [{ createdAt: "desc" }],
+        orderBy: [{ tier: "desc" }, { createdAt: "desc" }],
         skip,
         take: filters.limit,
         select: clubSummarySelect
@@ -326,29 +467,12 @@ export class PrismaClubsRepository implements ClubsRepository {
 
   public async updateClub(
     clubId: string,
-    data: UpdateClubInput
+    data: UpdateClubPersistenceInput
   ): Promise<ClubDetailResponse> {
     try {
-      const updateData: Prisma.ClubUpdateInput = {};
-
-      if (data.name !== undefined) updateData.name = data.name;
-      if (data.description !== undefined) updateData.description = data.description;
-      if (data.email !== undefined) updateData.email = data.email;
-      if (data.phone !== undefined) updateData.phone = data.phone;
-      if (data.instagramUrl !== undefined) updateData.instagramUrl = data.instagramUrl;
-      if (data.country !== undefined) updateData.country = data.country;
-      if (data.state !== undefined) updateData.state = data.state;
-      if (data.city !== undefined) updateData.city = data.city;
-      if (data.address !== undefined) updateData.address = data.address;
-      if (data.mapsUrl !== undefined) updateData.mapsUrl = data.mapsUrl;
-      if (data.maxMembers !== undefined) updateData.maxMembers = data.maxMembers;
-      if (data.status !== undefined) {
-        updateData.status = data.status as PrismaClubStatus;
-      }
-
       const updated = await this.prisma.club.update({
         where: { id: clubId },
-        data: updateData,
+        data: buildClubUpdateData(data),
         select: clubSelect
       });
 
@@ -356,5 +480,107 @@ export class PrismaClubsRepository implements ClubsRepository {
     } catch (error) {
       return mapPrismaError(error);
     }
+  }
+
+  public async deactivateClubAndRemoveMembers(
+    clubId: string,
+    nextStatus: "INACTIVE" | "ARCHIVED",
+    extraData?: UpdateClubPersistenceInput
+  ): Promise<ClubDetailResponse> {
+    try {
+      const updated = await this.prisma.$transaction(async (tx) => {
+        await tx.clubMember.updateMany({
+          where: {
+            clubId,
+            role: { not: PrismaClubMemberRole.OWNER },
+            status: { not: PrismaClubMemberStatus.REMOVED }
+          },
+          data: {
+            status: PrismaClubMemberStatus.REMOVED,
+            role: PrismaClubMemberRole.MEMBER,
+            joinedAt: null
+          }
+        });
+
+        return tx.club.update({
+          where: { id: clubId },
+          data: {
+            ...(extraData ? buildClubUpdateData(extraData) : {}),
+            status: nextStatus as PrismaClubStatus,
+            nextBillingAt: null,
+            billingCycleKey: null
+          },
+          select: clubSelect
+        });
+      });
+
+      return toClubDetail(updated);
+    } catch (error) {
+      return mapPrismaError(error);
+    }
+  }
+
+  public async findDueRenewalClubs(
+    now: Date
+  ): Promise<DueRenewalClubRecord[]> {
+    const clubs = await this.prisma.club.findMany({
+      where: {
+        status: PrismaClubStatus.ACTIVE,
+        monthlyCoinCost: { gt: 0 },
+        nextBillingAt: { lte: now }
+      },
+      select: {
+        id: true,
+        name: true,
+        ownerId: true,
+        tier: true,
+        monthlyCoinCost: true,
+        nextBillingAt: true,
+        billingCycleKey: true
+      }
+    });
+
+    return clubs.map((club) => ({
+      id: club.id,
+      name: club.name,
+      ownerId: club.ownerId,
+      tier: club.tier as ClubTier,
+      monthlyCoinCost: club.monthlyCoinCost,
+      nextBillingAt: club.nextBillingAt,
+      billingCycleKey: club.billingCycleKey
+    }));
+  }
+
+  public async ensureBillingCycleKey(
+    clubId: string,
+    billingCycleKey: string
+  ): Promise<void> {
+    await this.prisma.club.updateMany({
+      where: {
+        id: clubId,
+        billingCycleKey: null
+      },
+      data: {
+        billingCycleKey
+      }
+    });
+  }
+
+  public async markClubRenewed(
+    clubId: string,
+    params: {
+      lastBilledAt: Date;
+      nextBillingAt: Date;
+      billingCycleKey: string;
+    }
+  ): Promise<void> {
+    await this.prisma.club.update({
+      where: { id: clubId },
+      data: {
+        lastBilledAt: params.lastBilledAt,
+        nextBillingAt: params.nextBillingAt,
+        billingCycleKey: params.billingCycleKey
+      }
+    });
   }
 }
