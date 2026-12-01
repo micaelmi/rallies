@@ -29,6 +29,7 @@ export const swaggerPlugin = fp(async (app) => {
         { name: "Admin", description: "Restricted platform administration, ticket triage, moderation, and audit log routes" },
         { name: "wallet", description: "Authenticated coin wallet and ledger history routes" },
         { name: "billing", description: "Stripe checkout and coin package catalog routes" },
+        { name: "uploads", description: "Authenticated media validation, image optimization, and object storage uploads" },
         { name: "webhooks", description: "Third-party provider webhook endpoints" }
       ],
       components: {

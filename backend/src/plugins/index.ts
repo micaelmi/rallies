@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import cors from "@fastify/cors";
 import helmet from "@fastify/helmet";
+import multipart from "@fastify/multipart";
 import sensible from "@fastify/sensible";
 import websocket from "@fastify/websocket";
 import rawBody from "fastify-raw-body";
@@ -42,6 +43,14 @@ export const registerPlugins = async (
     global: false,
     encoding: "utf8",
     runFirst: true
+  });
+
+  await app.register(multipart, {
+    limits: {
+      fileSize: 10 * 1024 * 1024,
+      files: 1,
+      fields: 5
+    }
   });
 
   await app.register(sensible);

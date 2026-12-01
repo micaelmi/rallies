@@ -3,8 +3,10 @@
 import React, { useRef, useState } from "react";
 import { ImageIcon, Loader2, Trash2, Upload } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { useOptionalAuthToken } from "@/components/shared/client-auth-token";
 import { Button } from "@/components/ui/button";
-import { useUploadThing } from "@/lib/uploadthing";
+import { getApiBaseUrl } from "@/lib/api/config";
+import { compressImageForUpload } from "@/lib/image-compression";
 import { cn } from "@/lib/utils";
 
 type ClubImageUploadProps = {
@@ -15,6 +17,14 @@ type ClubImageUploadProps = {
   previewVariant?: "square" | "banner";
 };
 
+const ENDPOINT_CONFIG: Record<
+  ClubImageUploadProps["endpoint"],
+  { purpose: "club_logo" | "club_cover"; maxWidthOrHeight: number }
+> = {
+  clubLogo: { purpose: "club_logo", maxWidthOrHeight: 1024 },
+  clubCover: { purpose: "club_cover", maxWidthOrHeight: 1920 }
+};
+
 export const ClubImageUpload: React.FC<ClubImageUploadProps> = ({
   endpoint,
   value,
@@ -23,23 +33,11 @@ export const ClubImageUpload: React.FC<ClubImageUploadProps> = ({
   previewVariant = "square"
 }) => {
   const t = useTranslations("clubs");
+  const getToken = useOptionalAuthToken();
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [selectedFileName, setSelectedFileName] = useState<string | null>(null);
+  const [isUploading, setIsUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
-
-  const { startUpload, isUploading } = useUploadThing(endpoint, {
-    onClientUploadComplete: (res) => {
-      const first = res[0];
-      const url = first?.ufsUrl ?? first?.serverData?.url;
-      if (url) {
-        onChange(url);
-        setUploadError(null);
-      }
-    },
-    onUploadError: () => {
-      setUploadError(t("uploadError"));
-    }
-  });
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -47,8 +45,47 @@ export const ClubImageUpload: React.FC<ClubImageUploadProps> = ({
 
     setSelectedFileName(file.name);
     setUploadError(null);
-    await startUpload([file]);
-    e.target.value = "";
+    setIsUploading(true);
+
+    try {
+      const config = ENDPOINT_CONFIG[endpoint];
+      const optimizedFile = await compressImageForUpload(file, {
+        maxWidthOrHeight: config.maxWidthOrHeight
+      });
+
+      const formData = new FormData();
+      formData.append("file", optimizedFile);
+
+      const token = await getToken();
+      const response = await fetch(
+        `${getApiBaseUrl()}/uploads/images?purpose=${encodeURIComponent(config.purpose)}`,
+        {
+          method: "POST",
+          headers: {
+            ...(token ? { Authorization: `Bearer ${token}` } : {})
+          },
+          body: formData
+        }
+      );
+
+      if (!response.ok) {
+        setUploadError(t("uploadError"));
+        return;
+      }
+
+      const payload = (await response.json()) as { url?: string };
+      if (!payload.url) {
+        setUploadError(t("uploadError"));
+        return;
+      }
+
+      onChange(payload.url);
+    } catch {
+      setUploadError(t("uploadError"));
+    } finally {
+      setIsUploading(false);
+      e.target.value = "";
+    }
   };
 
   return (

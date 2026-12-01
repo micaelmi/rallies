@@ -75,6 +75,7 @@ describe("OpenAPI & Swagger contract verification", () => {
     expect(declaredTags.has("identity")).toBe(true);
     expect(declaredTags.has("wallet")).toBe(true);
     expect(declaredTags.has("billing")).toBe(true);
+    expect(declaredTags.has("uploads")).toBe(true);
     expect(declaredTags.has("system")).toBe(true);
     expect(declaredTags.has("webhooks")).toBe(true);
 
@@ -125,6 +126,7 @@ describe("OpenAPI & Swagger contract verification", () => {
     expect(paths["/api/v1/scoreboard/history"]?.get).toBeDefined();
     expect(paths["/api/v1/support/tickets"]?.post).toBeDefined();
     expect(paths["/api/v1/support/tickets/my"]?.get).toBeDefined();
+    expect(paths["/api/v1/uploads/images"]?.post).toBeDefined();
     expect(paths["/api/v1/admin/tickets"]?.get).toBeDefined();
     expect(paths["/api/v1/admin/tickets/{id}"]?.put).toBeDefined();
     expect(paths["/api/v1/admin/moderate"]?.post).toBeDefined();

@@ -17,7 +17,8 @@ export const envSchema = z.object({
   STRIPE_WEBHOOK_SECRET: z.string().min(1).optional(),
   STRIPE_PRICE_ID_STARTER: z.string().min(1).optional(),
   STRIPE_PRICE_ID_PRO: z.string().min(1).optional(),
-  STRIPE_PRICE_ID_CLUB_PASS: z.string().min(1).optional()
+  STRIPE_PRICE_ID_CLUB_PASS: z.string().min(1).optional(),
+  UPLOADTHING_TOKEN: z.string().min(1).optional()
 });
 
 export type AppEnv = z.infer<typeof envSchema>;
