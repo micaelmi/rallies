@@ -29,28 +29,20 @@ const isClerkConfigured = Boolean(process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY)
 
 type ProfileMeHeaderProps = {
   profile: OwnProfileData;
-  initialClerkName?: string | null;
   initialClerkAvatarUrl?: string | null;
   coinsAwardedJustNow?: number;
 };
 
 type HeaderInnerProps = ProfileMeHeaderProps & {
-  clerkFullName: string | null;
   clerkAvatarUrl: string | null;
-  clerkFirstName: string | null;
-  clerkLastName: string | null;
   onOpenManageAccount?: () => void;
 };
 
 function ProfileMeHeaderInner({
   profile,
-  initialClerkName,
   initialClerkAvatarUrl,
   coinsAwardedJustNow = 0,
-  clerkFullName,
   clerkAvatarUrl,
-  clerkFirstName,
-  clerkLastName,
   onOpenManageAccount
 }: HeaderInnerProps) {
   const t = useTranslations("profiles.me");
@@ -60,41 +52,31 @@ function ProfileMeHeaderInner({
   const tApp = useTranslations("appHome");
   const getToken = useOptionalAuthToken();
 
-  const [syncedName, setSyncedName] = useState<string | null>(
-    clerkFullName ?? initialClerkName ?? profile.fullName
-  );
   const [syncedAvatar, setSyncedAvatar] = useState<string | null>(
     clerkAvatarUrl ?? initialClerkAvatarUrl ?? profile.avatarUrl
   );
-  const lastSyncFingerprintRef = useRef<string>("");
+  const lastSyncAvatarRef = useRef<string>("");
 
   useEffect(() => {
-    const nextName = clerkFullName ?? initialClerkName ?? profile.fullName ?? null;
     const nextAvatar = clerkAvatarUrl ?? initialClerkAvatarUrl ?? profile.avatarUrl ?? null;
 
-    setSyncedName(nextName);
     setSyncedAvatar(nextAvatar);
 
-    if (!isClerkConfigured) {
+    if (!isClerkConfigured || !nextAvatar) {
       return;
     }
 
-    if (!nextName && !nextAvatar) {
-      return;
-    }
-
-    const fingerprint = `${nextName ?? ""}::${nextAvatar ?? ""}`;
     if (
-      fingerprint === `${profile.fullName ?? ""}::${profile.avatarUrl ?? ""}` ||
-      fingerprint === lastSyncFingerprintRef.current
+      nextAvatar === (profile.avatarUrl ?? null) ||
+      nextAvatar === lastSyncAvatarRef.current
     ) {
       return;
     }
 
-    lastSyncFingerprintRef.current = fingerprint;
+    lastSyncAvatarRef.current = nextAvatar;
     let active = true;
 
-    async function syncClerkIdentity() {
+    async function syncClerkAvatar() {
       try {
         const token = await getToken();
         if (!token || !active) return;
@@ -106,9 +88,6 @@ function ProfileMeHeaderInner({
             Authorization: `Bearer ${token}`
           },
           body: JSON.stringify({
-            firstName: clerkFirstName ?? null,
-            lastName: clerkLastName ?? null,
-            fullName: nextName,
             avatarUrl: nextAvatar
           })
         });
@@ -117,28 +96,23 @@ function ProfileMeHeaderInner({
       }
     }
 
-    void syncClerkIdentity();
+    void syncClerkAvatar();
     return () => {
       active = false;
     };
   }, [
     clerkAvatarUrl,
-    clerkFirstName,
-    clerkFullName,
-    clerkLastName,
     getToken,
     initialClerkAvatarUrl,
-    initialClerkName,
-    profile.avatarUrl,
-    profile.fullName
+    profile.avatarUrl
   ]);
 
   const locationStr = [profile.city, profile.state, profile.country]
     .filter(Boolean)
     .join(", ");
 
-  const displayName = syncedName?.trim() || `@${profile.username}`;
-  const initials = (syncedName?.trim() || profile.username).charAt(0).toUpperCase();
+  const displayName = profile.fullName?.trim() || `@${profile.username}`;
+  const initials = (profile.fullName?.trim() || profile.username).charAt(0).toUpperCase();
   const missingFields = getMissingCompletionFields(profile);
   const missingFieldLabels: Record<string, string> = {
     username: tEdit("usernameLabel"),
@@ -316,10 +290,7 @@ function ClerkProfileMeHeader(props: ProfileMeHeaderProps) {
   return (
     <ProfileMeHeaderInner
       {...props}
-      clerkFullName={user?.fullName ?? null}
       clerkAvatarUrl={user?.imageUrl ?? null}
-      clerkFirstName={user?.firstName ?? null}
-      clerkLastName={user?.lastName ?? null}
       onOpenManageAccount={() => clerk.openUserProfile()}
     />
   );
@@ -333,10 +304,7 @@ export function ProfileMeHeader(props: ProfileMeHeaderProps) {
   return (
     <ProfileMeHeaderInner
       {...props}
-      clerkFullName={null}
       clerkAvatarUrl={null}
-      clerkFirstName={null}
-      clerkLastName={null}
     />
   );
 }

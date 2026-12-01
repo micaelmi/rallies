@@ -26,7 +26,21 @@ const createMockPrisma = () => {
     { id: string; clerkUserId: string; email: string }
   >();
 
-  const prisma = {
+  const findByEmail = (email: string) => {
+    for (const user of usersByClerkId.values()) {
+      if (user.email === email) return user;
+    }
+    return null;
+  };
+
+  const findById = (id: string) => {
+    for (const user of usersByClerkId.values()) {
+      if (user.id === id) return user;
+    }
+    return null;
+  };
+
+  const prisma: Record<string, unknown> = {
     user: {
       findUnique: async ({
         where
@@ -35,6 +49,14 @@ const createMockPrisma = () => {
       }) => {
         if (where.clerkUserId) {
           const user = usersByClerkId.get(where.clerkUserId);
+          return user ? { ...user, profile: null } : null;
+        }
+        if (where.email) {
+          const user = findByEmail(where.email);
+          return user ? { ...user, profile: null } : null;
+        }
+        if (where.id) {
+          const user = findById(where.id);
           return user ? { ...user, profile: null } : null;
         }
         return null;
@@ -54,9 +76,26 @@ const createMockPrisma = () => {
         };
         usersByClerkId.set(where.clerkUserId, stored);
         return stored;
+      },
+      delete: async ({ where }: { where: { id: string } }) => {
+        const existing = findById(where.id);
+        if (existing) {
+          usersByClerkId.delete(existing.clerkUserId);
+        }
+        return existing;
       }
+    },
+    club: {
+      deleteMany: async () => ({ count: 0 })
+    },
+    adminAuditLog: {
+      deleteMany: async () => ({ count: 0 })
     }
   };
+
+  prisma.$transaction = async (
+    cb: (tx: typeof prisma) => Promise<unknown>
+  ) => cb(prisma);
 
   return {
     prisma: prisma as unknown as PrismaClient,
@@ -230,6 +269,50 @@ describe("authPlugin", () => {
       role: "USER"
     });
     expect(fetchClerkUserEmail).toHaveBeenCalledWith("clerk_new");
+
+    await app.close();
+  });
+
+  it("reclaims orphaned user record with same email when previous Clerk account was deleted", async () => {
+    const db = createMockPrisma();
+    db.seed({
+      id: "stale_user_1",
+      clerkUserId: "clerk_deleted",
+      email: "reused@example.com"
+    });
+
+    const app = Fastify({ logger: false }).withTypeProvider<ZodTypeProvider>();
+    app.setValidatorCompiler(validatorCompiler);
+    app.setSerializerCompiler(serializerCompiler);
+    app.decorate("config", baseEnv);
+    app.decorate("prisma", db.prisma);
+
+    await app.register(localeContextPlugin);
+    await app.register(errorHandlerPlugin);
+    await app.register(authPlugin, {
+      verifyAuthToken: async () => ({ sub: "clerk_fresh" }),
+      fetchClerkUserEmail: async () => "reused@example.com",
+      verifyClerkUserExists: async (id) => id !== "clerk_deleted"
+    });
+    app.get(
+      "/protected",
+      { preHandler: [app.requireAuth] },
+      async (req) => req.authUser
+    );
+    await app.ready();
+
+    const res = await app.inject({
+      method: "GET",
+      url: "/protected",
+      headers: { authorization: "Bearer valid-reused-token" }
+    });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({
+      userId: "user_1",
+      clerkUserId: "clerk_fresh",
+      role: "USER"
+    });
 
     await app.close();
   });

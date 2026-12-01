@@ -619,4 +619,52 @@ describe("ProfilesService", () => {
       expect(repo.unfollowUser).toHaveBeenCalledWith("user_2", "user_1");
     });
   });
+
+  describe("fullName persistence", () => {
+    it("passes trimmed fullName on createProfile and updateOwnProfile", async () => {
+      const repo = createMockRepository();
+      repo.findUserById.mockResolvedValue({ userId: "user_1", hasProfile: false });
+      repo.findProfileByUsername.mockResolvedValue(null);
+      repo.createProfile.mockResolvedValue(
+        makeOwnProfile({ fullName: "Micael Silva" })
+      );
+
+      const service = new ProfilesService(repo);
+      await service.createProfile(
+        "user_1",
+        {
+          username: "micael_tt",
+          fullName: "  Micael Silva  ",
+          country: "Brazil"
+        },
+        "en"
+      );
+
+      expect(repo.createProfile).toHaveBeenCalledWith(
+        "user_1",
+        expect.objectContaining({
+          username: "micael_tt",
+          fullName: "Micael Silva"
+        })
+      );
+
+      repo.findOwnProfileByUserId.mockResolvedValue(
+        makeOwnProfile({ username: "micael_tt", fullName: "Micael Silva" })
+      );
+      repo.updateProfile.mockResolvedValue(
+        makeOwnProfile({ username: "micael_tt", fullName: "Micael Updated" })
+      );
+
+      await service.updateOwnProfile("user_1", {
+        fullName: "  Micael Updated  "
+      });
+
+      expect(repo.updateProfile).toHaveBeenCalledWith(
+        "user_1",
+        expect.objectContaining({
+          fullName: "Micael Updated"
+        })
+      );
+    });
+  });
 });

@@ -81,6 +81,7 @@ describe("OpenAPI & Swagger contract verification", () => {
     const paths = spec.paths ?? {};
     expect(paths["/api/v1/identity/me"]?.get).toBeDefined();
     expect(paths["/api/v1/identity/me/sync"]?.post).toBeDefined();
+    expect(paths["/api/v1/identity/reconcile-deleted"]?.post).toBeDefined();
     expect(paths["/api/v1/profiles"]?.get).toBeDefined();
     expect(paths["/api/v1/profiles"]?.post).toBeDefined();
     expect(paths["/api/v1/profiles/username-availability"]?.get).toBeDefined();
@@ -101,6 +102,7 @@ describe("OpenAPI & Swagger contract verification", () => {
       paths["/api/v1/clubs/"]?.post ?? paths["/api/v1/clubs"]?.post
     ).toBeDefined();
     expect(paths["/api/v1/clubs/{id}"]?.get).toBeDefined();
+    expect(paths["/api/v1/clubs/{id}/deactivate"]?.post).toBeDefined();
     expect(paths["/api/v1/clubs/{id}/join"]?.post).toBeDefined();
     expect(paths["/api/v1/clubs/{id}/members/{userId}"]?.put).toBeDefined();
     expect(

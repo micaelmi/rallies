@@ -1,10 +1,14 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { AppError } from "../../shared/errors/app-error.js";
-import type { IdentityService } from "./identity.service.js";
+import type {
+  IdentityService,
+  VerifyClerkUserExistsFn
+} from "./identity.service.js";
 import type {
   ClerkProfileFieldsUpdate,
   CreateIdentityProfileInput,
   IdentityProfileListQuery,
+  ReconcileDeletedClerkUserInput,
   SyncCurrentIdentityInput,
   UpdateIdentityProfileInput
 } from "./identity.types.js";
@@ -34,6 +38,10 @@ type SyncCurrentIdentityRequest = FastifyRequest<{
   Body: SyncCurrentIdentityInput;
 }>;
 
+type ReconcileDeletedClerkUserRequest = FastifyRequest<{
+  Body: ReconcileDeletedClerkUserInput;
+}>;
+
 export type FetchClerkProfileFieldsFn = (
   clerkUserId: string
 ) => Promise<ClerkProfileFieldsUpdate | null>;
@@ -41,7 +49,8 @@ export type FetchClerkProfileFieldsFn = (
 export class IdentityController {
   public constructor(
     private readonly identityService: IdentityService,
-    private readonly fetchClerkProfileFields?: FetchClerkProfileFieldsFn
+    private readonly fetchClerkProfileFields?: FetchClerkProfileFieldsFn,
+    private readonly verifyClerkUserExists?: VerifyClerkUserExistsFn
   ) {}
 
   public createProfile = async (
@@ -118,6 +127,17 @@ export class IdentityController {
       userId,
       request.body,
       this.fetchClerkProfileFields
+    );
+    return reply.status(200).send(result);
+  };
+
+  public reconcileDeletedClerkUser = async (
+    request: ReconcileDeletedClerkUserRequest,
+    reply: FastifyReply
+  ) => {
+    const result = await this.identityService.reconcileDeletedClerkUser(
+      request.body.clerkUserId,
+      this.verifyClerkUserExists
     );
     return reply.status(200).send(result);
   };

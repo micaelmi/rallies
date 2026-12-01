@@ -53,6 +53,7 @@ export type ProfileResultItem = {
 
 export type EditableProfileData = {
   username: string;
+  fullName?: string | null;
   city: string | null;
   state: string | null;
   country: string;

@@ -3,6 +3,7 @@ import type { z } from "zod";
 import type {
   createIdentityProfileBodySchema,
   identityProfileListQuerySchema,
+  reconcileDeletedClerkUserBodySchema,
   syncCurrentIdentityBodySchema,
   updateIdentityProfileBodySchema
 } from "./identity.schemas.js";
@@ -14,6 +15,10 @@ export type UpdateIdentityProfileInput = z.infer<typeof updateIdentityProfileBod
 export type IdentityProfileListQuery = z.infer<typeof identityProfileListQuerySchema>;
 
 export type SyncCurrentIdentityInput = z.infer<typeof syncCurrentIdentityBodySchema>;
+
+export type ReconcileDeletedClerkUserInput = z.infer<
+  typeof reconcileDeletedClerkUserBodySchema
+>;
 
 export type IdentityProfile = {
   userId: string;

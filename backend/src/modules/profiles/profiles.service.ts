@@ -172,6 +172,7 @@ export class ProfilesService {
     const created = await this.profilesRepository.createProfile(userId, {
       ...input,
       username: trimmedUsername,
+      fullName: trimOptional(input.fullName) ?? undefined,
       city: input.city ? input.city.trim() : undefined,
       state: input.state ? input.state.trim() : undefined,
       country: input.country.trim(),
@@ -224,6 +225,7 @@ export class ProfilesService {
       {
         ...input,
         username: trimmedUsername,
+        fullName: trimOptional(input.fullName),
         city: trimOptional(input.city),
         state: trimOptional(input.state),
         country: input.country !== undefined ? input.country.trim() : undefined,

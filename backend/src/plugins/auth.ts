@@ -4,8 +4,10 @@ import fp from "fastify-plugin";
 import { PrismaIdentityRepository } from "../modules/identity/identity.repository.js";
 import {
   IdentityService,
+  isClerkNotFoundError,
   normalizeClerkFullName,
-  type ClerkUserSyncProfile
+  type ClerkUserSyncProfile,
+  type VerifyClerkUserExistsFn
 } from "../modules/identity/identity.service.js";
 import { AppError } from "../shared/errors/app-error.js";
 
@@ -26,6 +28,7 @@ export type AuthPluginOptions = {
   verifyAuthToken?: VerifyAuthTokenFn;
   fetchClerkUserEmail?: FetchClerkUserEmailFn;
   fetchClerkUserProfile?: FetchClerkUserProfileFn;
+  verifyClerkUserExists?: VerifyClerkUserExistsFn;
 };
 
 const extractBearerToken = (
@@ -90,6 +93,23 @@ export const authPlugin = fp<AuthPluginOptions>(async (app, opts) => {
           };
         });
 
+  const verifyClerkUserExists: VerifyClerkUserExistsFn =
+    opts.verifyClerkUserExists ??
+    (async (clerkUserId: string) => {
+      const secretKey = app.config?.CLERK_SECRET_KEY;
+      if (!secretKey) {
+        return true;
+      }
+
+      try {
+        const clerk = createClerkClient({ secretKey });
+        await clerk.users.getUser(clerkUserId);
+        return true;
+      } catch (error) {
+        return !isClerkNotFoundError(error);
+      }
+    });
+
   const authenticateToken = async (token: string) => {
     const secretKey = app.config?.CLERK_SECRET_KEY;
     const jwtKey = app.config?.CLERK_JWT_KEY;
@@ -124,8 +144,10 @@ export const authPlugin = fp<AuthPluginOptions>(async (app, opts) => {
       });
     }
 
-    return identityService.getOrSyncUserByClerkId(clerkUserId, () =>
-      fetchClerkUserProfile(clerkUserId)
+    return identityService.getOrSyncUserByClerkId(
+      clerkUserId,
+      () => fetchClerkUserProfile(clerkUserId),
+      verifyClerkUserExists
     );
   };
 

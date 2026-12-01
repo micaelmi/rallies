@@ -9,11 +9,20 @@ import {
   getCurrentIdentityRouteSchema,
   getIdentityProfileRouteSchema,
   listIdentityProfilesRouteSchema,
+  reconcileDeletedClerkUserRouteSchema,
   syncCurrentIdentityRouteSchema,
   updateIdentityProfileRouteSchema
 } from "./identity.schemas.js";
-import { IdentityService, normalizeClerkFullName } from "./identity.service.js";
-import type { SyncCurrentIdentityInput } from "./identity.types.js";
+import {
+  IdentityService,
+  isClerkNotFoundError,
+  normalizeClerkFullName,
+  type VerifyClerkUserExistsFn
+} from "./identity.service.js";
+import type {
+  ReconcileDeletedClerkUserInput,
+  SyncCurrentIdentityInput
+} from "./identity.types.js";
 
 export const registerIdentityRoutes = async (
   app: FastifyInstance
@@ -36,9 +45,25 @@ export const registerIdentityRoutes = async (
         }
       : undefined;
 
+  const verifyClerkUserExists: VerifyClerkUserExistsFn | undefined =
+    app.config?.CLERK_SECRET_KEY
+      ? async (clerkUserId: string) => {
+          try {
+            const clerk = createClerkClient({
+              secretKey: app.config.CLERK_SECRET_KEY!
+            });
+            await clerk.users.getUser(clerkUserId);
+            return true;
+          } catch (error) {
+            return !isClerkNotFoundError(error);
+          }
+        }
+      : undefined;
+
   const identityController = new IdentityController(
     identityService,
-    fetchClerkProfileFields
+    fetchClerkProfileFields,
+    verifyClerkUserExists
   );
 
   app.get(
@@ -57,6 +82,15 @@ export const registerIdentityRoutes = async (
       schema: syncCurrentIdentityRouteSchema
     },
     identityController.syncCurrentUser
+  );
+
+  app.post<{ Body: ReconcileDeletedClerkUserInput }>(
+    "/reconcile-deleted",
+    {
+      schema: reconcileDeletedClerkUserRouteSchema,
+      config: { rateLimit: SENSITIVE_RATE_LIMIT }
+    },
+    identityController.reconcileDeletedClerkUser
   );
 
   app.post(

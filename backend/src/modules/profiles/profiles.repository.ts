@@ -481,31 +481,40 @@ export class PrismaProfilesRepository implements ProfilesRepository {
         : normalizeRatingsCreate(input.ratings);
       const resultsCreate = normalizeResultsCreate(input.bestResults);
 
-      const profile = await this.prisma.profile.create({
-        data: {
-          userId,
-          username: input.username,
-          city: input.city ?? null,
-          state: input.state ?? null,
-          country: input.country,
-          instagramUrl: input.instagramUrl ?? null,
-          description: input.description ?? null,
-          preferredLocale: input.preferredLocale,
-          status: input.status,
-          visibility: input.visibility,
-          gripStyle: input.gripStyle ?? null,
-          dominantHand: input.dominantHand ?? null,
-          playStyle: input.playStyle ?? null,
-          category: input.category ?? null,
-          hasNoRating: input.hasNoRating ?? false,
-          ...(ratingsCreate.length > 0
-            ? { ratings: { create: ratingsCreate } }
-            : {}),
-          ...(resultsCreate.length > 0
-            ? { bestResults: { create: resultsCreate } }
-            : {})
-        },
-        select: ownProfileSelect
+      const profile = await this.prisma.$transaction(async (tx) => {
+        if (input.fullName !== undefined) {
+          await tx.user.update({
+            where: { id: userId },
+            data: { fullName: input.fullName }
+          });
+        }
+
+        return tx.profile.create({
+          data: {
+            userId,
+            username: input.username,
+            city: input.city ?? null,
+            state: input.state ?? null,
+            country: input.country,
+            instagramUrl: input.instagramUrl ?? null,
+            description: input.description ?? null,
+            preferredLocale: input.preferredLocale,
+            status: input.status,
+            visibility: input.visibility,
+            gripStyle: input.gripStyle ?? null,
+            dominantHand: input.dominantHand ?? null,
+            playStyle: input.playStyle ?? null,
+            category: input.category ?? null,
+            hasNoRating: input.hasNoRating ?? false,
+            ...(ratingsCreate.length > 0
+              ? { ratings: { create: ratingsCreate } }
+              : {}),
+            ...(resultsCreate.length > 0
+              ? { bestResults: { create: resultsCreate } }
+              : {})
+          },
+          select: ownProfileSelect
+        });
       });
 
       return toOwnProfile(profile);
@@ -522,8 +531,9 @@ export class PrismaProfilesRepository implements ProfilesRepository {
       const shouldReplaceRatings =
         input.ratings !== undefined || input.hasNoRating === true;
       const shouldReplaceResults = input.bestResults !== undefined;
+      const shouldUpdateFullName = input.fullName !== undefined;
 
-      if (!shouldReplaceRatings && !shouldReplaceResults) {
+      if (!shouldReplaceRatings && !shouldReplaceResults && !shouldUpdateFullName) {
         const profile = await this.prisma.profile.update({
           where: { userId },
           data: buildProfileUpdateData(input),
@@ -534,6 +544,13 @@ export class PrismaProfilesRepository implements ProfilesRepository {
       }
 
       const profile = await this.prisma.$transaction(async (tx) => {
+        if (shouldUpdateFullName) {
+          await tx.user.update({
+            where: { id: userId },
+            data: { fullName: input.fullName ?? null }
+          });
+        }
+
         const updated = await tx.profile.update({
           where: { userId },
           data: buildProfileUpdateData(input),

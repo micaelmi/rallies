@@ -18,6 +18,32 @@ export type ClerkUserSyncProfile = {
   avatarUrl?: string | null | undefined;
 };
 
+export type VerifyClerkUserExistsFn = (clerkUserId: string) => Promise<boolean>;
+
+export const isClerkNotFoundError = (error: unknown): boolean => {
+  if (typeof error !== "object" || error === null) {
+    return false;
+  }
+
+  const record = error as {
+    status?: unknown;
+    errors?: Array<{ code?: unknown }>;
+  };
+
+  if (record.status === 404) {
+    return true;
+  }
+
+  if (
+    Array.isArray(record.errors) &&
+    record.errors.some((entry) => entry?.code === "resource_not_found")
+  ) {
+    return true;
+  }
+
+  return false;
+};
+
 export const normalizeClerkFullName = (
   firstName?: string | null,
   lastName?: string | null,
@@ -184,7 +210,8 @@ export class IdentityService {
 
   public async getOrSyncUserByClerkId(
     clerkUserId: string,
-    fetchClerkUser: () => Promise<string | ClerkUserSyncProfile | null>
+    fetchClerkUser: () => Promise<string | ClerkUserSyncProfile | null>,
+    verifyClerkUserExists?: VerifyClerkUserExistsFn
   ): Promise<{ userId: string; clerkUserId: string; role: "USER" | "PLATFORM_ADMIN" }> {
     const existingUser =
       await this.identityRepository.findUserByClerkUserId(clerkUserId);
@@ -230,6 +257,29 @@ export class IdentityService {
         messageKey: "errors.auth.user_resolution_failed",
         statusCode: 401
       });
+    }
+
+    // If a deleted Clerk account previously held this email (and webhook missed localhost), reclaim it safely
+    const existingByEmail = await this.identityRepository.findUserByEmail(email);
+    if (
+      existingByEmail &&
+      existingByEmail.clerkUserId !== clerkUserId &&
+      verifyClerkUserExists
+    ) {
+      let stillExistsInClerk = true;
+      try {
+        stillExistsInClerk = await verifyClerkUserExists(
+          existingByEmail.clerkUserId
+        );
+      } catch {
+        stillExistsInClerk = true;
+      }
+
+      if (!stillExistsInClerk) {
+        await this.identityRepository.deleteUserByClerkUserId(
+          existingByEmail.clerkUserId
+        );
+      }
     }
 
     const syncInput: ClerkSyncUserInput =
@@ -319,18 +369,27 @@ export class IdentityService {
       }
     }
 
-    const firstName =
-      clerkSnapshot?.firstName !== undefined
-        ? clerkSnapshot.firstName
-        : input?.firstName;
-    const lastName =
-      clerkSnapshot?.lastName !== undefined
-        ? clerkSnapshot.lastName
-        : input?.lastName;
-    const rawFullName =
-      clerkSnapshot?.fullName !== undefined
-        ? clerkSnapshot.fullName
-        : input?.fullName;
+    const hasExplicitNameInInput =
+      input?.firstName !== undefined ||
+      input?.lastName !== undefined ||
+      input?.fullName !== undefined;
+    const shouldSyncNameFromClerk = user.fullName == null;
+
+    const firstName = hasExplicitNameInInput
+      ? input?.firstName
+      : shouldSyncNameFromClerk
+        ? clerkSnapshot?.firstName
+        : undefined;
+    const lastName = hasExplicitNameInInput
+      ? input?.lastName
+      : shouldSyncNameFromClerk
+        ? clerkSnapshot?.lastName
+        : undefined;
+    const rawFullName = hasExplicitNameInInput
+      ? input?.fullName
+      : shouldSyncNameFromClerk
+        ? clerkSnapshot?.fullName
+        : undefined;
     const fullName =
       firstName !== undefined || lastName !== undefined || rawFullName !== undefined
         ? normalizeClerkFullName(firstName ?? null, lastName ?? null, rawFullName ?? null)
@@ -348,6 +407,32 @@ export class IdentityService {
     });
 
     return this.getCurrentUser(userId);
+  }
+
+  public async reconcileDeletedClerkUser(
+    clerkUserId: string,
+    verifyClerkUserExists?: VerifyClerkUserExistsFn
+  ): Promise<{ deleted: boolean }> {
+    const existingUser =
+      await this.identityRepository.findUserByClerkUserId(clerkUserId);
+
+    if (!existingUser || !verifyClerkUserExists) {
+      return { deleted: false };
+    }
+
+    let stillExists = true;
+    try {
+      stillExists = await verifyClerkUserExists(clerkUserId);
+    } catch {
+      stillExists = true;
+    }
+
+    if (stillExists) {
+      return { deleted: false };
+    }
+
+    await this.deleteUserSyncedFromClerk(clerkUserId);
+    return { deleted: true };
   }
 
   public async deleteUserSyncedFromClerk(clerkUserId: string) {

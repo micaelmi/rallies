@@ -80,6 +80,7 @@ export function ProfileEditForm({
   const getToken = useOptionalAuthToken();
 
   const [username, setUsername] = useState(initialProfile.username);
+  const [fullName, setFullName] = useState(initialProfile.fullName ?? "");
   const [usernameStatus, setUsernameStatus] =
     useState<UsernameAvailabilityStatus>("unchanged");
   const [visibility, setVisibility] = useState<ProfileVisibility>(
@@ -274,6 +275,7 @@ export function ProfileEditForm({
 
       const payload: Record<string, unknown> = {
         username: username.trim(),
+        fullName: fullName.trim() ? fullName.trim() : null,
         visibility,
         country: country.trim(),
         city: city.trim() ? city.trim() : null,
@@ -481,6 +483,19 @@ export function ProfileEditForm({
                   {t("usernameInvalid")}
                 </p>
               )}
+            </label>
+
+            <label className="space-y-1.5">
+              <span className="text-sm font-medium text-foreground">
+                {t("displayNameLabel")}
+              </span>
+              <Input
+                maxLength={240}
+                value={fullName}
+                onChange={(e) => setFullName(e.target.value)}
+                placeholder={t("displayNamePlaceholder")}
+                data-testid="profile-edit-display-name"
+              />
             </label>
 
             <label className="space-y-1.5">

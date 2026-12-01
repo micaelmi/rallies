@@ -465,8 +465,16 @@ export class PrismaIdentityRepository implements IdentityRepository {
   }
 
   public async deleteIdentity(userId: string): Promise<void> {
-    await this.prisma.user.delete({
-      where: { id: userId }
+    await this.prisma.$transaction(async (tx) => {
+      await tx.club.deleteMany({
+        where: { ownerId: userId }
+      });
+      await tx.adminAuditLog.deleteMany({
+        where: { actorUserId: userId }
+      });
+      await tx.user.delete({
+        where: { id: userId }
+      });
     });
   }
 
@@ -527,8 +535,25 @@ export class PrismaIdentityRepository implements IdentityRepository {
   }
 
   public async deleteUserByClerkUserId(clerkUserId: string): Promise<void> {
-    await this.prisma.user.delete({
-      where: { clerkUserId }
+    await this.prisma.$transaction(async (tx) => {
+      const user = await tx.user.findUnique({
+        where: { clerkUserId },
+        select: { id: true }
+      });
+
+      if (!user) {
+        return;
+      }
+
+      await tx.club.deleteMany({
+        where: { ownerId: user.id }
+      });
+      await tx.adminAuditLog.deleteMany({
+        where: { actorUserId: user.id }
+      });
+      await tx.user.delete({
+        where: { id: user.id }
+      });
     });
   }
 }

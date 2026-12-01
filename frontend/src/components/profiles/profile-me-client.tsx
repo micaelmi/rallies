@@ -8,13 +8,11 @@ import type { OwnProfileData } from "./profile-types";
 
 type ProfileMeClientProps = {
   initialProfile: OwnProfileData;
-  initialClerkName?: string | null;
   initialClerkAvatarUrl?: string | null;
 };
 
 export function ProfileMeClient({
   initialProfile,
-  initialClerkName,
   initialClerkAvatarUrl
 }: ProfileMeClientProps) {
   const [profile, setProfile] = useState<OwnProfileData>(initialProfile);
@@ -24,7 +22,6 @@ export function ProfileMeClient({
     <div className="space-y-6">
       <ProfileMeHeader
         profile={profile}
-        initialClerkName={initialClerkName}
         initialClerkAvatarUrl={initialClerkAvatarUrl}
         coinsAwardedJustNow={coinsAwardedJustNow}
       />

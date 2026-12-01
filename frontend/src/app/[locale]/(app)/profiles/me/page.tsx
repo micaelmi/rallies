@@ -17,7 +17,6 @@ async function AuthenticatedProfileMe({ locale }: { locale: string }) {
   const headers: Record<string, string> = {
     "x-locale": locale
   };
-  let initialClerkName: string | null = null;
   let initialClerkAvatarUrl: string | null = null;
 
   if (process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY) {
@@ -33,11 +32,6 @@ async function AuthenticatedProfileMe({ locale }: { locale: string }) {
 
     headers.Authorization = `Bearer ${token}`;
     if (clerkUser) {
-      initialClerkName =
-        [clerkUser.firstName, clerkUser.lastName]
-          .filter(Boolean)
-          .join(" ")
-          .trim() || null;
       initialClerkAvatarUrl = clerkUser.imageUrl ?? null;
     }
   }
@@ -61,7 +55,6 @@ async function AuthenticatedProfileMe({ locale }: { locale: string }) {
     <PageFrame className="py-10">
       <ProfileMeClient
         initialProfile={profile}
-        initialClerkName={initialClerkName}
         initialClerkAvatarUrl={initialClerkAvatarUrl}
       />
     </PageFrame>

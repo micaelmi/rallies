@@ -202,6 +202,7 @@ export type ProfileUserRecord = {
 
 export type CreateProfileRepositoryInput = {
   username: string;
+  fullName?: string | undefined;
   city?: string | undefined;
   state?: string | undefined;
   country: string;
@@ -221,6 +222,7 @@ export type CreateProfileRepositoryInput = {
 
 export type UpdateProfileRepositoryInput = {
   username?: string | undefined;
+  fullName?: string | null | undefined;
   city?: string | null | undefined;
   state?: string | null | undefined;
   country?: string | undefined;

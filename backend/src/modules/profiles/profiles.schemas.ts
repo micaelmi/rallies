@@ -19,6 +19,7 @@ const profileFields = {
     .min(3)
     .max(30)
     .regex(/^[a-zA-Z0-9_]+$/),
+  fullName: z.string().trim().min(1).max(240),
   city: z.string().trim().min(1).max(120),
   state: z.string().trim().min(1).max(120),
   country: z.string().trim().min(1).max(120),
@@ -92,6 +93,7 @@ export const profileAuthenticatedHeadersSchema = localeHeaderSchema.extend({
 export const createProfileBodySchema = z
   .object({
     username: profileFields.username,
+    fullName: profileFields.fullName.optional(),
     city: profileFields.city.optional(),
     state: profileFields.state.optional(),
     country: profileFields.country,
@@ -113,6 +115,7 @@ export const createProfileBodySchema = z
 export const updateProfileBodySchema = z
   .object({
     username: profileFields.username.optional(),
+    fullName: profileFields.fullName.nullable().optional(),
     city: profileFields.city.nullable().optional(),
     state: profileFields.state.nullable().optional(),
     country: profileFields.country.optional(),

@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
-import { useAuth } from "@clerk/nextjs";
+import React, { useEffect, useRef, useState } from "react";
+import { useAuth, useUser } from "@clerk/nextjs";
 import { useTranslations, useLocale } from "next-intl";
 import { useRouter } from "next/navigation";
 import {
@@ -66,8 +66,11 @@ interface ProfileSetupWizardProps {
 const isClerkConfigured = Boolean(process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY);
 
 const ProfileSetupWizardInner: React.FC<
-  ProfileSetupWizardProps & { getToken?: () => Promise<string | null> }
-> = ({ userId, getToken }) => {
+  ProfileSetupWizardProps & {
+    getToken?: () => Promise<string | null>;
+    initialDisplayName?: string;
+  }
+> = ({ userId, getToken, initialDisplayName = "" }) => {
   const t = useTranslations("profiles.setup");
   const tEnums = useTranslations("profiles.enums");
   const tMe = useTranslations("profiles.me");
@@ -79,7 +82,8 @@ const ProfileSetupWizardInner: React.FC<
 
   // Form State
   const [username, setUsername] = useState("");
-  const [displayName, setDisplayName] = useState("");
+  const [displayName, setDisplayName] = useState(initialDisplayName);
+  const hasEditedDisplayNameRef = useRef(false);
   const [visibility, setVisibility] = useState<ProfileVisibility>("PUBLIC");
   const [gripStyle, setGripStyle] = useState<GripStyle | "">("");
   const [dominantHand, setDominantHand] = useState<DominantHand | "">("");
@@ -101,6 +105,13 @@ const ProfileSetupWizardInner: React.FC<
   const [isSuccess, setIsSuccess] = useState(false);
   const [coinsAwarded, setCoinsAwarded] = useState(0);
 
+  // Prefill Display Name from Clerk/Google profile until the user edits it
+  useEffect(() => {
+    if (!hasEditedDisplayNameRef.current && initialDisplayName) {
+      setDisplayName(initialDisplayName);
+    }
+  }, [initialDisplayName]);
+
   // Debounced username checking
   useEffect(() => {
     const cleanUsername = username.trim();
@@ -115,23 +126,32 @@ const ProfileSetupWizardInner: React.FC<
     }
 
     setUsernameStatus("checking");
+    let active = true;
     const timer = setTimeout(async () => {
       try {
         const res = await fetch(
-          `${getApiBaseUrl()}/profiles/username-availability?username=${encodeURIComponent(cleanUsername)}`
+          `${getApiBaseUrl()}/profiles/username-availability?username=${encodeURIComponent(cleanUsername)}`,
+          { cache: "no-store" }
         );
+        if (!active) return;
         if (res.ok) {
           const data = (await res.json()) as { available: boolean };
+          if (!active) return;
           setUsernameStatus(data.available ? "available" : "taken");
         } else {
           setUsernameStatus("available");
         }
       } catch {
-        setUsernameStatus("available");
+        if (active) {
+          setUsernameStatus("available");
+        }
       }
     }, 400);
 
-    return () => clearTimeout(timer);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
   }, [username]);
 
   const handleNextStep = () => {
@@ -173,6 +193,7 @@ const ProfileSetupWizardInner: React.FC<
 
     const payload = {
       username: username.trim(),
+      ...(displayName.trim() ? { fullName: displayName.trim() } : {}),
       city: city.trim() || undefined,
       state: stateRegion.trim() || undefined,
       country: country.trim() || "Brazil",
@@ -210,9 +231,20 @@ const ProfileSetupWizardInner: React.FC<
       });
 
       if (res.status === 409) {
-        setStep(1);
-        setUsernameStatus("taken");
-        setSubmitError(t("errorConflict"));
+        const errBody = (await res.json().catch(() => null)) as {
+          error?: { code?: string };
+        } | null;
+        const errCode = errBody?.error?.code;
+
+        if (errCode === "PROFILE_USERNAME_ALREADY_EXISTS") {
+          setStep(1);
+          setUsernameStatus("taken");
+          setSubmitError(t("errorConflict"));
+        } else if (errCode === "PROFILE_ALREADY_EXISTS") {
+          router.push(`/${locale}/profiles/me`);
+        } else {
+          setSubmitError(t("errorGeneric"));
+        }
         setIsSubmitting(false);
         return;
       }
@@ -451,7 +483,10 @@ const ProfileSetupWizardInner: React.FC<
                       <Input
                         type="text"
                         value={displayName}
-                        onChange={(e) => setDisplayName(e.target.value)}
+                        onChange={(e) => {
+                          hasEditedDisplayNameRef.current = true;
+                          setDisplayName(e.target.value);
+                        }}
                         placeholder={t("displayNamePlaceholder")}
                         className="py-2 pr-4 pl-10"
                       />
@@ -917,7 +952,19 @@ const LiveCardPreview: React.FC<LiveCardPreviewProps> = ({
 
 const ClerkProfileSetupWizard: React.FC<ProfileSetupWizardProps> = (props) => {
   const { getToken } = useAuth();
-  return <ProfileSetupWizardInner {...props} getToken={getToken} />;
+  const { user } = useUser();
+  const clerkDisplayName =
+    user?.fullName?.trim() ||
+    [user?.firstName, user?.lastName].filter(Boolean).join(" ").trim() ||
+    "";
+
+  return (
+    <ProfileSetupWizardInner
+      {...props}
+      getToken={getToken}
+      initialDisplayName={clerkDisplayName}
+    />
+  );
 };
 
 export const ProfileSetupWizard: React.FC<ProfileSetupWizardProps> = (props) => {

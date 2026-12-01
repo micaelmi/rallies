@@ -208,3 +208,25 @@ export const syncCurrentIdentityRouteSchema = {
     500: errorResponseSchema
   }
 };
+
+export const reconcileDeletedClerkUserBodySchema = z
+  .object({
+    clerkUserId: z.string().trim().min(1).max(191)
+  })
+  .strict();
+
+export const reconcileDeletedClerkUserResponseSchema = z.object({
+  deleted: z.boolean()
+});
+
+export const reconcileDeletedClerkUserRouteSchema = {
+  tags: ["identity"],
+  headers: localeHeaderSchema,
+  summary: "Reconcile and delete local user if the Clerk account no longer exists",
+  body: reconcileDeletedClerkUserBodySchema,
+  response: {
+    200: reconcileDeletedClerkUserResponseSchema,
+    400: errorResponseSchema,
+    500: errorResponseSchema
+  }
+};
