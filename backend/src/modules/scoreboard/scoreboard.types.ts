@@ -93,4 +93,11 @@ export interface ScoreboardRepository {
     page: number,
     limit: number
   ): Promise<MatchHistoryResponse>;
+  findFinishedMatchBySessionId(sessionId: string): Promise<{
+    sessionId: string;
+    matchId: string;
+    format: MatchFormat;
+    bestOf: number;
+    games: CompletedGameRecord[];
+  } | null>;
 }

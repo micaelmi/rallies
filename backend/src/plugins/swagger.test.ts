@@ -69,6 +69,7 @@ describe("OpenAPI & Swagger contract verification", () => {
     expect(declaredTags.has("profiles")).toBe(true);
     expect(declaredTags.has("clubs")).toBe(true);
     expect(declaredTags.has("events")).toBe(true);
+    expect(declaredTags.has("leagues")).toBe(true);
     expect(declaredTags.has("scoreboard")).toBe(true);
     expect(declaredTags.has("support")).toBe(true);
     expect(declaredTags.has("Admin")).toBe(true);
@@ -118,6 +119,23 @@ describe("OpenAPI & Swagger contract verification", () => {
     expect(paths["/api/v1/events/{id}"]?.get).toBeDefined();
     expect(paths["/api/v1/events/{id}/publish"]?.post).toBeDefined();
     expect(paths["/api/v1/events/{id}/boost"]?.post).toBeDefined();
+    expect(
+      paths["/api/v1/leagues/"]?.get ?? paths["/api/v1/leagues"]?.get
+    ).toBeDefined();
+    expect(paths["/api/v1/leagues/mine"]?.get).toBeDefined();
+    expect(paths["/api/v1/leagues/{slugOrId}"]?.get).toBeDefined();
+    expect(paths["/api/v1/leagues/{slugOrId}/standings"]?.get).toBeDefined();
+    expect(
+      paths["/api/v1/leagues/"]?.post ?? paths["/api/v1/leagues"]?.post
+    ).toBeDefined();
+    expect(paths["/api/v1/leagues/{id}/renew"]?.post).toBeDefined();
+    expect(paths["/api/v1/leagues/{id}/players/merge-preview"]?.get).toBeDefined();
+    expect(paths["/api/v1/leagues/{id}/players/merge"]?.post).toBeDefined();
+    expect(paths["/api/v1/leagues/{id}/stages"]?.post).toBeDefined();
+    expect(
+      paths["/api/v1/leagues/{id}/stages/{tournamentId}/categories/{categoryId}/results"]
+        ?.put
+    ).toBeDefined();
     expect(paths["/api/v1/scoreboard/sessions"]?.post).toBeDefined();
     expect(paths["/api/v1/scoreboard/sessions/{id}"]?.get).toBeDefined();
     expect(paths["/api/v1/scoreboard/sessions/{id}/points"]?.post).toBeDefined();
@@ -252,6 +270,34 @@ describe("OpenAPI & Swagger contract verification", () => {
     expect(jsonRes.statusCode).toBe(200);
     const jsonBody = jsonRes.json();
     expect(jsonBody.paths).toHaveProperty("/api/v1/profiles/{username}");
+    expect(jsonBody.paths).toHaveProperty("/api/v1/leagues/invites/me");
+    expect(jsonBody.paths).toHaveProperty(
+      "/api/v1/leagues/invites/{inviteId}/respond"
+    );
+    expect(jsonBody.paths).toHaveProperty(
+      "/api/v1/leagues/profiles/{username}/rankings"
+    );
+    expect(jsonBody.paths).toHaveProperty(
+      "/api/v1/leagues/{id}/players/{playerId}/invite"
+    );
+    expect(jsonBody.paths).toHaveProperty(
+      "/api/v1/leagues/{id}/players/{playerId}/link"
+    );
+    expect(jsonBody.paths).toHaveProperty(
+      "/api/v1/leagues/{slugOrId}/stages/{tournamentId}/categories/{categoryId}/bracket"
+    );
+    expect(jsonBody.paths).toHaveProperty(
+      "/api/v1/leagues/{id}/stages/{tournamentId}/categories/{categoryId}/bracket/config"
+    );
+    expect(jsonBody.paths).toHaveProperty(
+      "/api/v1/leagues/{id}/stages/{tournamentId}/categories/{categoryId}/bracket/generate"
+    );
+    expect(jsonBody.paths).toHaveProperty(
+      "/api/v1/leagues/{id}/stages/{tournamentId}/categories/{categoryId}/bracket/matches/{matchId}"
+    );
+    expect(jsonBody.paths).toHaveProperty(
+      "/api/v1/leagues/{id}/stages/{tournamentId}/categories/{categoryId}/bracket/publish"
+    );
 
     const uiRes = await app.inject({
       method: "GET",

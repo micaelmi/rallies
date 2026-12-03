@@ -200,12 +200,38 @@
   animation: rallies-float 4.6s ease-in-out 0.9s infinite;
 }
 
+@keyframes rallies-podium-rise {
+  0% {
+    opacity: 0;
+    transform: translateY(16px) scale(0.97);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-rallies-podium-1 {
+  animation: rallies-podium-rise 0.45s cubic-bezier(0.16, 1, 0.3, 1) 0.05s both;
+}
+
+.animate-rallies-podium-2 {
+  animation: rallies-podium-rise 0.45s cubic-bezier(0.16, 1, 0.3, 1) 0.14s both;
+}
+
+.animate-rallies-podium-3 {
+  animation: rallies-podium-rise 0.45s cubic-bezier(0.16, 1, 0.3, 1) 0.22s both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-rallies-ball,
   .animate-rallies-racket,
   .animate-rallies-ripple,
   .animate-rallies-float,
-  .animate-rallies-float-delayed {
+  .animate-rallies-float-delayed,
+  .animate-rallies-podium-1,
+  .animate-rallies-podium-2,
+  .animate-rallies-podium-3 {
     animation: none;
   }
 }

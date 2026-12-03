@@ -10,6 +10,8 @@ const profiles = new Map([
     {
       userId: "user_e2e_1",
       username: "e2e_player",
+      fullName: "E2E Player",
+      avatarUrl: null,
       city: "Sao Paulo",
       state: "SP",
       country: "Brazil",
@@ -17,6 +19,17 @@ const profiles = new Map([
       description: "Active table tennis competitor.",
       preferredLocale: "en",
       status: "ACTIVE",
+      visibility: "PUBLIC",
+      gripStyle: "SHAKEHAND",
+      dominantHand: "RIGHT",
+      playStyle: "OFFENSIVE",
+      category: "Absoluto",
+      hasNoRating: false,
+      ratings: [{ system: "CBTM", customSystemName: null, points: 1450 }],
+      bestResults: [],
+      isPlayerCardComplete: true,
+      followersCount: 0,
+      followingCount: 0,
       createdAt: nowIso,
       updatedAt: nowIso
     }
@@ -26,6 +39,8 @@ const profiles = new Map([
     {
       userId: "user_seed_1",
       username: "hugo_calderano",
+      fullName: "Hugo Calderano",
+      avatarUrl: null,
       city: "Rio de Janeiro",
       state: "RJ",
       country: "Brazil",
@@ -33,6 +48,17 @@ const profiles = new Map([
       description: "[Hugo Calderano]\n🏆 Shakehand | Right-handed | Elite / Pro\nBrazilian table tennis player.",
       preferredLocale: "pt-BR",
       status: "ACTIVE",
+      visibility: "PUBLIC",
+      gripStyle: "SHAKEHAND",
+      dominantHand: "RIGHT",
+      playStyle: "OFFENSIVE",
+      category: "Elite",
+      hasNoRating: false,
+      ratings: [{ system: "ITTF", customSystemName: null, points: 2800 }],
+      bestResults: [],
+      isPlayerCardComplete: true,
+      followersCount: 0,
+      followingCount: 0,
       createdAt: nowIso,
       updatedAt: nowIso
     }
@@ -42,6 +68,8 @@ const profiles = new Map([
     {
       userId: "user_seed_2",
       username: "taken_player",
+      fullName: "Taken Player",
+      avatarUrl: null,
       city: "Sao Paulo",
       state: "SP",
       country: "Brazil",
@@ -49,6 +77,17 @@ const profiles = new Map([
       description: "Existing club regular",
       preferredLocale: "en",
       status: "ACTIVE",
+      visibility: "PUBLIC",
+      gripStyle: null,
+      dominantHand: null,
+      playStyle: null,
+      category: null,
+      hasNoRating: true,
+      ratings: [],
+      bestResults: [],
+      isPlayerCardComplete: false,
+      followersCount: 0,
+      followingCount: 0,
       createdAt: nowIso,
       updatedAt: nowIso
     }
@@ -58,6 +97,8 @@ const profiles = new Map([
     {
       userId: "user_seed_3",
       username: "private_player",
+      fullName: "Private Player",
+      avatarUrl: null,
       city: "Curitiba",
       state: "PR",
       country: "Brazil",
@@ -65,6 +106,17 @@ const profiles = new Map([
       description: "Pending private profile",
       preferredLocale: "en",
       status: "PENDING",
+      visibility: "CLUB_MATES",
+      gripStyle: null,
+      dominantHand: null,
+      playStyle: null,
+      category: null,
+      hasNoRating: true,
+      ratings: [],
+      bestResults: [],
+      isPlayerCardComplete: false,
+      followersCount: 0,
+      followingCount: 0,
       createdAt: nowIso,
       updatedAt: nowIso
     }
@@ -106,6 +158,649 @@ const checkoutSessions = new Map();
 const syncedSessionIds = new Set();
 const clubsList = [];
 const eventsList = [];
+
+const normalizeLeagueName = (value = "") =>
+  String(value)
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .trim();
+
+const cloneScheme = (scheme) => JSON.parse(JSON.stringify(scheme));
+
+const DEFAULT_LEAGUE_SCHEME = {
+  placements: { "1": 150, "2": 105, "3": 50, "5": 30 },
+  participation: 10
+};
+
+let leaguesState = null;
+
+function createDefaultLeaguesState() {
+  const iso = "2026-07-21T12:00:00.000Z";
+  return {
+    seq: 100,
+    leagues: [
+      {
+        id: "league_nipo",
+        slug: "liga-nipo-brasileira",
+        name: "Liga Nipo-Brasileira de Tênis de Mesa",
+        description: "Circuito oficial multi-etapas com categorias individuais, duplas mistas e iniciante.",
+        logoUrl: null,
+        ownerId: "user_e2e_1",
+        visibility: "PUBLIC",
+        monthlyCoinCost: 200,
+        billingStatus: "ACTIVE",
+        lastBilledAt: iso,
+        billingExpiresAt: "2026-08-20T12:00:00.000Z",
+        createdAt: iso,
+        updatedAt: iso,
+        seasons: [
+          {
+            id: "season_2026",
+            leagueId: "league_nipo",
+            name: "2026",
+            isActive: true,
+            categories: [
+              {
+                id: "cat_elite",
+                seasonId: "season_2026",
+                code: "ELITE_M",
+                name: "Absoluto Masculino",
+                description: null,
+                displayOrder: 1,
+                awardsYearEndPrizes: true,
+                matchFormat: "SINGLES"
+              },
+              {
+                id: "cat_duplas",
+                seasonId: "season_2026",
+                code: "DUPLAS_MISTA",
+                name: "Duplas Mistas",
+                description: null,
+                displayOrder: 2,
+                awardsYearEndPrizes: true,
+                matchFormat: "DOUBLES"
+              },
+              {
+                id: "cat_iniciante",
+                seasonId: "season_2026",
+                code: "INICIANTE",
+                name: "Iniciante",
+                description: null,
+                displayOrder: 3,
+                awardsYearEndPrizes: false,
+                matchFormat: "SINGLES"
+              }
+            ]
+          }
+        ],
+        pointSchemes: [
+          {
+            id: "ps_default",
+            leagueId: "league_nipo",
+            name: "Standard",
+            isDefault: true,
+            rules: cloneScheme(DEFAULT_LEAGUE_SCHEME)
+          }
+        ],
+        players: [
+          { id: "lp_kenji", leagueId: "league_nipo", displayName: "Kenji Takahashi", normalizedName: "kenji takahashi", clubName: "Centro Paulista TM", affiliation: "FPTM", countryCode: "BR", userId: null, linkStatus: "UNLINKED" },
+          { id: "lp_rafael", leagueId: "league_nipo", displayName: "Rafael Mendes", normalizedName: "rafael mendes", clubName: "Centro Paulista TM", affiliation: "FPTM", countryCode: "BR", userId: null, linkStatus: "UNLINKED" },
+          { id: "lp_lucas", leagueId: "league_nipo", displayName: "Lucas Sato", normalizedName: "lucas sato", clubName: "Nikkei Curitiba TM", affiliation: "FTMP", countryCode: "BR", userId: null, linkStatus: "UNLINKED" },
+          { id: "lp_thiago", leagueId: "league_nipo", displayName: "Thiago Costa", normalizedName: "thiago costa", clubName: "Ilha da Magia TT", affiliation: "FCATEME", countryCode: "BR", userId: null, linkStatus: "UNLINKED" },
+          { id: "lp_camila", leagueId: "league_nipo", displayName: "Camila Ferreira", normalizedName: "camila ferreira", clubName: "Arena Carioca", affiliation: "FTERJ", countryCode: "BR", userId: null, linkStatus: "UNLINKED" },
+          { id: "lp_beatriz", leagueId: "league_nipo", displayName: "Beatriz Oliveira", normalizedName: "beatriz oliveira", clubName: "Minas Top Spin", affiliation: "FTMMG", countryCode: "BR", userId: null, linkStatus: "UNLINKED" },
+          { id: "lp_marina", leagueId: "league_nipo", displayName: "Marina Becker", normalizedName: "marina becker", clubName: "Sogipa Gaúcho", affiliation: "FTMRGS", countryCode: "BR", userId: null, linkStatus: "UNLINKED" },
+          { id: "lp_gabriel", leagueId: "league_nipo", displayName: "Gabriel Souza", normalizedName: "gabriel souza", clubName: "Recife Universitário", affiliation: "FPETM", countryCode: "BR", userId: null, linkStatus: "UNLINKED" },
+          { id: "lp_kenji_dup", leagueId: "league_nipo", displayName: "Kenji  Takahashi (Dup)", normalizedName: "kenji takahashi (dup)", clubName: "Centro Paulista TM", affiliation: "FPTM", countryCode: "BR", userId: null, linkStatus: "UNLINKED" }
+        ],
+        stages: [
+          {
+            id: "stage_1",
+            leagueId: "league_nipo",
+            seasonId: "season_2026",
+            eventId: null,
+            createdById: "user_e2e_1",
+            stageNumber: 1,
+            name: "1ª Etapa — São Paulo",
+            location: "São Paulo, SP",
+            startsAt: "2026-05-01T09:00:00.000Z",
+            status: "COMPLETED",
+            mode: "MANUAL_RESULTS",
+            entries: {
+              cat_elite: {
+                id: "entry_s1_elite",
+                tournamentId: "stage_1",
+                categoryId: "cat_elite",
+                status: "ACTIVE",
+                pointSchemeSnapshot: cloneScheme(DEFAULT_LEAGUE_SCHEME),
+                updatedAt: iso,
+                results: [
+                  { id: "r1", tournamentCategoryEntryId: "entry_s1_elite", leaguePlayerId: "lp_kenji", partnerPlayerId: null, placement: 1, pointsAwarded: 150, isWalkover: false },
+                  { id: "r2", tournamentCategoryEntryId: "entry_s1_elite", leaguePlayerId: "lp_rafael", partnerPlayerId: null, placement: 2, pointsAwarded: 105, isWalkover: false },
+                  { id: "r3", tournamentCategoryEntryId: "entry_s1_elite", leaguePlayerId: "lp_lucas", partnerPlayerId: null, placement: 3, pointsAwarded: 50, isWalkover: false },
+                  { id: "r4", tournamentCategoryEntryId: "entry_s1_elite", leaguePlayerId: "lp_thiago", partnerPlayerId: null, placement: 3, pointsAwarded: 50, isWalkover: false },
+                  { id: "r5", tournamentCategoryEntryId: "entry_s1_elite", leaguePlayerId: "lp_gabriel", partnerPlayerId: null, placement: 9, pointsAwarded: 0, isWalkover: true }
+                ]
+              },
+              cat_duplas: {
+                id: "entry_s1_duplas",
+                tournamentId: "stage_1",
+                categoryId: "cat_duplas",
+                status: "ACTIVE",
+                pointSchemeSnapshot: cloneScheme(DEFAULT_LEAGUE_SCHEME),
+                updatedAt: iso,
+                results: [
+                  { id: "r6", tournamentCategoryEntryId: "entry_s1_duplas", leaguePlayerId: "lp_rafael", partnerPlayerId: "lp_camila", placement: 1, pointsAwarded: 150, isWalkover: false },
+                  { id: "r7", tournamentCategoryEntryId: "entry_s1_duplas", leaguePlayerId: "lp_lucas", partnerPlayerId: "lp_beatriz", placement: 2, pointsAwarded: 105, isWalkover: false }
+                ]
+              },
+              cat_iniciante: {
+                id: "entry_s1_inic",
+                tournamentId: "stage_1",
+                categoryId: "cat_iniciante",
+                status: "ACTIVE",
+                pointSchemeSnapshot: cloneScheme(DEFAULT_LEAGUE_SCHEME),
+                updatedAt: iso,
+                results: [
+                  { id: "r8", tournamentCategoryEntryId: "entry_s1_inic", leaguePlayerId: "lp_gabriel", partnerPlayerId: null, placement: 1, pointsAwarded: 150, isWalkover: false }
+                ]
+              }
+            }
+          },
+          {
+            id: "stage_2",
+            leagueId: "league_nipo",
+            seasonId: "season_2026",
+            eventId: null,
+            createdById: "user_e2e_1",
+            stageNumber: 2,
+            name: "2ª Etapa — Campinas",
+            location: "Campinas, SP",
+            startsAt: "2026-06-15T09:00:00.000Z",
+            status: "COMPLETED",
+            mode: "MANUAL_RESULTS",
+            entries: {
+              cat_elite: {
+                id: "entry_s2_elite",
+                tournamentId: "stage_2",
+                categoryId: "cat_elite",
+                status: "ACTIVE",
+                pointSchemeSnapshot: cloneScheme(DEFAULT_LEAGUE_SCHEME),
+                updatedAt: iso,
+                results: [
+                  { id: "r9", tournamentCategoryEntryId: "entry_s2_elite", leaguePlayerId: "lp_rafael", partnerPlayerId: null, placement: 1, pointsAwarded: 150, isWalkover: false },
+                  { id: "r10", tournamentCategoryEntryId: "entry_s2_elite", leaguePlayerId: "lp_kenji_dup", partnerPlayerId: null, placement: 2, pointsAwarded: 105, isWalkover: false },
+                  { id: "r11", tournamentCategoryEntryId: "entry_s2_elite", leaguePlayerId: "lp_kenji", partnerPlayerId: null, placement: 3, pointsAwarded: 50, isWalkover: false }
+                ]
+              },
+              cat_iniciante: {
+                id: "entry_s2_inic",
+                tournamentId: "stage_2",
+                categoryId: "cat_iniciante",
+                status: "CANCELLED_NO_QUORUM",
+                pointSchemeSnapshot: cloneScheme(DEFAULT_LEAGUE_SCHEME),
+                updatedAt: iso,
+                results: []
+              }
+            }
+          }
+        ]
+      }
+    ],
+    invites: [],
+    bracketsByEntryKey: {}
+  };
+}
+
+function getLeaguesState() {
+  if (!leaguesState) {
+    leaguesState = createDefaultLeaguesState();
+  }
+  return leaguesState;
+}
+
+function toMockLeagueSummary(l) {
+  return {
+    id: l.id,
+    slug: l.slug,
+    name: l.name,
+    description: l.description,
+    logoUrl: l.logoUrl,
+    ownerId: l.ownerId,
+    visibility: l.visibility,
+    monthlyCoinCost: l.monthlyCoinCost,
+    billingStatus: l.billingStatus,
+    billingExpiresAt: l.billingExpiresAt,
+    seasonsCount: l.seasons.length,
+    stagesCount: l.stages.length,
+    playersCount: l.players.length,
+    createdAt: l.createdAt,
+    updatedAt: l.updatedAt
+  };
+}
+
+function toMockLeagueDetail(l) {
+  return {
+    id: l.id,
+    slug: l.slug,
+    name: l.name,
+    description: l.description,
+    logoUrl: l.logoUrl,
+    ownerId: l.ownerId,
+    visibility: l.visibility,
+    monthlyCoinCost: l.monthlyCoinCost,
+    billingStatus: l.billingStatus,
+    lastBilledAt: l.lastBilledAt,
+    billingExpiresAt: l.billingExpiresAt,
+    canManage: activeE2eSignedIn && (l.ownerId === activeE2eUserId || activeE2eRole === "PLATFORM_ADMIN"),
+    seasons: l.seasons,
+    pointSchemes: l.pointSchemes,
+    stages: l.stages.map((st) => ({
+      id: st.id,
+      leagueId: st.leagueId,
+      seasonId: st.seasonId,
+      eventId: st.eventId,
+      createdById: st.createdById,
+      stageNumber: st.stageNumber,
+      name: st.name,
+      location: st.location,
+      startsAt: st.startsAt,
+      status: st.status,
+      mode: st.mode,
+      categoryEntries: Object.values(st.entries).map((e) => ({
+        id: e.id,
+        tournamentId: e.tournamentId,
+        categoryId: e.categoryId,
+        status: e.status,
+        pointSchemeSnapshot: e.pointSchemeSnapshot,
+        resultsCount: e.results.length,
+        updatedAt: e.updatedAt
+      }))
+    })),
+    playersCount: l.players.length,
+    createdAt: l.createdAt,
+    updatedAt: l.updatedAt
+  };
+}
+
+function hydrateMockResult(l, r) {
+  const p1 = l.players.find((p) => p.id === r.leaguePlayerId);
+  const p2 = r.partnerPlayerId ? l.players.find((p) => p.id === r.partnerPlayerId) : null;
+  return {
+    ...r,
+    leaguePlayerName: p1?.displayName ?? "Unknown",
+    leaguePlayerClubName: p1?.clubName ?? null,
+    partnerPlayerName: p2?.displayName ?? null,
+    partnerPlayerClubName: p2?.clubName ?? null
+  };
+}
+
+function matchesMockSearch(query, fields) {
+  const nq = normalizeLeagueName(query);
+  if (!nq) return false;
+  const hay = normalizeLeagueName(fields.filter(Boolean).join(" "));
+  return nq.split(" ").filter(Boolean).every((t) => hay.includes(t));
+}
+
+function computeMockStandings(l, query) {
+  const season =
+    (query.seasonId ? l.seasons.find((s) => s.id === query.seasonId) : l.seasons.find((s) => s.isActive) ?? l.seasons[0]) ?? null;
+  const category =
+    season ? (query.categoryId ? season.categories.find((c) => c.id === query.categoryId) : season.categories[0]) ?? null : null;
+
+  if (!season || !category) {
+    return {
+      leagueId: l.id,
+      leagueSlug: l.slug,
+      seasonId: season?.id ?? null,
+      seasonName: season?.name ?? null,
+      category,
+      viewMode: query.tournamentId ? "STAGE" : "SEASON",
+      tournamentId: query.tournamentId ?? null,
+      entryStatus: null,
+      stages: [],
+      podium: [],
+      rows: []
+    };
+  }
+
+  const seasonStages = l.stages.filter((st) => st.seasonId === season.id && st.status !== "CANCELLED");
+  const stageColumns = seasonStages.map((st) => ({
+    tournamentId: st.id,
+    stageNumber: st.stageNumber,
+    name: st.name,
+    startsAt: st.startsAt,
+    status: st.status,
+    entryStatus: st.entries[category.id]?.status ?? null
+  }));
+  const isDoubles = category.matchFormat === "DOUBLES";
+  const searchStr = query.search ?? "";
+
+  if (query.tournamentId) {
+    const st = seasonStages.find((s) => s.id === query.tournamentId);
+    const entry = st?.entries[category.id];
+    if (!entry || entry.status === "CANCELLED_NO_QUORUM") {
+      return {
+        leagueId: l.id,
+        leagueSlug: l.slug,
+        seasonId: season.id,
+        seasonName: season.name,
+        category,
+        viewMode: "STAGE",
+        tournamentId: query.tournamentId,
+        entryStatus: entry?.status ?? null,
+        stages: stageColumns,
+        podium: [],
+        rows: []
+      };
+    }
+
+    const valid = entry.results
+      .filter((r) => !r.isWalkover)
+      .map((r) => hydrateMockResult(l, r))
+      .sort((a, b) => a.placement - b.placement || b.pointsAwarded - a.pointsAwarded);
+
+    const rows = valid.map((r) => ({
+      rank: r.placement,
+      isTied: valid.filter((x) => x.placement === r.placement).length > 1,
+      playerId: r.leaguePlayerId,
+      displayName: isDoubles && r.partnerPlayerName ? `${r.leaguePlayerName} / ${r.partnerPlayerName}` : r.leaguePlayerName,
+      clubName: r.leaguePlayerClubName,
+      partnerPlayerId: isDoubles ? r.partnerPlayerId : null,
+      partnerDisplayName: isDoubles ? r.partnerPlayerName : null,
+      partnerClubName: isDoubles ? r.partnerPlayerClubName : null,
+      partnerNames: isDoubles && r.partnerPlayerName ? [r.partnerPlayerName] : [],
+      totalPoints: r.pointsAwarded,
+      highestStagePoints: r.pointsAwarded,
+      firstPlaceCount: r.placement === 1 ? 1 : 0,
+      stagesAttended: 1,
+      matchesSearch: matchesMockSearch(searchStr, [r.leaguePlayerName, r.leaguePlayerClubName, r.partnerPlayerName, r.partnerPlayerClubName]),
+      stageBreakdown: [{
+        tournamentId: st.id,
+        stageNumber: st.stageNumber,
+        stageName: st.name,
+        placement: r.placement,
+        pointsAwarded: r.pointsAwarded,
+        partnerPlayerId: isDoubles ? r.partnerPlayerId : null,
+        partnerDisplayName: isDoubles ? r.partnerPlayerName : null
+      }]
+    }));
+
+    const podium = [1, 2, 3]
+      .map((rank) => ({
+        rank,
+        entries: valid
+          .filter((r) => r.placement === rank)
+          .map((r) => ({
+            playerId: r.leaguePlayerId,
+            displayName: r.leaguePlayerName,
+            clubName: r.leaguePlayerClubName,
+            partnerPlayerId: isDoubles ? r.partnerPlayerId : null,
+            partnerDisplayName: isDoubles ? r.partnerPlayerName : null,
+            partnerClubName: isDoubles ? r.partnerPlayerClubName : null,
+            partnerNames: isDoubles && r.partnerPlayerName ? [r.partnerPlayerName] : [],
+            placement: r.placement,
+            points: r.pointsAwarded
+          }))
+      }))
+      .filter((g) => g.entries.length > 0);
+
+    return {
+      leagueId: l.id,
+      leagueSlug: l.slug,
+      seasonId: season.id,
+      seasonName: season.name,
+      category,
+      viewMode: "STAGE",
+      tournamentId: st.id,
+      entryStatus: entry.status,
+      stages: stageColumns,
+      podium,
+      rows
+    };
+  }
+
+  // Overall season standings
+  const accMap = new Map();
+  const credit = (pid, pname, pclub, partnerId, partnerName, st, placement, pts) => {
+    let acc = accMap.get(pid);
+    if (!acc) {
+      acc = {
+        playerId: pid,
+        displayName: pname,
+        clubName: pclub,
+        totalPoints: 0,
+        highestStagePoints: 0,
+        firstPlaceCount: 0,
+        stages: new Set(),
+        partners: new Set(),
+        stageBreakdown: []
+      };
+      accMap.set(pid, acc);
+    }
+    acc.totalPoints += pts;
+    if (pts > acc.highestStagePoints) acc.highestStagePoints = pts;
+    if (placement === 1) acc.firstPlaceCount += 1;
+    acc.stages.add(st.id);
+    if (partnerName) acc.partners.add(partnerName);
+    acc.stageBreakdown.push({
+      tournamentId: st.id,
+      stageNumber: st.stageNumber,
+      stageName: st.name,
+      placement,
+      pointsAwarded: pts,
+      partnerPlayerId: partnerId,
+      partnerDisplayName: partnerName
+    });
+  };
+
+  for (const st of seasonStages) {
+    if (st.status !== "COMPLETED") continue;
+    const entry = st.entries[category.id];
+    if (!entry || entry.status !== "ACTIVE") continue;
+    for (const rawRow of entry.results) {
+      if (rawRow.isWalkover) continue;
+      const r = hydrateMockResult(l, rawRow);
+      credit(r.leaguePlayerId, r.leaguePlayerName, r.leaguePlayerClubName, isDoubles ? r.partnerPlayerId : null, isDoubles ? r.partnerPlayerName : null, st, r.placement, r.pointsAwarded);
+      if (isDoubles && r.partnerPlayerId && r.partnerPlayerName) {
+        credit(r.partnerPlayerId, r.partnerPlayerName, r.partnerPlayerClubName, r.leaguePlayerId, r.leaguePlayerName, st, r.placement, r.pointsAwarded);
+      }
+    }
+  }
+
+  const sorted = Array.from(accMap.values()).sort((a, b) =>
+    b.totalPoints - a.totalPoints ||
+    b.highestStagePoints - a.highestStagePoints ||
+    b.firstPlaceCount - a.firstPlaceCount ||
+    b.stages.size - a.stages.size ||
+    normalizeLeagueName(a.displayName).localeCompare(normalizeLeagueName(b.displayName))
+  );
+
+  const rows = sorted.map((item, idx) => {
+    const partnerNames = Array.from(item.partners);
+    return {
+      rank: idx + 1,
+      isTied: false,
+      playerId: item.playerId,
+      displayName: item.displayName,
+      clubName: item.clubName,
+      partnerPlayerId: null,
+      partnerDisplayName: null,
+      partnerClubName: null,
+      partnerNames,
+      totalPoints: item.totalPoints,
+      highestStagePoints: item.highestStagePoints,
+      firstPlaceCount: item.firstPlaceCount,
+      stagesAttended: item.stages.size,
+      matchesSearch: matchesMockSearch(searchStr, [item.displayName, item.clubName, ...partnerNames]),
+      stageBreakdown: item.stageBreakdown
+    };
+  });
+
+  const podium = [1, 2, 3]
+    .map((rank) => ({
+      rank,
+      entries: rows
+        .filter((r) => r.rank === rank)
+        .map((r) => ({
+          playerId: r.playerId,
+          displayName: r.displayName,
+          clubName: r.clubName,
+          partnerPlayerId: null,
+          partnerDisplayName: null,
+          partnerClubName: null,
+          partnerNames: r.partnerNames,
+          placement: r.rank,
+          points: r.totalPoints
+        }))
+    }))
+    .filter((g) => g.entries.length > 0);
+
+  return {
+    leagueId: l.id,
+    leagueSlug: l.slug,
+    seasonId: season.id,
+    seasonName: season.name,
+    category,
+    viewMode: "SEASON",
+    tournamentId: null,
+    entryStatus: null,
+    stages: stageColumns,
+    podium,
+    rows
+  };
+}
+
+function findMockProfileByUserId(userId) {
+  if (!userId) return null;
+  for (const profile of profiles.values()) {
+    if (profile.userId === userId) return profile;
+  }
+  return null;
+}
+
+function enrichMockPlayer(state, p) {
+  const prof = p.userId ? findMockProfileByUserId(p.userId) : null;
+  const pendingInv = state.invites.find(
+    (inv) => inv.leaguePlayerId === p.id && inv.status === "PENDING"
+  );
+  return {
+    ...p,
+    linkedUsername: prof?.username ?? null,
+    linkedFullName: prof?.fullName ?? prof?.username ?? null,
+    linkedAvatarUrl: prof?.avatarUrl ?? null,
+    pendingInviteId: pendingInv?.id ?? null
+  };
+}
+
+function hydrateMockInvite(state, inv) {
+  const league = state.leagues.find((l) => l.id === inv.leagueId);
+  const player = league?.players.find((p) => p.id === inv.leaguePlayerId);
+  const invitedProf = findMockProfileByUserId(inv.invitedUserId);
+  const invitedByProf = findMockProfileByUserId(inv.invitedByUserId);
+  return {
+    ...inv,
+    leagueSlug: league?.slug ?? "",
+    leagueName: league?.name ?? "",
+    leagueLogoUrl: league?.logoUrl ?? null,
+    playerDisplayName: player?.displayName ?? "",
+    playerClubName: player?.clubName ?? null,
+    invitedUsername: invitedProf?.username ?? null,
+    invitedByName: invitedByProf?.fullName ?? invitedByProf?.username ?? null
+  };
+}
+
+function computeMockProfileRankings(state, targetProfile) {
+  const items = [];
+  for (const league of state.leagues) {
+    const canViewPrivate =
+      league.visibility === "PUBLIC" ||
+      activeE2eRole === "PLATFORM_ADMIN" ||
+      (activeE2eSignedIn &&
+        (activeE2eUserId === targetProfile.userId ||
+          activeE2eUserId === league.ownerId));
+    if (!canViewPrivate) continue;
+
+    const acceptedPlayer = league.players.find(
+      (p) =>
+        p.userId === targetProfile.userId && p.linkStatus === "ACCEPTED"
+    );
+    if (!acceptedPlayer) continue;
+
+    const season =
+      league.seasons.find((s) => s.isActive) ?? league.seasons[0] ?? null;
+    if (!season) continue;
+
+    for (const category of season.categories) {
+      const standings = computeMockStandings(league, {
+        seasonId: season.id,
+        categoryId: category.id
+      });
+      const row = standings.rows.find((r) => r.playerId === acceptedPlayer.id);
+      if (!row || row.stagesAttended === 0) continue;
+
+      const recentPodiums = [];
+      for (const st of league.stages) {
+        if (st.seasonId !== season.id || st.status !== "COMPLETED") continue;
+        const entry = st.entries[category.id];
+        if (!entry || entry.status !== "ACTIVE") continue;
+        for (const r of entry.results) {
+          if (r.isWalkover || r.placement > 3) continue;
+          const isPrimary = r.leaguePlayerId === acceptedPlayer.id;
+          const isPartner = r.partnerPlayerId === acceptedPlayer.id;
+          if (!isPrimary && !isPartner) continue;
+          const hydrated = hydrateMockResult(league, r);
+          recentPodiums.push({
+            tournamentId: st.id,
+            stageNumber: st.stageNumber,
+            stageName: st.name,
+            startsAt: st.startsAt,
+            categoryId: category.id,
+            categoryCode: category.code,
+            categoryName: category.name,
+            matchFormat: category.matchFormat,
+            placement: r.placement,
+            pointsAwarded: r.pointsAwarded,
+            partnerDisplayName: isPrimary
+              ? hydrated.partnerPlayerName
+              : hydrated.leaguePlayerName
+          });
+        }
+      }
+      recentPodiums.sort(
+        (a, b) => new Date(b.startsAt).getTime() - new Date(a.startsAt).getTime()
+      );
+
+      items.push({
+        leagueId: league.id,
+        leagueSlug: league.slug,
+        leagueName: league.name,
+        leagueLogoUrl: league.logoUrl,
+        seasonId: season.id,
+        seasonName: season.name,
+        leaguePlayerId: acceptedPlayer.id,
+        playerDisplayName: acceptedPlayer.displayName,
+        categoryId: category.id,
+        categoryCode: category.code,
+        categoryName: category.name,
+        matchFormat: category.matchFormat,
+        awardsYearEndPrizes: category.awardsYearEndPrizes,
+        rank: row.rank,
+        isTied: row.isTied,
+        totalPoints: row.totalPoints,
+        stagesAttended: row.stagesAttended,
+        partnerNames: row.partnerNames,
+        recentPodiums: recentPodiums.slice(0, 5)
+      });
+    }
+  }
+  return {
+    username: targetProfile.username,
+    items
+  };
+}
 const eventTagsList = [
   { id: "tag_free", slug: "FREE", labelEn: "Free Entry", labelPtBr: "Entrada Gratuita", sortOrder: 1 },
   { id: "tag_paid", slug: "PAID_REGISTRATION", labelEn: "Paid Registration", labelPtBr: "Inscrição Paga", sortOrder: 2 },
@@ -218,6 +913,7 @@ const supportTickets = [];
 const adminAuditLogs = [];
 const scoreboardRooms = new Map();
 const scoreboardHistory = [];
+const scoreboardFinishedBySession = new Map();
 const scoreboardClients = new Map();
 
 const computeMockServingSide = (pointsA, pointsB, initialServerSide) => {
@@ -359,11 +1055,24 @@ const readBody = async (req) => {
 
 const toPublicProfile = (profile) => ({
   username: profile.username,
-  city: profile.city,
-  state: profile.state,
-  country: profile.country,
-  instagramUrl: profile.instagramUrl,
-  description: profile.description,
+  fullName: profile.fullName ?? null,
+  avatarUrl: profile.avatarUrl ?? null,
+  city: profile.city ?? null,
+  state: profile.state ?? null,
+  country: profile.country ?? "Brazil",
+  instagramUrl: profile.instagramUrl ?? null,
+  description: profile.description ?? null,
+  visibility: profile.visibility ?? "PUBLIC",
+  gripStyle: profile.gripStyle ?? null,
+  dominantHand: profile.dominantHand ?? null,
+  playStyle: profile.playStyle ?? null,
+  category: profile.category ?? null,
+  hasNoRating: Boolean(profile.hasNoRating ?? false),
+  ratings: profile.ratings ?? [],
+  bestResults: profile.bestResults ?? [],
+  followersCount: profile.followersCount ?? 0,
+  followingCount: profile.followingCount ?? 0,
+  isFollowing: false,
   createdAt: profile.createdAt,
   updatedAt: profile.updatedAt
 });
@@ -1032,6 +1741,44 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  if (req.method === "GET" && url.pathname === "/api/v1/profiles") {
+    const q = (url.searchParams.get("q") ?? "").trim().toLowerCase();
+    const page = Math.max(1, Number(url.searchParams.get("page") ?? 1));
+    const limit = Math.max(1, Number(url.searchParams.get("limit") ?? 20));
+    const allMatched = Array.from(profiles.values())
+      .filter((p) => p.status === "ACTIVE" && p.visibility !== "CLUB_MATES")
+      .filter(
+        (p) =>
+          !q ||
+          p.username.toLowerCase().includes(q) ||
+          (p.fullName ?? "").toLowerCase().includes(q)
+      );
+    const items = allMatched
+      .slice((page - 1) * limit, page * limit)
+      .map((p) => ({
+        username: p.username,
+        fullName: p.fullName ?? null,
+        avatarUrl: p.avatarUrl ?? null,
+        city: p.city ?? null,
+        state: p.state ?? null,
+        country: p.country ?? "Brazil",
+        gripStyle: p.gripStyle ?? null,
+        dominantHand: p.dominantHand ?? null,
+        playStyle: p.playStyle ?? null,
+        category: p.category ?? null,
+        hasNoRating: Boolean(p.hasNoRating ?? true),
+        ratings: p.ratings ?? [],
+        topResult: null
+      }));
+    sendJson(res, 200, {
+      items,
+      page,
+      limit,
+      total: allMatched.length
+    });
+    return;
+  }
+
   if (req.method === "GET" && url.pathname.startsWith("/api/v1/profiles/")) {
     const username = decodeURIComponent(url.pathname.replace("/api/v1/profiles/", ""));
     const profile = profiles.get(username);
@@ -1097,6 +1844,7 @@ const server = http.createServer(async (req, res) => {
   if (req.method === "POST" && url.pathname === "/api/v1/e2e/scoreboard/reset") {
     scoreboardRooms.clear();
     scoreboardHistory.length = 0;
+    scoreboardFinishedBySession.clear();
     for (const clients of scoreboardClients.values()) {
       for (const socket of clients) {
         socket.destroy();
@@ -1256,6 +2004,7 @@ const server = http.createServer(async (req, res) => {
       type: "match_finished",
       match: finishResult
     });
+    scoreboardFinishedBySession.set(sessionId, finishResult);
     scoreboardRooms.delete(sessionId);
     sendJson(res, 200, finishResult);
     return;
@@ -1394,6 +2143,1556 @@ const server = http.createServer(async (req, res) => {
     ticket.updatedAt = new Date().toISOString();
     sendJson(res, 200, ticket);
     return;
+  }
+
+function getMockBracketEntry(state, league, stage, categoryId, ensure = false) {
+  const key = `${stage.id}:${categoryId}`;
+  let b = state.bracketsByEntryKey[key];
+  if (!b && ensure) {
+    const existingEntry = stage.entries[categoryId];
+    const defaultScheme =
+      league.pointSchemes.find((ps) => ps.isDefault)?.rules ?? DEFAULT_LEAGUE_SCHEME;
+    b = {
+      entryId: existingEntry?.id ?? `entry_${++state.seq}`,
+      format: null,
+      seedingMode: "SEEDED_SNAKE",
+      hasThirdPlaceMatch: false,
+      playersPerGroup: 3,
+      advancingPerGroup: 2,
+      stageSetRules: {
+        defaultBestOf: 5,
+        groupStage: 3,
+        knockout: 5,
+        semifinal: 5,
+        final: 5,
+        thirdPlace: 5
+      },
+      pointSchemeSnapshot: existingEntry?.pointSchemeSnapshot
+        ? cloneScheme(existingEntry.pointSchemeSnapshot)
+        : cloneScheme(defaultScheme),
+      engineStatus: "SETUP",
+      publishedAt: null,
+      participants: [],
+      groups: [],
+      matches: []
+    };
+    state.bracketsByEntryKey[key] = b;
+  }
+  return b ?? null;
+}
+
+function formatMockParticipantMatchName(league, participant) {
+  if (!participant) return null;
+  const p1 = league.players.find((p) => p.id === participant.leaguePlayerId);
+  const p2 = participant.partnerPlayerId
+    ? league.players.find((p) => p.id === participant.partnerPlayerId)
+    : null;
+  if (!p1) return null;
+  return p2 ? `${p1.displayName} / ${p2.displayName}` : p1.displayName;
+}
+
+function hydrateMockParticipant(league, entryId, p) {
+  const p1 = league.players.find((pl) => pl.id === p.leaguePlayerId);
+  const p2 = p.partnerPlayerId
+    ? league.players.find((pl) => pl.id === p.partnerPlayerId)
+    : null;
+  return {
+    id: p.id,
+    tournamentCategoryEntryId: entryId,
+    leaguePlayerId: p.leaguePlayerId,
+    displayName: p1?.displayName ?? "Unknown",
+    clubName: p1?.clubName ?? null,
+    partnerPlayerId: p.partnerPlayerId ?? null,
+    partnerDisplayName: p2?.displayName ?? null,
+    partnerClubName: p2?.clubName ?? null,
+    seedNumber: p.seedNumber ?? null,
+    groupId: p.groupId ?? null,
+    manualTiebreakOrder: p.manualTiebreakOrder ?? null,
+    finalPlacement: p.finalPlacement ?? null
+  };
+}
+
+function computeMockGroupStandings(league, entryId, groupParticipants, groupMatches, advancingCount) {
+  const accMap = new Map();
+  for (const p of groupParticipants) {
+    const view = hydrateMockParticipant(league, entryId, p);
+    accMap.set(p.id, {
+      participant: p,
+      view,
+      matchesPlayed: 0,
+      wins: 0,
+      losses: 0,
+      walkoverLosses: 0,
+      matchPoints: 0,
+      setsWon: 0,
+      setsLost: 0,
+      pointsWon: 0,
+      pointsLost: 0
+    });
+  }
+
+  const finishedMatches = groupMatches.filter(
+    (m) => (m.status === "COMPLETED" || m.status === "WALKOVER") && m.player1Id && m.player2Id && m.winnerId
+  );
+
+  for (const m of finishedMatches) {
+    const a1 = accMap.get(m.player1Id);
+    const a2 = accMap.get(m.player2Id);
+    if (!a1 || !a2) continue;
+    a1.matchesPlayed += 1;
+    a2.matchesPlayed += 1;
+    a1.setsWon += m.player1SetsWon;
+    a1.setsLost += m.player2SetsWon;
+    a2.setsWon += m.player2SetsWon;
+    a2.setsLost += m.player1SetsWon;
+    for (const s of m.setScores ?? []) {
+      a1.pointsWon += s.p1;
+      a1.pointsLost += s.p2;
+      a2.pointsWon += s.p2;
+      a2.pointsLost += s.p1;
+    }
+    if (m.winnerId === m.player1Id) {
+      a1.wins += 1;
+      a1.matchPoints += 2;
+      a2.losses += 1;
+      if (m.status === "WALKOVER") a2.walkoverLosses += 1;
+      else a2.matchPoints += 1;
+    } else {
+      a2.wins += 1;
+      a2.matchPoints += 2;
+      a1.losses += 1;
+      if (m.status === "WALKOVER") a1.walkoverLosses += 1;
+      else a1.matchPoints += 1;
+    }
+  }
+
+  const list = Array.from(accMap.values());
+  if (finishedMatches.length === 0) {
+    return list
+      .sort(
+        (a, b) =>
+          (a.participant.seedNumber ?? 999) - (b.participant.seedNumber ?? 999) ||
+          a.view.displayName.localeCompare(b.view.displayName)
+      )
+      .map((acc, idx) => ({
+        participantId: acc.participant.id,
+        leaguePlayerId: acc.participant.leaguePlayerId,
+        displayName: acc.view.displayName,
+        clubName: acc.view.clubName,
+        partnerPlayerId: acc.view.partnerPlayerId,
+        partnerDisplayName: acc.view.partnerDisplayName,
+        rank: idx + 1,
+        matchesPlayed: 0,
+        wins: 0,
+        losses: 0,
+        walkoverLosses: 0,
+        matchPoints: 0,
+        setsWon: 0,
+        setsLost: 0,
+        pointsWon: 0,
+        pointsLost: 0,
+        setsRatio: null,
+        pointsRatio: null,
+        advances: idx < advancingCount,
+        hasUnresolvedTie: false,
+        tiebreakMethod: null
+      }));
+  }
+
+  const ratio = (w, l) => (l === 0 ? (w > 0 ? 9999 : null) : Number((w / l).toFixed(4)));
+  const computeSubsetMetric = (subsetIds, targetId) => {
+    let mp = 0, sw = 0, sl = 0, pw = 0, pl = 0;
+    for (const m of finishedMatches) {
+      if (!subsetIds.has(m.player1Id) || !subsetIds.has(m.player2Id)) continue;
+      const isP1 = m.player1Id === targetId;
+      if (!isP1 && m.player2Id !== targetId) continue;
+      if (m.winnerId === targetId) mp += 2;
+      else if (m.status !== "WALKOVER") mp += 1;
+      sw += isP1 ? m.player1SetsWon : m.player2SetsWon;
+      sl += isP1 ? m.player2SetsWon : m.player1SetsWon;
+      for (const s of m.setScores ?? []) {
+        pw += isP1 ? s.p1 : s.p2;
+        pl += isP1 ? s.p2 : s.p1;
+      }
+    }
+    return { mp, sr: ratio(sw, sl) ?? 0, pr: ratio(pw, pl) ?? 0 };
+  };
+
+  list.sort((a, b) => {
+    if (b.matchPoints !== a.matchPoints) return b.matchPoints - a.matchPoints;
+    const tiedIds = new Set(list.filter((x) => x.matchPoints === a.matchPoints).map((x) => x.participant.id));
+    if (tiedIds.size >= 2) {
+      const ma = computeSubsetMetric(tiedIds, a.participant.id);
+      const mb = computeSubsetMetric(tiedIds, b.participant.id);
+      if (mb.mp !== ma.mp) return mb.mp - ma.mp;
+      if (mb.sr !== ma.sr) return mb.sr - ma.sr;
+      if (mb.pr !== ma.pr) return mb.pr - ma.pr;
+    }
+    if (a.participant.manualTiebreakOrder != null && b.participant.manualTiebreakOrder != null) {
+      return a.participant.manualTiebreakOrder - b.participant.manualTiebreakOrder;
+    }
+    return (a.participant.seedNumber ?? 999) - (b.participant.seedNumber ?? 999);
+  });
+
+  return list.map((acc, idx) => {
+    const samePts = list.filter((x) => x.matchPoints === acc.matchPoints);
+    let hasUnresolvedTie = false;
+    let tiebreakMethod = samePts.length === 1 ? "POINTS" : "HEAD_TO_HEAD";
+    if (samePts.length >= 2) {
+      const subsetIds = new Set(samePts.map((x) => x.participant.id));
+      const myM = computeSubsetMetric(subsetIds, acc.participant.id);
+      const exactTied = samePts.filter((x) => {
+        const xm = computeSubsetMetric(subsetIds, x.participant.id);
+        return xm.mp === myM.mp && xm.sr === myM.sr && xm.pr === myM.pr;
+      });
+      if (exactTied.length >= 2) {
+        if (exactTied.every((x) => x.participant.manualTiebreakOrder != null)) {
+          tiebreakMethod = "MANUAL";
+        } else {
+          hasUnresolvedTie = true;
+          tiebreakMethod = "DEADLOCK";
+        }
+      }
+    }
+    return {
+      participantId: acc.participant.id,
+      leaguePlayerId: acc.participant.leaguePlayerId,
+      displayName: acc.view.displayName,
+      clubName: acc.view.clubName,
+      partnerPlayerId: acc.view.partnerPlayerId,
+      partnerDisplayName: acc.view.partnerDisplayName,
+      rank: idx + 1,
+      matchesPlayed: acc.matchesPlayed,
+      wins: acc.wins,
+      losses: acc.losses,
+      walkoverLosses: acc.walkoverLosses,
+      matchPoints: acc.matchPoints,
+      setsWon: acc.setsWon,
+      setsLost: acc.setsLost,
+      pointsWon: acc.pointsWon,
+      pointsLost: acc.pointsLost,
+      setsRatio: ratio(acc.setsWon, acc.setsLost),
+      pointsRatio: ratio(acc.pointsWon, acc.pointsLost),
+      advances: idx < advancingCount,
+      hasUnresolvedTie,
+      tiebreakMethod
+    };
+  });
+}
+
+function hydrateMockMatch(league, entry, m) {
+  const p1Part = m.player1Id ? entry.participants.find((p) => p.id === m.player1Id) : null;
+  const p2Part = m.player2Id ? entry.participants.find((p) => p.id === m.player2Id) : null;
+  const p1 = p1Part ? league.players.find((pl) => pl.id === p1Part.leaguePlayerId) : null;
+  const p2 = p2Part ? league.players.find((pl) => pl.id === p2Part.leaguePlayerId) : null;
+  return {
+    ...m,
+    tournamentCategoryEntryId: entry.entryId,
+    player1Name: formatMockParticipantMatchName(league, p1Part),
+    player2Name: formatMockParticipantMatchName(league, p2Part),
+    player1ClubName: p1?.clubName ?? null,
+    player2ClubName: p2?.clubName ?? null
+  };
+}
+
+function resolveMockBestOf(setRules, stageType, roundNumber, totalKnockoutRounds) {
+  if (stageType === "GROUP") return setRules.groupStage ?? setRules.defaultBestOf ?? 5;
+  if (stageType === "THIRD_PLACE") return setRules.thirdPlace ?? setRules.knockout ?? setRules.defaultBestOf ?? 5;
+  if (roundNumber === totalKnockoutRounds) return setRules.final ?? setRules.knockout ?? setRules.defaultBestOf ?? 5;
+  if (totalKnockoutRounds >= 2 && roundNumber === totalKnockoutRounds - 1) {
+    return setRules.semifinal ?? setRules.knockout ?? setRules.defaultBestOf ?? 5;
+  }
+  return setRules.knockout ?? setRules.defaultBestOf ?? 5;
+}
+
+function buildMockKnockoutMatches(state, entry, round1Slots) {
+  const n = round1Slots.length;
+  const totalRounds = Math.max(1, Math.log2(n));
+  const rounds = [];
+  for (let r = 1; r <= totalRounds; r += 1) {
+    const count = n / 2 ** r;
+    const roundMatches = [];
+    const bestOfSets = resolveMockBestOf(entry.stageSetRules, "KNOCKOUT", r, totalRounds);
+    for (let i = 1; i <= count; i += 1) {
+      state.seq += 1;
+      roundMatches.push({
+        id: `tmatch_${state.seq}`,
+        stageType: "KNOCKOUT",
+        roundNumber: r,
+        matchOrder: i,
+        groupId: null,
+        player1Id: r === 1 ? (round1Slots[(i - 1) * 2] ?? null) : null,
+        player2Id: r === 1 ? (round1Slots[(i - 1) * 2 + 1] ?? null) : null,
+        winnerId: null,
+        bestOfSets,
+        player1SetsWon: 0,
+        player2SetsWon: 0,
+        setScores: [],
+        status: "PENDING",
+        nextMatchId: null,
+        nextMatchSlot: null,
+        loserNextMatchId: null,
+        loserNextMatchSlot: null,
+        scoreboardSessionId: null
+      });
+    }
+    rounds.push(roundMatches);
+  }
+  for (let r = 0; r < rounds.length - 1; r += 1) {
+    for (let i = 0; i < rounds[r].length; i += 1) {
+      const m = rounds[r][i];
+      const next = rounds[r + 1][Math.floor(i / 2)];
+      m.nextMatchId = next.id;
+      m.nextMatchSlot = (i % 2) + 1;
+    }
+  }
+  const all = rounds.flat();
+  if (entry.hasThirdPlaceMatch && totalRounds >= 2) {
+    const sfMatches = rounds[totalRounds - 2];
+    state.seq += 1;
+    const thirdMatch = {
+      id: `tmatch_${state.seq}`,
+      stageType: "THIRD_PLACE",
+      roundNumber: totalRounds,
+      matchOrder: 2,
+      groupId: null,
+      player1Id: null,
+      player2Id: null,
+      winnerId: null,
+      bestOfSets: resolveMockBestOf(entry.stageSetRules, "THIRD_PLACE", totalRounds, totalRounds),
+      player1SetsWon: 0,
+      player2SetsWon: 0,
+      setScores: [],
+      status: "PENDING",
+      nextMatchId: null,
+      nextMatchSlot: null,
+      loserNextMatchId: null,
+      loserNextMatchSlot: null,
+      scoreboardSessionId: null
+    };
+    if (sfMatches[0]) {
+      sfMatches[0].loserNextMatchId = thirdMatch.id;
+      sfMatches[0].loserNextMatchSlot = 1;
+    }
+    if (sfMatches[1]) {
+      sfMatches[1].loserNextMatchId = thirdMatch.id;
+      sfMatches[1].loserNextMatchSlot = 2;
+    }
+    all.push(thirdMatch);
+  }
+  const byId = new Map(all.map((m) => [m.id, m]));
+  for (const m of rounds[0]) {
+    if (m.player1Id && !m.player2Id) {
+      m.status = "BYE";
+      m.winnerId = m.player1Id;
+      if (m.nextMatchId && byId.has(m.nextMatchId)) {
+        const next = byId.get(m.nextMatchId);
+        if (m.nextMatchSlot === 1) next.player1Id = m.winnerId;
+        else next.player2Id = m.winnerId;
+      }
+    } else if (!m.player1Id && m.player2Id) {
+      m.status = "BYE";
+      m.winnerId = m.player2Id;
+      if (m.nextMatchId && byId.has(m.nextMatchId)) {
+        const next = byId.get(m.nextMatchId);
+        if (m.nextMatchSlot === 1) next.player1Id = m.winnerId;
+        else next.player2Id = m.winnerId;
+      }
+    }
+  }
+  return all;
+}
+
+function collectMockDownstreamMatchIds(matches, rootMatchId) {
+  const byId = new Map(matches.map((m) => [m.id, m]));
+  const root = byId.get(rootMatchId);
+  if (!root) return { affectedMatchIds: [], startedMatchIds: [] };
+  const visited = new Set();
+  const queue = [];
+  if (root.nextMatchId) queue.push(root.nextMatchId);
+  if (root.loserNextMatchId) queue.push(root.loserNextMatchId);
+  while (queue.length > 0) {
+    const id = queue.shift();
+    if (!id || visited.has(id)) continue;
+    visited.add(id);
+    const m = byId.get(id);
+    if (!m) continue;
+    if (m.nextMatchId) queue.push(m.nextMatchId);
+    if (m.loserNextMatchId) queue.push(m.loserNextMatchId);
+  }
+  const affectedMatchIds = Array.from(visited);
+  const startedMatchIds = affectedMatchIds.filter((id) => {
+    const s = byId.get(id)?.status;
+    return s === "IN_PROGRESS" || s === "COMPLETED" || s === "WALKOVER";
+  });
+  return { affectedMatchIds, startedMatchIds };
+}
+
+function computeMockPlacementsAndPreview(league, entry, groupStandingsMap) {
+  const placementByPart = new Map();
+  const koMatches = entry.matches.filter((m) => m.stageType === "KNOCKOUT");
+  const thirdPlaceMatch = entry.matches.find((m) => m.stageType === "THIRD_PLACE") ?? null;
+  if (entry.format === "ROUND_ROBIN_ONLY") {
+    const groups = Object.values(groupStandingsMap);
+    if (groups.length === 1) {
+      for (const r of groups[0]) placementByPart.set(r.participantId, r.rank);
+    } else {
+      const merged = groups.flat().sort((a, b) => a.rank - b.rank || b.matchPoints - a.matchPoints);
+      merged.forEach((r, idx) => placementByPart.set(r.participantId, idx + 1));
+    }
+  } else {
+    const totalRounds = koMatches.reduce((max, m) => Math.max(max, m.roundNumber), 0);
+    const finalMatch = koMatches.find((m) => m.roundNumber === totalRounds);
+    if (finalMatch?.winnerId && finalMatch.player1Id && finalMatch.player2Id) {
+      const loser = finalMatch.winnerId === finalMatch.player1Id ? finalMatch.player2Id : finalMatch.player1Id;
+      placementByPart.set(finalMatch.winnerId, 1);
+      placementByPart.set(loser, 2);
+    }
+    if (entry.hasThirdPlaceMatch && thirdPlaceMatch?.winnerId && thirdPlaceMatch.player1Id && thirdPlaceMatch.player2Id) {
+      const fourth = thirdPlaceMatch.winnerId === thirdPlaceMatch.player1Id ? thirdPlaceMatch.player2Id : thirdPlaceMatch.player1Id;
+      placementByPart.set(thirdPlaceMatch.winnerId, 3);
+      placementByPart.set(fourth, 4);
+    }
+    for (const m of koMatches) {
+      if (!m.winnerId || !m.player1Id || !m.player2Id) continue;
+      if (m.roundNumber === totalRounds) continue;
+      if (entry.hasThirdPlaceMatch && totalRounds >= 2 && m.roundNumber === totalRounds - 1) continue;
+      const loser = m.winnerId === m.player1Id ? m.player2Id : m.player1Id;
+      const shared = 2 ** (totalRounds - m.roundNumber) + 1;
+      if (!placementByPart.has(loser)) placementByPart.set(loser, shared);
+    }
+    const koCount = Math.max(placementByPart.size, koMatches.filter((m) => m.roundNumber === 1).length * 2);
+    for (const p of entry.participants) {
+      if (!placementByPart.has(p.id)) placementByPart.set(p.id, koCount + 1);
+    }
+  }
+  const rules = entry.pointSchemeSnapshot ?? DEFAULT_LEAGUE_SCHEME;
+  const resolvePoints = (placement) => {
+    if (rules.placements?.[String(placement)] != null) return rules.placements[String(placement)];
+    const keys = Object.keys(rules.placements ?? {}).map(Number).filter((k) => !Number.isNaN(k) && k <= placement).sort((a, b) => b - a);
+    if (placement <= 8 && keys.length > 0) return rules.placements[String(keys[0])];
+    return rules.participation ?? 10;
+  };
+  return entry.participants
+    .map((p) => {
+      const p1 = league.players.find((pl) => pl.id === p.leaguePlayerId);
+      const p2 = p.partnerPlayerId ? league.players.find((pl) => pl.id === p.partnerPlayerId) : null;
+      const placement = placementByPart.get(p.id) ?? 9;
+      return {
+        participantId: p.id,
+        leaguePlayerId: p.leaguePlayerId,
+        displayName: p1?.displayName ?? "Unknown",
+        partnerPlayerId: p.partnerPlayerId ?? null,
+        partnerDisplayName: p2?.displayName ?? null,
+        placement,
+        pointsAwarded: resolvePoints(placement),
+        isWalkover: false
+      };
+    })
+    .sort((a, b) => a.placement - b.placement);
+}
+
+function hydrateMockBracketResponse(league, stage, category, entry) {
+  const advancingCount = entry.format === "GROUPS_AND_KNOCKOUT" ? (entry.advancingPerGroup ?? 2) : 0;
+  const groupStandingsMap = {};
+  const hydratedGroups = entry.groups
+    .slice()
+    .sort((a, b) => a.displayOrder - b.displayOrder)
+    .map((g) => {
+      const gParts = entry.participants.filter((p) => p.groupId === g.id);
+      const gMatches = entry.matches.filter((m) => m.stageType === "GROUP" && m.groupId === g.id);
+      const standings = computeMockGroupStandings(league, entry.entryId, gParts, gMatches, advancingCount);
+      groupStandingsMap[g.id] = standings;
+      return {
+        id: g.id,
+        tournamentCategoryEntryId: entry.entryId,
+        name: g.name,
+        displayOrder: g.displayOrder,
+        participants: gParts.map((p) => hydrateMockParticipant(league, entry.entryId, p)),
+        matches: gMatches.map((m) => hydrateMockMatch(league, entry, m)),
+        standings
+      };
+    });
+
+  const knockoutMatches = entry.matches
+    .filter((m) => m.stageType === "KNOCKOUT")
+    .sort((a, b) => a.roundNumber - b.roundNumber || a.matchOrder - b.matchOrder)
+    .map((m) => hydrateMockMatch(league, entry, m));
+  const thirdRaw = entry.matches.find((m) => m.stageType === "THIRD_PLACE") ?? null;
+  const thirdPlaceMatch = thirdRaw ? hydrateMockMatch(league, entry, thirdRaw) : null;
+
+  const groupMatches = entry.matches.filter((m) => m.stageType === "GROUP");
+  const allGroupMatchesCompleted =
+    groupMatches.length > 0 && groupMatches.every((m) => m.status === "COMPLETED" || m.status === "WALKOVER");
+  const hasUnresolvedGroupTies = Object.values(groupStandingsMap).some((rows) =>
+    rows.some((r) => r.hasUnresolvedTie)
+  );
+  const allKnockoutDone =
+    knockoutMatches.length > 0 &&
+    knockoutMatches.every((m) => m.status === "COMPLETED" || m.status === "WALKOVER" || m.status === "BYE") &&
+    (!thirdPlaceMatch || thirdPlaceMatch.status === "COMPLETED" || thirdPlaceMatch.status === "WALKOVER");
+
+  const readyToPublish =
+    entry.format === "ROUND_ROBIN_ONLY"
+      ? allGroupMatchesCompleted && !hasUnresolvedGroupTies
+      : allKnockoutDone && (!thirdPlaceMatch || !hasUnresolvedGroupTies);
+
+  const placementPreview = computeMockPlacementsAndPreview(league, entry, groupStandingsMap).map((item) => ({
+    leaguePlayerId: item.leaguePlayerId,
+    displayName: item.displayName,
+    partnerPlayerId: item.partnerPlayerId,
+    partnerDisplayName: item.partnerDisplayName,
+    placement: item.placement,
+    pointsAwarded: item.pointsAwarded,
+    isWalkover: item.isWalkover
+  }));
+
+  return {
+    leagueId: league.id,
+    leagueSlug: league.slug,
+    stage: {
+      id: stage.id,
+      leagueId: stage.leagueId,
+      seasonId: stage.seasonId,
+      eventId: stage.eventId,
+      createdById: stage.createdById,
+      stageNumber: stage.stageNumber,
+      name: stage.name,
+      location: stage.location,
+      startsAt: stage.startsAt,
+      status: stage.status,
+      mode: stage.mode,
+      categoryEntries: Object.values(stage.entries).map((e) => ({
+        id: e.id,
+        tournamentId: e.tournamentId,
+        categoryId: e.categoryId,
+        status: e.status,
+        pointSchemeSnapshot: e.pointSchemeSnapshot,
+        resultsCount: e.results.length,
+        updatedAt: e.updatedAt
+      }))
+    },
+    category,
+    canManage:
+      activeE2eSignedIn && (league.ownerId === activeE2eUserId || activeE2eRole === "PLATFORM_ADMIN"),
+    config: {
+      entryId: entry.entryId,
+      format: entry.format,
+      seedingMode: entry.seedingMode,
+      hasThirdPlaceMatch: entry.hasThirdPlaceMatch,
+      playersPerGroup: entry.playersPerGroup,
+      advancingPerGroup: entry.advancingPerGroup,
+      stageSetRules: entry.stageSetRules,
+      pointSchemeSnapshot: entry.pointSchemeSnapshot,
+      engineStatus: entry.engineStatus,
+      publishedAt: entry.publishedAt
+    },
+    participants: entry.participants.map((p) => hydrateMockParticipant(league, entry.entryId, p)),
+    groups: hydratedGroups,
+    knockoutMatches,
+    thirdPlaceMatch,
+    allGroupMatchesCompleted,
+    hasUnresolvedGroupTies,
+    readyToPublish,
+    placementPreview
+  };
+}
+
+  if (req.method === "POST" && url.pathname === "/api/v1/e2e/leagues/reset") {
+    const body = await readBody(req).catch(() => ({}));
+    leaguesState = createDefaultLeaguesState();
+    scoreboardFinishedBySession.clear();
+    walletBalance = typeof body.walletBalance === "number" ? body.walletBalance : 1000;
+    activeE2eUserId = "user_e2e_1";
+    activeE2eRole = "USER";
+    activeE2eSignedIn = true;
+    sendJson(res, 200, { ok: true, walletBalance });
+    return;
+  }
+
+  if (url.pathname === "/api/v1/leagues" || url.pathname.startsWith("/api/v1/leagues/")) {
+    const state = getLeaguesState();
+    const subPath = url.pathname.replace(/^\/api\/v1\/leagues\/?/, "");
+
+    if (req.method === "GET" && subPath === "") {
+      const nameQuery = (url.searchParams.get("name") ?? "").trim().toLowerCase();
+      const filtered = state.leagues
+        .filter((l) => l.visibility === "PUBLIC")
+        .filter((l) => !nameQuery || l.name.toLowerCase().includes(nameQuery) || (l.description ?? "").toLowerCase().includes(nameQuery))
+        .map(toMockLeagueSummary);
+      sendJson(res, 200, { items: filtered, page: 1, limit: 20, total: filtered.length });
+      return;
+    }
+
+    if (req.method === "GET" && subPath === "mine") {
+      if (!activeE2eSignedIn) {
+        sendJson(res, 401, { error: { code: "AUTHENTICATION_REQUIRED" } });
+        return;
+      }
+      const items = state.leagues.filter((l) => l.ownerId === activeE2eUserId).map(toMockLeagueSummary);
+      sendJson(res, 200, { items });
+      return;
+    }
+
+    if (req.method === "GET" && subPath === "invites/me") {
+      if (!activeE2eSignedIn) {
+        sendJson(res, 401, { error: { code: "AUTHENTICATION_REQUIRED" } });
+        return;
+      }
+      const statusFilter = url.searchParams.get("status") ?? "PENDING";
+      const items = state.invites
+        .filter((inv) => inv.invitedUserId === activeE2eUserId)
+        .filter((inv) => statusFilter === "ALL" || inv.status === "PENDING")
+        .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+        .map((inv) => hydrateMockInvite(state, inv));
+      sendJson(res, 200, { items });
+      return;
+    }
+
+    const respondMatch = subPath.match(/^invites\/([^/]+)\/respond$/);
+    if (req.method === "POST" && respondMatch) {
+      if (!activeE2eSignedIn) {
+        sendJson(res, 401, { error: { code: "AUTHENTICATION_REQUIRED" } });
+        return;
+      }
+      const inviteId = decodeURIComponent(respondMatch[1]);
+      const inv = state.invites.find((item) => item.id === inviteId);
+      if (!inv) {
+        sendJson(res, 404, { error: { code: "LEAGUE_RESOURCE_NOT_FOUND" } });
+        return;
+      }
+      if (inv.invitedUserId !== activeE2eUserId) {
+        sendJson(res, 403, { error: { code: "LEAGUE_FORBIDDEN" } });
+        return;
+      }
+      const body = await readBody(req);
+      const action = body.action;
+      const leagueObj = state.leagues.find((l) => l.id === inv.leagueId);
+      const playerObj = leagueObj?.players.find((p) => p.id === inv.leaguePlayerId);
+      if (!leagueObj || !playerObj) {
+        sendJson(res, 404, { error: { code: "LEAGUE_RESOURCE_NOT_FOUND" } });
+        return;
+      }
+
+      const now = new Date().toISOString();
+      if (action === "ACCEPT") {
+        const dup = leagueObj.players.find(
+          (p) =>
+            p.id !== playerObj.id &&
+            p.userId === activeE2eUserId &&
+            p.linkStatus === "ACCEPTED"
+        );
+        if (dup) {
+          const prof = findMockProfileByUserId(activeE2eUserId);
+          sendJson(res, 409, {
+            error: {
+              code: "LEAGUE_PLAYER_USER_ALREADY_LINKED",
+              details: {
+                existingPlayerId: dup.id,
+                existingPlayerName: dup.displayName,
+                username: prof?.username ?? activeE2eUserId
+              }
+            }
+          });
+          return;
+        }
+        inv.status = "ACCEPTED";
+        inv.respondedAt = now;
+        inv.updatedAt = now;
+        for (const other of state.invites) {
+          if (other.id !== inv.id && other.leaguePlayerId === playerObj.id && other.status === "PENDING") {
+            other.status = "CANCELLED";
+            other.updatedAt = now;
+          }
+        }
+        playerObj.userId = activeE2eUserId;
+        playerObj.linkStatus = "ACCEPTED";
+      } else {
+        inv.status = "DECLINED";
+        inv.respondedAt = now;
+        inv.updatedAt = now;
+        playerObj.userId = null;
+        playerObj.linkStatus = "DECLINED";
+      }
+
+      sendJson(res, 200, {
+        invite: hydrateMockInvite(state, inv),
+        player: enrichMockPlayer(state, playerObj)
+      });
+      return;
+    }
+
+    const rankingsMatch = subPath.match(/^profiles\/([^/]+)\/rankings$/);
+    if (req.method === "GET" && rankingsMatch) {
+      const targetUsername = decodeURIComponent(rankingsMatch[1]).replace(/^@+/, "");
+      const targetProfile = profiles.get(targetUsername);
+      if (
+        !targetProfile ||
+        (targetProfile.status !== "ACTIVE" &&
+          (!activeE2eSignedIn || targetProfile.userId !== activeE2eUserId))
+      ) {
+        sendJson(res, 404, { error: { code: "PROFILE_NOT_FOUND" } });
+        return;
+      }
+      sendJson(res, 200, computeMockProfileRankings(state, targetProfile));
+      return;
+    }
+
+    if (req.method === "POST" && subPath === "") {
+      if (!activeE2eSignedIn) {
+        sendJson(res, 401, { error: { code: "AUTHENTICATION_REQUIRED" } });
+        return;
+      }
+      const body = await readBody(req);
+      if (walletBalance < 200) {
+        sendJson(res, 409, { error: { code: "INSUFFICIENT_BALANCE", messageKey: "errors.wallet.insufficient_balance", details: { balance: walletBalance, required: 200 } } });
+        return;
+      }
+      walletBalance -= 200;
+      state.seq += 1;
+      const now = new Date().toISOString();
+      const id = `league_${state.seq}`;
+      const slug = body.slug || `${normalizeLeagueName(body.name).replace(/[^a-z0-9]+/g, "-")}-${state.seq}`;
+      const seasonId = `season_${state.seq}`;
+      const newLeague = {
+        id,
+        slug,
+        name: body.name,
+        description: body.description ?? null,
+        logoUrl: body.logoUrl ?? null,
+        ownerId: activeE2eUserId,
+        visibility: body.visibility ?? "PUBLIC",
+        monthlyCoinCost: 200,
+        billingStatus: "ACTIVE",
+        lastBilledAt: now,
+        billingExpiresAt: new Date(Date.now() + 30 * 86400_000).toISOString(),
+        createdAt: now,
+        updatedAt: now,
+        seasons: [{ id: seasonId, leagueId: id, name: body.initialSeasonName ?? "2026", isActive: true, categories: [] }],
+        pointSchemes: [{ id: `ps_${state.seq}`, leagueId: id, name: "Standard", isDefault: true, rules: body.defaultPointSchemeRules ?? cloneScheme(DEFAULT_LEAGUE_SCHEME) }],
+        players: [],
+        stages: []
+      };
+      state.leagues.unshift(newLeague);
+      sendJson(res, 201, toMockLeagueDetail(newLeague));
+      return;
+    }
+
+    const parts = subPath.split("/").map(decodeURIComponent);
+    const league = state.leagues.find((l) => l.id === parts[0] || l.slug === parts[0]);
+    if (!league) {
+      sendJson(res, 404, { error: { code: "LEAGUE_NOT_FOUND" } });
+      return;
+    }
+
+    if (req.method === "GET" && parts.length === 1) {
+      sendJson(res, 200, toMockLeagueDetail(league));
+      return;
+    }
+
+    if (req.method === "GET" && parts.length === 2 && parts[1] === "standings") {
+      sendJson(
+        res,
+        200,
+        computeMockStandings(league, {
+          seasonId: url.searchParams.get("seasonId") ?? undefined,
+          categoryId: url.searchParams.get("categoryId") ?? undefined,
+          tournamentId: url.searchParams.get("tournamentId") ?? undefined,
+          search: url.searchParams.get("search") ?? undefined
+        })
+      );
+      return;
+    }
+
+    if (req.method === "POST" && parts.length === 2 && parts[1] === "renew") {
+      if (walletBalance < 200) {
+        sendJson(res, 409, { error: { code: "INSUFFICIENT_BALANCE" } });
+        return;
+      }
+      walletBalance -= 200;
+      league.billingStatus = "ACTIVE";
+      league.lastBilledAt = new Date().toISOString();
+      league.billingExpiresAt = new Date(Date.now() + 30 * 86400_000).toISOString();
+      sendJson(res, 200, toMockLeagueDetail(league));
+      return;
+    }
+
+    if (req.method === "POST" && parts.length === 2 && parts[1] === "seasons") {
+      const body = await readBody(req);
+      state.seq += 1;
+      if (body.isActive) {
+        league.seasons.forEach((s) => { s.isActive = false; });
+      }
+      const season = { id: `season_${state.seq}`, leagueId: league.id, name: body.name, isActive: Boolean(body.isActive), categories: [] };
+      league.seasons.unshift(season);
+      sendJson(res, 201, season);
+      return;
+    }
+
+    if (req.method === "POST" && parts.length === 4 && parts[1] === "seasons" && parts[3] === "categories") {
+      const season = league.seasons.find((s) => s.id === parts[2]);
+      if (!season) {
+        sendJson(res, 404, { error: { code: "LEAGUE_RESOURCE_NOT_FOUND" } });
+        return;
+      }
+      const body = await readBody(req);
+      state.seq += 1;
+      const cat = {
+        id: `cat_${state.seq}`,
+        seasonId: season.id,
+        code: String(body.code).toUpperCase(),
+        name: body.name,
+        description: body.description ?? null,
+        displayOrder: body.displayOrder ?? season.categories.length + 1,
+        awardsYearEndPrizes: body.awardsYearEndPrizes ?? true,
+        matchFormat: body.matchFormat ?? "SINGLES"
+      };
+      season.categories.push(cat);
+      sendJson(res, 201, cat);
+      return;
+    }
+
+    if (req.method === "GET" && parts.length === 2 && parts[1] === "players") {
+      const items = league.players.map((p) => ({
+        ...enrichMockPlayer(state, p),
+        potentialDuplicates: league.players
+          .filter((c) => c.id !== p.id && (c.normalizedName === p.normalizedName || c.normalizedName.includes(p.normalizedName) || p.normalizedName.includes(c.normalizedName)))
+          .map((c) => ({ id: c.id, displayName: c.displayName, clubName: c.clubName }))
+      }));
+      sendJson(res, 200, { items });
+      return;
+    }
+
+    if (req.method === "POST" && parts.length === 2 && parts[1] === "players") {
+      const body = await readBody(req);
+      const rawUsername = typeof body.username === "string" ? body.username.trim().replace(/^@+/, "") : "";
+      let targetProf = null;
+      if (rawUsername) {
+        targetProf = profiles.get(rawUsername) ?? null;
+        if (!targetProf) {
+          sendJson(res, 404, { error: { code: "LEAGUE_RESOURCE_NOT_FOUND" } });
+          return;
+        }
+        const dup = league.players.find(
+          (p) => p.userId === targetProf.userId && p.linkStatus === "ACCEPTED"
+        );
+        if (dup) {
+          sendJson(res, 409, {
+            error: {
+              code: "LEAGUE_PLAYER_USER_ALREADY_LINKED",
+              details: {
+                existingPlayerId: dup.id,
+                existingPlayerName: dup.displayName,
+                username: targetProf.username
+              }
+            }
+          });
+          return;
+        }
+      }
+
+      state.seq += 1;
+      const player = {
+        id: `lp_${state.seq}`,
+        leagueId: league.id,
+        displayName: body.displayName,
+        normalizedName: normalizeLeagueName(body.displayName),
+        clubName: body.clubName ?? null,
+        affiliation: body.affiliation ?? null,
+        countryCode: body.countryCode ?? null,
+        userId: null,
+        linkStatus: "UNLINKED"
+      };
+      league.players.push(player);
+
+      if (targetProf) {
+        state.seq += 1;
+        const now = new Date().toISOString();
+        player.userId = targetProf.userId;
+        player.linkStatus = "PENDING";
+        state.invites.push({
+          id: `lpi_${state.seq}`,
+          leagueId: league.id,
+          leaguePlayerId: player.id,
+          invitedUserId: targetProf.userId,
+          invitedByUserId: activeE2eUserId,
+          status: "PENDING",
+          respondedAt: null,
+          createdAt: now,
+          updatedAt: now
+        });
+      }
+
+      sendJson(res, 201, enrichMockPlayer(state, player));
+      return;
+    }
+
+    if (req.method === "POST" && parts.length === 4 && parts[1] === "players" && parts[3] === "invite") {
+      const player = league.players.find((p) => p.id === parts[2]);
+      if (!player) {
+        sendJson(res, 404, { error: { code: "LEAGUE_RESOURCE_NOT_FOUND" } });
+        return;
+      }
+      const body = await readBody(req);
+      const rawUsername = typeof body.username === "string" ? body.username.trim().replace(/^@+/, "") : "";
+      const targetProf = profiles.get(rawUsername) ?? null;
+      if (!targetProf) {
+        sendJson(res, 404, { error: { code: "LEAGUE_RESOURCE_NOT_FOUND" } });
+        return;
+      }
+      const dup = league.players.find(
+        (p) => p.id !== player.id && p.userId === targetProf.userId && p.linkStatus === "ACCEPTED"
+      );
+      if (dup) {
+        sendJson(res, 409, {
+          error: {
+            code: "LEAGUE_PLAYER_USER_ALREADY_LINKED",
+            details: {
+              existingPlayerId: dup.id,
+              existingPlayerName: dup.displayName,
+              username: targetProf.username
+            }
+          }
+        });
+        return;
+      }
+      const now = new Date().toISOString();
+      for (const inv of state.invites) {
+        if (inv.leaguePlayerId === player.id && inv.status === "PENDING") {
+          inv.status = "CANCELLED";
+          inv.updatedAt = now;
+        }
+      }
+      state.seq += 1;
+      const invite = {
+        id: `lpi_${state.seq}`,
+        leagueId: league.id,
+        leaguePlayerId: player.id,
+        invitedUserId: targetProf.userId,
+        invitedByUserId: activeE2eUserId,
+        status: "PENDING",
+        respondedAt: null,
+        createdAt: now,
+        updatedAt: now
+      };
+      state.invites.push(invite);
+      player.userId = targetProf.userId;
+      player.linkStatus = "PENDING";
+      sendJson(res, 201, {
+        player: enrichMockPlayer(state, player),
+        invite: hydrateMockInvite(state, invite)
+      });
+      return;
+    }
+
+    if (req.method === "DELETE" && parts.length === 4 && parts[1] === "players" && parts[3] === "link") {
+      const player = league.players.find((p) => p.id === parts[2]);
+      if (!player) {
+        sendJson(res, 404, { error: { code: "LEAGUE_RESOURCE_NOT_FOUND" } });
+        return;
+      }
+      const now = new Date().toISOString();
+      for (const inv of state.invites) {
+        if (inv.leaguePlayerId === player.id && inv.status === "PENDING") {
+          inv.status = "CANCELLED";
+          inv.updatedAt = now;
+        }
+      }
+      player.userId = null;
+      player.linkStatus = "UNLINKED";
+      sendJson(res, 200, enrichMockPlayer(state, player));
+      return;
+    }
+
+    if (req.method === "GET" && parts.length === 3 && parts[1] === "players" && parts[2] === "merge-preview") {
+      const srcId = url.searchParams.get("sourcePlayerId");
+      const tgtId = url.searchParams.get("targetPlayerId");
+      const sourcePlayer = league.players.find((p) => p.id === srcId);
+      const targetPlayer = league.players.find((p) => p.id === tgtId);
+      if (!sourcePlayer || !targetPlayer) {
+        sendJson(res, 404, { error: { code: "LEAGUE_RESOURCE_NOT_FOUND" } });
+        return;
+      }
+      const conflicts = [];
+      let sourceResultCount = 0;
+      let targetResultCount = 0;
+      for (const st of league.stages) {
+        for (const [catId, entry] of Object.entries(st.entries)) {
+          const cat = league.seasons.flatMap((s) => s.categories).find((c) => c.id === catId);
+          const srcRow = entry.results.find((r) => r.leaguePlayerId === srcId || r.partnerPlayerId === srcId);
+          const tgtRow = entry.results.find((r) => r.leaguePlayerId === tgtId || r.partnerPlayerId === tgtId);
+          if (srcRow) sourceResultCount += 1;
+          if (tgtRow) targetResultCount += 1;
+          if (srcRow && tgtRow) {
+            conflicts.push({
+              tournamentCategoryEntryId: entry.id,
+              tournamentId: st.id,
+              tournamentName: st.name,
+              stageNumber: st.stageNumber,
+              categoryId: catId,
+              categoryName: cat?.name ?? catId,
+              sourcePlacement: srcRow.placement,
+              sourcePoints: srcRow.pointsAwarded,
+              targetPlacement: tgtRow.placement,
+              targetPoints: tgtRow.pointsAwarded,
+              sourceRole: srcRow.leaguePlayerId === srcId ? "PRIMARY" : "PARTNER",
+              targetRole: tgtRow.leaguePlayerId === tgtId ? "PRIMARY" : "PARTNER"
+            });
+          }
+        }
+      }
+      sendJson(res, 200, {
+        sourcePlayer: enrichMockPlayer(state, sourcePlayer),
+        targetPlayer: enrichMockPlayer(state, targetPlayer),
+        sourceResultCount,
+        targetResultCount,
+        conflicts
+      });
+      return;
+    }
+
+    if (req.method === "POST" && parts.length === 3 && parts[1] === "players" && parts[2] === "merge") {
+      const body = await readBody(req);
+      const { sourcePlayerId: srcId, targetPlayerId: tgtId, conflictResolution = "KEEP_HIGHER_POINTS" } = body;
+      const sourcePlayer = league.players.find((p) => p.id === srcId);
+      const targetPlayer = league.players.find((p) => p.id === tgtId);
+      if (!targetPlayer) {
+        sendJson(res, 404, { error: { code: "LEAGUE_RESOURCE_NOT_FOUND" } });
+        return;
+      }
+      let reassignedCount = 0;
+      let resolvedConflictsCount = 0;
+      for (const st of league.stages) {
+        for (const entry of Object.values(st.entries)) {
+          const srcIdx = entry.results.findIndex((r) => r.leaguePlayerId === srcId || r.partnerPlayerId === srcId);
+          if (srcIdx < 0) continue;
+          const srcRow = entry.results[srcIdx];
+          const tgtIdx = entry.results.findIndex((r) => r.leaguePlayerId === tgtId || r.partnerPlayerId === tgtId);
+          if (tgtIdx < 0) {
+            if (srcRow.leaguePlayerId === srcId) srcRow.leaguePlayerId = tgtId;
+            if (srcRow.partnerPlayerId === srcId) srcRow.partnerPlayerId = tgtId;
+            reassignedCount += 1;
+          } else {
+            resolvedConflictsCount += 1;
+            const tgtRow = entry.results[tgtIdx];
+            if (srcRow.id === tgtRow.id) {
+              if (srcRow.leaguePlayerId === tgtId && srcRow.partnerPlayerId === srcId) srcRow.partnerPlayerId = null;
+            } else if (conflictResolution === "KEEP_HIGHER_POINTS" && srcRow.pointsAwarded > tgtRow.pointsAwarded) {
+              entry.results.splice(tgtIdx, 1);
+              if (srcRow.leaguePlayerId === srcId) srcRow.leaguePlayerId = tgtId;
+              if (srcRow.partnerPlayerId === srcId) srcRow.partnerPlayerId = tgtId;
+              reassignedCount += 1;
+            } else {
+              entry.results.splice(srcIdx, 1);
+            }
+          }
+        }
+      }
+      if (sourcePlayer && sourcePlayer.linkStatus === "ACCEPTED" && targetPlayer.linkStatus !== "ACCEPTED") {
+        targetPlayer.userId = sourcePlayer.userId;
+        targetPlayer.linkStatus = "ACCEPTED";
+      }
+      league.players = league.players.filter((p) => p.id !== srcId);
+      sendJson(res, 200, { mergedIntoPlayer: enrichMockPlayer(state, targetPlayer), deletedPlayerId: srcId, reassignedCount, resolvedConflictsCount });
+      return;
+    }
+
+    if (req.method === "POST" && parts.length === 2 && parts[1] === "stages") {
+      if (walletBalance < 100) {
+        sendJson(res, 409, { error: { code: "INSUFFICIENT_BALANCE" } });
+        return;
+      }
+      const body = await readBody(req);
+      walletBalance -= 100;
+      state.seq += 1;
+      const stage = {
+        id: `stage_${state.seq}`,
+        leagueId: league.id,
+        seasonId: body.seasonId,
+        eventId: body.eventId ?? null,
+        createdById: activeE2eUserId,
+        stageNumber: body.stageNumber ?? league.stages.length + 1,
+        name: body.name,
+        location: body.location ?? null,
+        startsAt: body.startsAt,
+        status: "DRAFT",
+        mode: body.mode ?? "MANUAL_RESULTS",
+        entries: {}
+      };
+      league.stages.push(stage);
+      sendJson(res, 201, { ...stage, categoryEntries: [] });
+      return;
+    }
+
+    if (parts.length === 6 && parts[1] === "stages" && parts[3] === "categories" && parts[5] === "results") {
+      const stage = league.stages.find((s) => s.id === parts[2]);
+      const catId = parts[4];
+      if (!stage) {
+        sendJson(res, 404, { error: { code: "LEAGUE_RESOURCE_NOT_FOUND" } });
+        return;
+      }
+      if (req.method === "GET") {
+        const entry = stage.entries[catId];
+        sendJson(res, 200, {
+          id: entry?.id ?? "",
+          tournamentId: stage.id,
+          categoryId: catId,
+          status: entry?.status ?? "ACTIVE",
+          pointSchemeSnapshot: entry?.pointSchemeSnapshot ?? cloneScheme(DEFAULT_LEAGUE_SCHEME),
+          results: (entry?.results ?? []).map((r) => hydrateMockResult(league, r))
+        });
+        return;
+      }
+      if (req.method === "PUT") {
+        const body = await readBody(req);
+        state.seq += 1;
+        const entryId = stage.entries[catId]?.id ?? `entry_${state.seq}`;
+        const savedResults =
+          body.status === "CANCELLED_NO_QUORUM"
+            ? []
+            : (body.results ?? []).map((r, idx) => ({
+                id: `res_${state.seq}_${idx}`,
+                tournamentCategoryEntryId: entryId,
+                leaguePlayerId: r.leaguePlayerId,
+                partnerPlayerId: r.partnerPlayerId ?? null,
+                placement: r.placement,
+                pointsAwarded: r.isWalkover ? 0 : (r.pointsAwarded ?? 0),
+                isWalkover: Boolean(r.isWalkover)
+              }));
+        stage.entries[catId] = {
+          id: entryId,
+          tournamentId: stage.id,
+          categoryId: catId,
+          status: body.status ?? "ACTIVE",
+          pointSchemeSnapshot: body.pointSchemeSnapshot ?? cloneScheme(DEFAULT_LEAGUE_SCHEME),
+          updatedAt: new Date().toISOString(),
+          results: savedResults
+        };
+        if (body.publishStage !== false) {
+          stage.status = "COMPLETED";
+        }
+        sendJson(res, 200, {
+          id: entryId,
+          tournamentId: stage.id,
+          categoryId: catId,
+          status: stage.entries[catId].status,
+          pointSchemeSnapshot: stage.entries[catId].pointSchemeSnapshot,
+          results: savedResults.map((r) => hydrateMockResult(league, r))
+        });
+        return;
+      }
+    }
+
+    if (parts.length >= 6 && parts[1] === "stages" && parts[3] === "categories" && parts[5] === "bracket") {
+      const stage = league.stages.find((s) => s.id === parts[2]);
+      const category = league.seasons.flatMap((s) => s.categories).find((c) => c.id === parts[4]);
+      if (!stage || !category) {
+        sendJson(res, 404, { error: { code: "LEAGUE_RESOURCE_NOT_FOUND" } });
+        return;
+      }
+      const canManage =
+        activeE2eSignedIn && (league.ownerId === activeE2eUserId || activeE2eRole === "PLATFORM_ADMIN");
+      if (req.method !== "GET") {
+        if (!activeE2eSignedIn) {
+          sendJson(res, 401, { error: { code: "AUTHENTICATION_REQUIRED" } });
+          return;
+        }
+        if (!canManage) {
+          sendJson(res, 403, { error: { code: "LEAGUE_FORBIDDEN" } });
+          return;
+        }
+      }
+
+      const entry = getMockBracketEntry(state, league, stage, category.id, true);
+
+      if (req.method === "GET" && parts.length === 6) {
+        sendJson(res, 200, hydrateMockBracketResponse(league, stage, category, entry));
+        return;
+      }
+
+      if (req.method === "PUT" && parts.length === 7 && parts[6] === "config") {
+        const body = await readBody(req);
+        entry.format = body.format ?? entry.format;
+        entry.seedingMode = body.seedingMode ?? entry.seedingMode;
+        entry.hasThirdPlaceMatch =
+          body.format === "ROUND_ROBIN_ONLY" ? false : Boolean(body.hasThirdPlaceMatch);
+        entry.playersPerGroup =
+          body.format === "SINGLE_ELIMINATION" ? null : (body.playersPerGroup ?? entry.playersPerGroup ?? 3);
+        entry.advancingPerGroup =
+          body.format === "GROUPS_AND_KNOCKOUT" ? (body.advancingPerGroup ?? entry.advancingPerGroup ?? 2) : null;
+        if (body.stageSetRules) {
+          entry.stageSetRules = { ...entry.stageSetRules, ...body.stageSetRules };
+        }
+        if (body.pointSchemeSnapshot) {
+          entry.pointSchemeSnapshot = cloneScheme(body.pointSchemeSnapshot);
+        }
+        sendJson(res, 200, hydrateMockBracketResponse(league, stage, category, entry));
+        return;
+      }
+
+      if (req.method === "PUT" && parts.length === 7 && parts[6] === "participants") {
+        const body = await readBody(req);
+        entry.participants = (body.participants ?? []).map((p) => {
+          state.seq += 1;
+          return {
+            id: `tpart_${state.seq}`,
+            leaguePlayerId: p.leaguePlayerId,
+            partnerPlayerId: p.partnerPlayerId ?? null,
+            seedNumber: p.seedNumber ?? null,
+            groupId: null,
+            manualTiebreakOrder: null,
+            finalPlacement: null
+          };
+        });
+        entry.groups = [];
+        entry.matches = [];
+        entry.engineStatus = "SETUP";
+        entry.publishedAt = null;
+        sendJson(res, 200, hydrateMockBracketResponse(league, stage, category, entry));
+        return;
+      }
+
+      if (req.method === "POST" && parts.length === 7 && parts[6] === "generate") {
+        if (!entry.format || entry.participants.length < 2) {
+          sendJson(res, 400, { error: { code: "LEAGUE_VALIDATION_ERROR" } });
+          return;
+        }
+        entry.groups = [];
+        entry.matches = [];
+        entry.publishedAt = null;
+        for (const p of entry.participants) {
+          p.groupId = null;
+          p.manualTiebreakOrder = null;
+          p.finalPlacement = null;
+        }
+
+        const sorted = entry.participants
+          .slice()
+          .sort((a, b) => (a.seedNumber ?? 999) - (b.seedNumber ?? 999));
+
+        if (entry.format === "SINGLE_ELIMINATION") {
+          let size = 2;
+          while (size < sorted.length) size *= 2;
+          const seedOrder = (n) => {
+            let order = [1, 2];
+            while (order.length < n) {
+              const sum = order.length * 2 + 1;
+              const next = [];
+              for (const s of order) {
+                next.push(s, sum - s);
+              }
+              order = next;
+            }
+            return order;
+          };
+          const slots = seedOrder(size).map((seedIdx) => sorted[seedIdx - 1]?.id ?? null);
+          entry.matches = buildMockKnockoutMatches(state, entry, slots);
+          entry.engineStatus = "KNOCKOUT_IN_PROGRESS";
+        } else {
+          const ppg = entry.playersPerGroup || 3;
+          const groupCount = Math.max(1, Math.ceil(sorted.length / ppg));
+          const createdGroups = [];
+          for (let i = 0; i < groupCount; i += 1) {
+            state.seq += 1;
+            createdGroups.push({
+              id: `tgrp_${state.seq}`,
+              name: `Group ${String.fromCharCode(65 + i)}`,
+              displayOrder: i + 1,
+              members: []
+            });
+          }
+          sorted.forEach((p, idx) => {
+            const cycle = Math.floor(idx / groupCount);
+            const gIdx = entry.seedingMode === "SEEDED_SNAKE" && cycle % 2 === 1
+              ? groupCount - 1 - (idx % groupCount)
+              : idx % groupCount;
+            p.groupId = createdGroups[gIdx].id;
+            createdGroups[gIdx].members.push(p);
+          });
+          entry.groups = createdGroups.map(({ id, name, displayOrder }) => ({ id, name, displayOrder }));
+
+          const groupBestOf = resolveMockBestOf(entry.stageSetRules, "GROUP", 1, 1);
+          for (const g of createdGroups) {
+            const ids = g.members.map((m) => m.id);
+            if (ids.length % 2 === 1) ids.push(null);
+            const n = ids.length;
+            let order = 1;
+            for (let r = 1; r <= n - 1; r += 1) {
+              for (let i = 0; i < n / 2; i += 1) {
+                const a = ids[i];
+                const b = ids[n - 1 - i];
+                if (a && b) {
+                  state.seq += 1;
+                  entry.matches.push({
+                    id: `tmatch_${state.seq}`,
+                    stageType: "GROUP",
+                    roundNumber: r,
+                    matchOrder: order++,
+                    groupId: g.id,
+                    player1Id: a,
+                    player2Id: b,
+                    winnerId: null,
+                    bestOfSets: groupBestOf,
+                    player1SetsWon: 0,
+                    player2SetsWon: 0,
+                    setScores: [],
+                    status: "PENDING",
+                    nextMatchId: null,
+                    nextMatchSlot: null,
+                    loserNextMatchId: null,
+                    loserNextMatchSlot: null,
+                    scoreboardSessionId: null
+                  });
+                }
+              }
+              const fixed = ids[0];
+              const rest = [ids[n - 1], ...ids.slice(1, n - 1)];
+              ids.splice(0, n, fixed, ...rest);
+            }
+          }
+          entry.engineStatus = "GROUPS_IN_PROGRESS";
+        }
+        sendJson(res, 200, hydrateMockBracketResponse(league, stage, category, entry));
+        return;
+      }
+
+      if (req.method === "POST" && parts.length === 7 && parts[6] === "advance-knockout") {
+        const advPerGroup = entry.advancingPerGroup ?? 2;
+        const sortedGroups = entry.groups.slice().sort((a, b) => a.displayOrder - b.displayOrder);
+        const perGroupQualifiers = sortedGroups.map((g) => {
+          const gParts = entry.participants.filter((p) => p.groupId === g.id);
+          const gMatches = entry.matches.filter((m) => m.stageType === "GROUP" && m.groupId === g.id);
+          return computeMockGroupStandings(league, entry.entryId, gParts, gMatches, advPerGroup).slice(
+            0,
+            advPerGroup
+          );
+        });
+        const pairs = [];
+        if (perGroupQualifiers.length === 1) {
+          const q = perGroupQualifiers[0].map((r) => r.participantId);
+          for (let i = 0; i < Math.floor(q.length / 2); i += 1) {
+            pairs.push(q[i], q[q.length - 1 - i]);
+          }
+        } else {
+          for (let g = 0; g < perGroupQualifiers.length; g += 2) {
+            const gA = perGroupQualifiers[g] ?? [];
+            const gB = perGroupQualifiers[g + 1] ?? [];
+            if (gB.length >= 2 && gA.length >= 2) {
+              pairs.push(gA[0].participantId, gB[1].participantId);
+              pairs.push(gB[0].participantId, gA[1].participantId);
+            } else {
+              for (const r of gA) pairs.push(r.participantId);
+              for (const r of gB) pairs.push(r.participantId);
+            }
+          }
+        }
+        let size = 2;
+        while (size < pairs.length) size *= 2;
+        while (pairs.length < size) pairs.push(null);
+
+        entry.matches = entry.matches.filter((m) => m.stageType === "GROUP");
+        entry.matches.push(...buildMockKnockoutMatches(state, entry, pairs));
+        entry.engineStatus = "KNOCKOUT_IN_PROGRESS";
+        sendJson(res, 200, hydrateMockBracketResponse(league, stage, category, entry));
+        return;
+      }
+
+      if (
+        req.method === "PATCH" &&
+        parts.length === 9 &&
+        parts[6] === "groups" &&
+        parts[8] === "tiebreak"
+      ) {
+        const groupId = parts[7];
+        const body = await readBody(req);
+        const ids = body.orderedParticipantIds ?? [];
+        ids.forEach((pid, idx) => {
+          const part = entry.participants.find((p) => p.id === pid && p.groupId === groupId);
+          if (part) part.manualTiebreakOrder = idx + 1;
+        });
+        sendJson(res, 200, hydrateMockBracketResponse(league, stage, category, entry));
+        return;
+      }
+
+      const applyMockScoreUpdate = (match, updatePayload) => {
+        const nextStatus = updatePayload.status;
+        const setScores = Array.isArray(updatePayload.setScores) ? updatePayload.setScores : [];
+        let p1Sets = updatePayload.player1SetsWon ?? 0;
+        let p2Sets = updatePayload.player2SetsWon ?? 0;
+        if (setScores.length > 0) {
+          p1Sets = setScores.filter((s) => s.p1 > s.p2).length;
+          p2Sets = setScores.filter((s) => s.p2 > s.p1).length;
+        }
+        let nextWinnerId = updatePayload.winnerId ?? null;
+        if (nextStatus === "COMPLETED" && !nextWinnerId) {
+          nextWinnerId = p1Sets > p2Sets ? match.player1Id : match.player2Id;
+        }
+        if (match.stageType === "KNOCKOUT" && match.winnerId !== nextWinnerId) {
+          const downstream = collectMockDownstreamMatchIds(entry.matches, match.id);
+          if (downstream.startedMatchIds.length > 0 && !updatePayload.resetDownstream) {
+            return { conflictIds: downstream.startedMatchIds };
+          }
+          const byId = new Map(entry.matches.map((m) => [m.id, m]));
+          for (const did of downstream.affectedMatchIds) {
+            const dm = byId.get(did);
+            if (!dm) continue;
+            dm.status = "PENDING";
+            dm.winnerId = null;
+            dm.player1SetsWon = 0;
+            dm.player2SetsWon = 0;
+            dm.setScores = [];
+            dm.scoreboardSessionId = null;
+            if (dm.id !== match.nextMatchId && dm.id !== match.loserNextMatchId) {
+              dm.player1Id = null;
+              dm.player2Id = null;
+            }
+          }
+        }
+        match.status = nextStatus;
+        match.winnerId = nextWinnerId;
+        match.player1SetsWon = p1Sets;
+        match.player2SetsWon = p2Sets;
+        match.setScores = setScores;
+        if (match.stageType === "KNOCKOUT") {
+          const byId = new Map(entry.matches.map((m) => [m.id, m]));
+          if (match.nextMatchId && byId.has(match.nextMatchId)) {
+            const nm = byId.get(match.nextMatchId);
+            if (match.nextMatchSlot === 1) nm.player1Id = nextWinnerId;
+            else nm.player2Id = nextWinnerId;
+          }
+          if (match.loserNextMatchId && byId.has(match.loserNextMatchId)) {
+            const lm = byId.get(match.loserNextMatchId);
+            const loserId =
+              nextWinnerId && match.player1Id && match.player2Id
+                ? (nextWinnerId === match.player1Id ? match.player2Id : match.player1Id)
+                : null;
+            if (match.loserNextMatchSlot === 1) lm.player1Id = loserId;
+            else lm.player2Id = loserId;
+          }
+        }
+        const ko = entry.matches.filter((m) => m.stageType !== "GROUP");
+        const grp = entry.matches.filter((m) => m.stageType === "GROUP");
+        if (
+          (ko.length > 0 && ko.every((m) => m.status === "COMPLETED" || m.status === "WALKOVER" || m.status === "BYE")) ||
+          (entry.format === "ROUND_ROBIN_ONLY" && grp.length > 0 && grp.every((m) => m.status === "COMPLETED" || m.status === "WALKOVER"))
+        ) {
+          entry.engineStatus = "COMPLETED";
+        }
+        return { conflictIds: null };
+      };
+
+      if (req.method === "PATCH" && parts.length === 8 && parts[6] === "matches") {
+        const match = entry.matches.find((m) => m.id === parts[7]);
+        if (!match) {
+          sendJson(res, 404, { error: { code: "LEAGUE_RESOURCE_NOT_FOUND" } });
+          return;
+        }
+        const body = await readBody(req);
+        const resUpdate = applyMockScoreUpdate(match, body);
+        if (resUpdate.conflictIds) {
+          sendJson(res, 409, {
+            error: {
+              code: "BRACKET_DOWNSTREAM_MATCH_STARTED",
+              details: { affectedMatchIds: resUpdate.conflictIds }
+            }
+          });
+          return;
+        }
+        sendJson(res, 200, hydrateMockBracketResponse(league, stage, category, entry));
+        return;
+      }
+
+      if (
+        req.method === "POST" &&
+        parts.length === 9 &&
+        parts[6] === "matches" &&
+        parts[8] === "scoreboard"
+      ) {
+        const match = entry.matches.find((m) => m.id === parts[7]);
+        if (!match) {
+          sendJson(res, 404, { error: { code: "LEAGUE_RESOURCE_NOT_FOUND" } });
+          return;
+        }
+        const body = await readBody(req);
+        match.scoreboardSessionId = body.scoreboardSessionId;
+        if (match.status === "PENDING") {
+          match.status = "IN_PROGRESS";
+        }
+        sendJson(res, 200, hydrateMockBracketResponse(league, stage, category, entry));
+        return;
+      }
+
+      if (
+        req.method === "POST" &&
+        parts.length === 9 &&
+        parts[6] === "matches" &&
+        parts[8] === "sync-scoreboard"
+      ) {
+        const match = entry.matches.find((m) => m.id === parts[7]);
+        if (!match || !match.scoreboardSessionId) {
+          sendJson(res, 404, { error: { code: "LEAGUE_RESOURCE_NOT_FOUND" } });
+          return;
+        }
+        const finished = scoreboardFinishedBySession.get(match.scoreboardSessionId);
+        if (!finished || !Array.isArray(finished.games) || finished.games.length === 0) {
+          sendJson(res, 409, { error: { code: "SCOREBOARD_MATCH_NOT_FINISHED" } });
+          return;
+        }
+        const body = await readBody(req).catch(() => ({}));
+        const setScores = finished.games.map((g) => ({
+          p1: g.team1Points ?? g.pointsA ?? 0,
+          p2: g.team2Points ?? g.pointsB ?? 0
+        }));
+        const resUpdate = applyMockScoreUpdate(match, {
+          status: "COMPLETED",
+          setScores,
+          resetDownstream: Boolean(body?.resetDownstream)
+        });
+        if (resUpdate.conflictIds) {
+          sendJson(res, 409, {
+            error: {
+              code: "BRACKET_DOWNSTREAM_MATCH_STARTED",
+              details: { affectedMatchIds: resUpdate.conflictIds }
+            }
+          });
+          return;
+        }
+        sendJson(res, 200, hydrateMockBracketResponse(league, stage, category, entry));
+        return;
+      }
+
+      if (req.method === "POST" && parts.length === 7 && parts[6] === "publish") {
+        const hydrated = hydrateMockBracketResponse(league, stage, category, entry);
+        const now = new Date().toISOString();
+        const savedResults = hydrated.placementPreview.map((item, idx) => ({
+          id: `res_${++state.seq}_${idx}`,
+          tournamentCategoryEntryId: entry.entryId,
+          leaguePlayerId: item.leaguePlayerId,
+          partnerPlayerId: item.partnerPlayerId ?? null,
+          placement: item.placement,
+          pointsAwarded: item.pointsAwarded,
+          isWalkover: Boolean(item.isWalkover)
+        }));
+        entry.participants.forEach((p) => {
+          const found = hydrated.placementPreview.find((item) => item.leaguePlayerId === p.leaguePlayerId);
+          if (found) p.finalPlacement = found.placement;
+        });
+        stage.entries[category.id] = {
+          id: entry.entryId,
+          tournamentId: stage.id,
+          categoryId: category.id,
+          status: "ACTIVE",
+          pointSchemeSnapshot: cloneScheme(entry.pointSchemeSnapshot),
+          updatedAt: now,
+          results: savedResults
+        };
+        stage.status = "COMPLETED";
+        entry.publishedAt = now;
+        entry.engineStatus = "COMPLETED";
+        sendJson(res, 200, hydrateMockBracketResponse(league, stage, category, entry));
+        return;
+      }
+    }
   }
 
   if (url.pathname.startsWith("/api/v1/admin/")) {

@@ -1,5 +1,5 @@
 import {
-  MatchFormat as PrismaMatchFormat,
+  type MatchFormat as PrismaMatchFormat,
   MatchStatus as PrismaMatchStatus,
   ParticipantType as PrismaParticipantType,
   ScoreboardSessionStatus as PrismaScoreboardSessionStatus,
@@ -196,6 +196,53 @@ export class PrismaScoreboardRepository implements ScoreboardRepository {
       page,
       limit,
       total
+    };
+  }
+
+  public async findFinishedMatchBySessionId(sessionId: string): Promise<{
+    sessionId: string;
+    matchId: string;
+    format: MatchFormat;
+    bestOf: number;
+    games: Array<{ gameNumber: number; team1Points: number; team2Points: number }>;
+  } | null> {
+    const session = await this.prisma.scoreboardSession.findUnique({
+      where: { id: sessionId },
+      select: {
+        id: true,
+        status: true,
+        match: {
+          select: {
+            id: true,
+            format: true,
+            bestOf: true,
+            games: {
+              orderBy: { gameNumber: "asc" },
+              select: {
+                gameNumber: true,
+                team1Points: true,
+                team2Points: true
+              }
+            }
+          }
+        }
+      }
+    });
+
+    if (
+      !session ||
+      session.status !== PrismaScoreboardSessionStatus.FINISHED ||
+      !session.match
+    ) {
+      return null;
+    }
+
+    return {
+      sessionId: session.id,
+      matchId: session.match.id,
+      format: session.match.format as MatchFormat,
+      bestOf: session.match.bestOf,
+      games: session.match.games
     };
   }
 }

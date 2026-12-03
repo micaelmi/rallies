@@ -17,6 +17,8 @@ import {
   BarChart3
 } from "lucide-react";
 import { getApiBaseUrl } from "@/lib/api/config";
+import type { ProfileLeagueRankingsResponseView, ProfileLeagueStandingCardView } from "@/components/leagues/league-types";
+import { ProfileLeaguesSection } from "@/components/leagues/profile-leagues-section";
 import { ProfileFollowBar } from "@/components/profiles/profile-follow-bar";
 import { PublicProfileEditPanel } from "@/components/profiles/public-profile-edit-panel";
 import {
@@ -39,20 +41,25 @@ type FetchPublicProfileResult =
   | { kind: "club_mates_only" }
   | { kind: "not_found" };
 
+async function getOptionalAuthHeaders(): Promise<Record<string, string>> {
+  const headers: Record<string, string> = {};
+  if (process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY) {
+    try {
+      const { getToken } = await auth();
+      const token = await getToken();
+      if (token) {
+        headers.Authorization = `Bearer ${token}`;
+      }
+    } catch {
+      // Anonymous visitor
+    }
+  }
+  return headers;
+}
+
 async function fetchPublicProfile(slug: string): Promise<FetchPublicProfileResult> {
   try {
-    const headers: Record<string, string> = {};
-    if (process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY) {
-      try {
-        const { getToken } = await auth();
-        const token = await getToken();
-        if (token) {
-          headers.Authorization = `Bearer ${token}`;
-        }
-      } catch {
-        // Anonymous visitor
-      }
-    }
+    const headers = await getOptionalAuthHeaders();
 
     const res = await fetch(
       `${getApiBaseUrl()}/profiles/${encodeURIComponent(slug)}`,
@@ -67,6 +74,25 @@ async function fetchPublicProfile(slug: string): Promise<FetchPublicProfileResul
     return { kind: "ok", profile: (await res.json()) as PublicProfileData };
   } catch {
     return { kind: "not_found" };
+  }
+}
+
+async function fetchProfileLeagueRankings(
+  username: string
+): Promise<ProfileLeagueStandingCardView[]> {
+  try {
+    const headers = await getOptionalAuthHeaders();
+    const res = await fetch(
+      `${getApiBaseUrl()}/leagues/profiles/${encodeURIComponent(username)}/rankings`,
+      { headers, cache: "no-store" }
+    );
+    if (!res.ok) {
+      return [];
+    }
+    const payload = (await res.json()) as ProfileLeagueRankingsResponseView;
+    return payload.items ?? [];
+  } catch {
+    return [];
   }
 }
 
@@ -168,6 +194,7 @@ export default async function PublicProfilePage({ params }: ProfilePageProps) {
   }
 
   const profile = result.profile;
+  const leagueRankings = await fetchProfileLeagueRankings(profile.username);
   const displayName = profile.fullName?.trim() || `@${profile.username}`;
   const locationStr = [profile.city, profile.state, profile.country]
     .filter(Boolean)
@@ -378,6 +405,8 @@ export default async function PublicProfilePage({ params }: ProfilePageProps) {
 
         <PublicProfileEditPanel profile={profile} />
       </Card>
+
+      <ProfileLeaguesSection items={leagueRankings} />
 
       {/* Ecosystem Activity Sections */}
       <div className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-3">

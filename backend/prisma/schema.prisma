@@ -155,6 +155,84 @@ enum UserRole {
   PLATFORM_ADMIN
 }
 
+enum LeagueVisibility {
+  PUBLIC
+  PRIVATE
+}
+
+enum LeagueBillingStatus {
+  ACTIVE
+  EXPIRED
+}
+
+enum LeagueMemberRole {
+  OWNER
+  ADMIN
+}
+
+enum LeaguePlayerLinkStatus {
+  UNLINKED
+  PENDING
+  ACCEPTED
+  DECLINED
+}
+
+enum LeaguePlayerInviteStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  CANCELLED
+}
+
+enum TournamentFormat {
+  ROUND_ROBIN_ONLY
+  SINGLE_ELIMINATION
+  GROUPS_AND_KNOCKOUT
+}
+
+enum TournamentSeedingMode {
+  RANDOM
+  SEEDED_SNAKE
+}
+
+enum TournamentEngineStatus {
+  SETUP
+  GROUPS_IN_PROGRESS
+  KNOCKOUT_IN_PROGRESS
+  COMPLETED
+}
+
+enum TournamentMatchStageType {
+  GROUP
+  KNOCKOUT
+  THIRD_PLACE
+}
+
+enum TournamentMatchStatus {
+  PENDING
+  IN_PROGRESS
+  COMPLETED
+  WALKOVER
+  BYE
+}
+
+enum TournamentStatus {
+  DRAFT
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum TournamentMode {
+  MANUAL_RESULTS
+  MANAGED_BRACKET
+}
+
+enum TournamentCategoryEntryStatus {
+  ACTIVE
+  CANCELLED_NO_QUORUM
+}
+
 model User {
   id          String   @id @default(cuid()) @db.VarChar(191)
   clerkUserId String   @unique @db.VarChar(191)
@@ -183,6 +261,12 @@ model User {
   adminAuditLogs         AdminAuditLog[]     @relation("AdminAuditActor")
   following              UserFollow[]        @relation("UserFollowing")
   followers              UserFollow[]        @relation("UserFollowers")
+  ownedLeagues                League[]             @relation("LeagueOwner")
+  leagueMemberships           LeagueMember[]
+  linkedLeaguePlayers         LeaguePlayer[]       @relation("LinkedLeaguePlayers")
+  receivedLeaguePlayerInvites LeaguePlayerInvite[] @relation("LeaguePlayerInvitedUser")
+  sentLeaguePlayerInvites     LeaguePlayerInvite[] @relation("LeaguePlayerInvitedByUser")
+  createdTournaments          Tournament[]         @relation("TournamentCreator")
 
   @@index([fullName])
 }
@@ -382,9 +466,10 @@ model Event {
   createdAt              DateTime    @default(now()) @db.Timestamp(3)
   updatedAt              DateTime    @updatedAt @db.Timestamp(3)
 
-  club      Club?                @relation(fields: [clubId], references: [id], onDelete: SetNull)
-  createdBy User                 @relation(fields: [createdById], references: [id], onDelete: Cascade)
-  tags      EventTagAssignment[]
+  club        Club?                @relation(fields: [clubId], references: [id], onDelete: SetNull)
+  createdBy   User                 @relation(fields: [createdById], references: [id], onDelete: Cascade)
+  tags        EventTagAssignment[]
+  tournaments Tournament[]
 
   @@index([clubId])
   @@index([createdById])
@@ -583,4 +668,295 @@ model AdminAuditLog {
   @@index([actorUserId, createdAt])
   @@index([entityType, entityId])
   @@index([createdAt])
+}
+
+model League {
+  id               String              @id @default(cuid()) @db.VarChar(191)
+  slug             String              @unique @db.VarChar(80)
+  name             String              @db.VarChar(120)
+  description      String?             @db.VarChar(2000)
+  logoUrl          String?             @db.VarChar(2048)
+  ownerId          String              @db.VarChar(191)
+  visibility       LeagueVisibility    @default(PUBLIC)
+  monthlyCoinCost  Int                 @default(200)
+  billingStatus    LeagueBillingStatus @default(ACTIVE)
+  lastBilledAt     DateTime?           @db.Timestamp(3)
+  billingExpiresAt DateTime?           @db.Timestamp(3)
+  billingCycleKey  String?             @db.VarChar(36)
+  createdAt        DateTime            @default(now()) @db.Timestamp(3)
+  updatedAt        DateTime            @updatedAt @db.Timestamp(3)
+
+  owner        User                @relation("LeagueOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  members      LeagueMember[]
+  seasons      LeagueSeason[]
+  pointSchemes LeaguePointScheme[]
+  players      LeaguePlayer[]
+  tournaments  Tournament[]
+
+  @@index([ownerId])
+  @@index([visibility])
+  @@index([billingStatus, billingExpiresAt])
+}
+
+model LeagueMember {
+  id        String           @id @default(cuid()) @db.VarChar(191)
+  leagueId  String           @db.VarChar(191)
+  userId    String           @db.VarChar(191)
+  role      LeagueMemberRole
+  createdAt DateTime         @default(now()) @db.Timestamp(3)
+  updatedAt DateTime         @updatedAt @db.Timestamp(3)
+
+  league League @relation(fields: [leagueId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([leagueId, userId])
+  @@index([userId])
+}
+
+model LeagueSeason {
+  id        String   @id @default(cuid()) @db.VarChar(191)
+  leagueId  String   @db.VarChar(191)
+  name      String   @db.VarChar(80)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now()) @db.Timestamp(3)
+  updatedAt DateTime @updatedAt @db.Timestamp(3)
+
+  league      League           @relation(fields: [leagueId], references: [id], onDelete: Cascade)
+  categories  LeagueCategory[]
+  tournaments Tournament[]
+
+  @@unique([leagueId, name])
+  @@index([leagueId, isActive])
+}
+
+model LeagueCategory {
+  id                  String      @id @default(cuid()) @db.VarChar(191)
+  seasonId            String      @db.VarChar(191)
+  code                String      @db.VarChar(40)
+  name                String      @db.VarChar(120)
+  description         String?     @db.VarChar(500)
+  displayOrder        Int         @default(0)
+  awardsYearEndPrizes Boolean     @default(true)
+  matchFormat         MatchFormat @default(SINGLES)
+  createdAt           DateTime    @default(now()) @db.Timestamp(3)
+  updatedAt           DateTime    @updatedAt @db.Timestamp(3)
+
+  season  LeagueSeason              @relation(fields: [seasonId], references: [id], onDelete: Cascade)
+  entries TournamentCategoryEntry[]
+
+  @@unique([seasonId, code])
+  @@index([seasonId, displayOrder])
+}
+
+model LeaguePointScheme {
+  id        String   @id @default(cuid()) @db.VarChar(191)
+  leagueId  String   @db.VarChar(191)
+  name      String   @db.VarChar(120)
+  isDefault Boolean  @default(false)
+  rules     Json
+  createdAt DateTime @default(now()) @db.Timestamp(3)
+  updatedAt DateTime @updatedAt @db.Timestamp(3)
+
+  league League @relation(fields: [leagueId], references: [id], onDelete: Cascade)
+
+  @@unique([leagueId, name])
+  @@index([leagueId, isDefault])
+}
+
+model LeaguePlayer {
+  id             String                 @id @default(cuid()) @db.VarChar(191)
+  leagueId       String                 @db.VarChar(191)
+  displayName    String                 @db.VarChar(120)
+  normalizedName String                 @db.VarChar(120)
+  clubName       String?                @db.VarChar(120)
+  affiliation    String?                @db.VarChar(120)
+  countryCode    String?                @db.VarChar(8)
+  userId         String?                @db.VarChar(191)
+  linkStatus     LeaguePlayerLinkStatus @default(UNLINKED)
+  createdAt      DateTime               @default(now()) @db.Timestamp(3)
+  updatedAt      DateTime               @updatedAt @db.Timestamp(3)
+
+  league                    League                  @relation(fields: [leagueId], references: [id], onDelete: Cascade)
+  user                      User?                   @relation("LinkedLeaguePlayers", fields: [userId], references: [id], onDelete: SetNull)
+  resultsAsPlayer           TournamentResult[]      @relation("TournamentResultPlayer")
+  resultsAsPartner          TournamentResult[]      @relation("TournamentResultPartner")
+  invites                   LeaguePlayerInvite[]
+  tournamentEntriesAsPlayer TournamentParticipant[] @relation("TournamentParticipantPlayer")
+  tournamentEntriesAsPartner TournamentParticipant[] @relation("TournamentParticipantPartner")
+
+  @@index([leagueId, normalizedName])
+  @@index([leagueId, userId])
+}
+
+model LeaguePlayerInvite {
+  id              String                   @id @default(cuid()) @db.VarChar(191)
+  leaguePlayerId  String                   @db.VarChar(191)
+  invitedUserId   String                   @db.VarChar(191)
+  invitedByUserId String                   @db.VarChar(191)
+  status          LeaguePlayerInviteStatus @default(PENDING)
+  respondedAt     DateTime?                @db.Timestamp(3)
+  createdAt       DateTime                 @default(now()) @db.Timestamp(3)
+  updatedAt       DateTime                 @updatedAt @db.Timestamp(3)
+
+  leaguePlayer  LeaguePlayer @relation(fields: [leaguePlayerId], references: [id], onDelete: Cascade)
+  invitedUser   User         @relation("LeaguePlayerInvitedUser", fields: [invitedUserId], references: [id], onDelete: Cascade)
+  invitedByUser User         @relation("LeaguePlayerInvitedByUser", fields: [invitedByUserId], references: [id], onDelete: Cascade)
+
+  @@index([invitedUserId, status, createdAt])
+  @@index([leaguePlayerId, status])
+}
+
+model Tournament {
+  id          String           @id @default(cuid()) @db.VarChar(191)
+  leagueId    String?          @db.VarChar(191)
+  seasonId    String?          @db.VarChar(191)
+  eventId     String?          @db.VarChar(191)
+  createdById String           @db.VarChar(191)
+  stageNumber Int?
+  name        String           @db.VarChar(160)
+  location    String?          @db.VarChar(160)
+  startsAt    DateTime         @db.Timestamp(3)
+  status      TournamentStatus @default(DRAFT)
+  mode        TournamentMode   @default(MANUAL_RESULTS)
+  createdAt   DateTime         @default(now()) @db.Timestamp(3)
+  updatedAt   DateTime         @updatedAt @db.Timestamp(3)
+
+  league          League?                   @relation(fields: [leagueId], references: [id], onDelete: Cascade)
+  season          LeagueSeason?             @relation(fields: [seasonId], references: [id], onDelete: SetNull)
+  event           Event?                    @relation(fields: [eventId], references: [id], onDelete: SetNull)
+  createdBy       User                      @relation("TournamentCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  categoryEntries TournamentCategoryEntry[]
+
+  @@index([leagueId, seasonId, stageNumber])
+  @@index([createdById])
+  @@index([eventId])
+}
+
+model TournamentCategoryEntry {
+  id                  String                        @id @default(cuid()) @db.VarChar(191)
+  tournamentId        String                        @db.VarChar(191)
+  categoryId          String                        @db.VarChar(191)
+  status              TournamentCategoryEntryStatus @default(ACTIVE)
+  pointSchemeSnapshot Json
+  format              TournamentFormat?
+  seedingMode         TournamentSeedingMode         @default(SEEDED_SNAKE)
+  hasThirdPlaceMatch  Boolean                       @default(false)
+  playersPerGroup     Int?
+  advancingPerGroup   Int?
+  stageSetRules       Json?
+  engineStatus        TournamentEngineStatus        @default(SETUP)
+  publishedAt         DateTime?                     @db.Timestamp(3)
+  createdAt           DateTime                      @default(now()) @db.Timestamp(3)
+  updatedAt           DateTime                      @updatedAt @db.Timestamp(3)
+
+  tournament   Tournament              @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+  category     LeagueCategory          @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  results      TournamentResult[]
+  groups       TournamentGroup[]
+  participants TournamentParticipant[]
+  matches      TournamentMatch[]
+
+  @@unique([tournamentId, categoryId])
+  @@index([categoryId])
+}
+
+model TournamentGroup {
+  id                        String   @id @default(cuid()) @db.VarChar(191)
+  tournamentCategoryEntryId String   @db.VarChar(191)
+  name                      String   @db.VarChar(60)
+  displayOrder              Int      @default(0)
+  createdAt                 DateTime @default(now()) @db.Timestamp(3)
+  updatedAt                 DateTime @updatedAt @db.Timestamp(3)
+
+  tournamentCategoryEntry TournamentCategoryEntry @relation(fields: [tournamentCategoryEntryId], references: [id], onDelete: Cascade)
+  participants            TournamentParticipant[]
+  matches                 TournamentMatch[]
+
+  @@unique([tournamentCategoryEntryId, name])
+  @@index([tournamentCategoryEntryId, displayOrder])
+}
+
+model TournamentParticipant {
+  id                        String   @id @default(cuid()) @db.VarChar(191)
+  tournamentCategoryEntryId String   @db.VarChar(191)
+  leaguePlayerId            String   @db.VarChar(191)
+  partnerPlayerId           String?  @db.VarChar(191)
+  seedNumber                Int?
+  groupId                   String?  @db.VarChar(191)
+  manualTiebreakOrder       Int?
+  finalPlacement            Int?
+  createdAt                 DateTime @default(now()) @db.Timestamp(3)
+  updatedAt                 DateTime @updatedAt @db.Timestamp(3)
+
+  tournamentCategoryEntry TournamentCategoryEntry @relation(fields: [tournamentCategoryEntryId], references: [id], onDelete: Cascade)
+  leaguePlayer            LeaguePlayer            @relation("TournamentParticipantPlayer", fields: [leaguePlayerId], references: [id], onDelete: Cascade)
+  partnerPlayer           LeaguePlayer?           @relation("TournamentParticipantPartner", fields: [partnerPlayerId], references: [id], onDelete: SetNull)
+  group                   TournamentGroup?        @relation(fields: [groupId], references: [id], onDelete: SetNull)
+  matchesAsPlayer1        TournamentMatch[]       @relation("TournamentMatchPlayer1")
+  matchesAsPlayer2        TournamentMatch[]       @relation("TournamentMatchPlayer2")
+  matchesWon              TournamentMatch[]       @relation("TournamentMatchWinner")
+
+  @@unique([tournamentCategoryEntryId, leaguePlayerId])
+  @@index([tournamentCategoryEntryId, groupId])
+  @@index([leaguePlayerId])
+  @@index([partnerPlayerId])
+}
+
+model TournamentMatch {
+  id                        String                   @id @default(cuid()) @db.VarChar(191)
+  tournamentCategoryEntryId String                   @db.VarChar(191)
+  stageType                 TournamentMatchStageType
+  roundNumber               Int
+  matchOrder                Int
+  groupId                   String?                  @db.VarChar(191)
+  player1Id                 String?                  @db.VarChar(191)
+  player2Id                 String?                  @db.VarChar(191)
+  winnerId                  String?                  @db.VarChar(191)
+  bestOfSets                Int                      @default(5)
+  player1SetsWon            Int                      @default(0)
+  player2SetsWon            Int                      @default(0)
+  setScores                 Json?
+  status                    TournamentMatchStatus    @default(PENDING)
+  nextMatchId               String?                  @db.VarChar(191)
+  nextMatchSlot             Int?
+  loserNextMatchId          String?                  @db.VarChar(191)
+  loserNextMatchSlot        Int?
+  scoreboardSessionId       String?                  @db.VarChar(191)
+  createdAt                 DateTime                 @default(now()) @db.Timestamp(3)
+  updatedAt                 DateTime                 @updatedAt @db.Timestamp(3)
+
+  tournamentCategoryEntry TournamentCategoryEntry @relation(fields: [tournamentCategoryEntryId], references: [id], onDelete: Cascade)
+  group                   TournamentGroup?        @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  player1                 TournamentParticipant?  @relation("TournamentMatchPlayer1", fields: [player1Id], references: [id], onDelete: SetNull)
+  player2                 TournamentParticipant?  @relation("TournamentMatchPlayer2", fields: [player2Id], references: [id], onDelete: SetNull)
+  winner                  TournamentParticipant?  @relation("TournamentMatchWinner", fields: [winnerId], references: [id], onDelete: SetNull)
+  nextMatch               TournamentMatch?        @relation("MatchNextProgression", fields: [nextMatchId], references: [id], onDelete: SetNull)
+  previousMatches         TournamentMatch[]       @relation("MatchNextProgression")
+  loserNextMatch          TournamentMatch?        @relation("MatchLoserProgression", fields: [loserNextMatchId], references: [id], onDelete: SetNull)
+  loserPreviousMatches    TournamentMatch[]       @relation("MatchLoserProgression")
+
+  @@index([tournamentCategoryEntryId, stageType, roundNumber, matchOrder])
+  @@index([groupId])
+  @@index([scoreboardSessionId])
+}
+
+model TournamentResult {
+  id                        String   @id @default(cuid()) @db.VarChar(191)
+  tournamentCategoryEntryId String   @db.VarChar(191)
+  leaguePlayerId            String   @db.VarChar(191)
+  partnerPlayerId           String?  @db.VarChar(191)
+  placement                 Int
+  pointsAwarded             Int
+  isWalkover                Boolean  @default(false)
+  createdAt                 DateTime @default(now()) @db.Timestamp(3)
+  updatedAt                 DateTime @updatedAt @db.Timestamp(3)
+
+  tournamentCategoryEntry TournamentCategoryEntry @relation(fields: [tournamentCategoryEntryId], references: [id], onDelete: Cascade)
+  leaguePlayer            LeaguePlayer            @relation("TournamentResultPlayer", fields: [leaguePlayerId], references: [id], onDelete: Cascade)
+  partnerPlayer           LeaguePlayer?           @relation("TournamentResultPartner", fields: [partnerPlayerId], references: [id], onDelete: SetNull)
+
+  @@unique([tournamentCategoryEntryId, leaguePlayerId])
+  @@index([leaguePlayerId])
+  @@index([partnerPlayerId])
+  @@index([tournamentCategoryEntryId, partnerPlayerId])
 }

@@ -470,4 +470,40 @@ export class ProfilesService {
       requester?.userId
     );
   }
+
+  public async resolveProfileIdentityByUsername(username: string): Promise<{
+    userId: string;
+    username: string;
+    fullName: string | null;
+    avatarUrl: string | null;
+  } | null> {
+    const clean = username.trim().replace(/^@+/, "");
+    if (!clean) {
+      return null;
+    }
+
+    const profile = await this.profilesRepository.findProfileByUsername(clean);
+    if (!profile) {
+      return null;
+    }
+
+    return {
+      userId: profile.userId,
+      username: profile.username,
+      fullName: profile.fullName,
+      avatarUrl: profile.avatarUrl
+    };
+  }
+
+  public async resolveVisibleProfileOwnerByUsername(
+    username: string,
+    requester?: RequesterActor
+  ): Promise<{ userId: string; username: string }> {
+    const clean = username.trim().replace(/^@+/, "");
+    const profile = await this.requireVisiblePublicProfile(clean, requester);
+    return {
+      userId: profile.userId,
+      username: profile.username
+    };
+  }
 }

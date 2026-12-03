@@ -19,7 +19,8 @@ const createMockScoreboardRepo = (): {
 } => ({
   saveMatchHistory: vi.fn(),
   updateScoreboardSessionStatus: vi.fn(),
-  getMatchHistoryByUserId: vi.fn()
+  getMatchHistoryByUserId: vi.fn(),
+  findFinishedMatchBySessionId: vi.fn(async () => null)
 });
 
 const createMockWalletService = () =>

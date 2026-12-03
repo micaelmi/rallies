@@ -6,11 +6,24 @@ import {
   ClubMemberStatus,
   ClubStatus,
   EventStatus,
+  LeagueBillingStatus,
+  LeagueMemberRole,
+  LeaguePlayerInviteStatus,
+  LeaguePlayerLinkStatus,
+  LeagueVisibility,
   MatchFormat,
   MatchStatus,
   ParticipantType,
   PrismaClient,
   ProfileStatus,
+  TournamentCategoryEntryStatus,
+  TournamentEngineStatus,
+  TournamentFormat,
+  TournamentMatchStageType,
+  TournamentMatchStatus,
+  TournamentMode,
+  TournamentSeedingMode,
+  TournamentStatus,
   Weekday
 } from "@prisma/client";
 import { PrismaWalletRepository } from "../src/modules/wallet/wallet.repository.js";
@@ -1082,6 +1095,691 @@ async function seed() {
     });
   }
 
+  // Leagues & Tournaments Part 1 seed data
+  const defaultLeagueRules = {
+    placements: {
+      "1": 150,
+      "2": 105,
+      "3": 50,
+      "5": 30
+    },
+    participation: 10
+  };
+
+  await prisma.league.upsert({
+    where: { id: "seed_league_nipo" },
+    update: {
+      slug: "liga-nipo-brasileira",
+      name: "Liga Nipo-Brasileira de Tênis de Mesa",
+      description:
+        "Circuito oficial multi-etapas com categorias individuais, duplas mistas e divisão iniciante no estado de São Paulo.",
+      ownerId: "seed_user_rafael",
+      visibility: LeagueVisibility.PUBLIC,
+      monthlyCoinCost: 200,
+      billingStatus: LeagueBillingStatus.ACTIVE,
+      lastBilledAt: now,
+      billingExpiresAt: daysFromNow(30),
+      billingCycleKey: "seed_league_nipo_cycle_v1"
+    },
+    create: {
+      id: "seed_league_nipo",
+      slug: "liga-nipo-brasileira",
+      name: "Liga Nipo-Brasileira de Tênis de Mesa",
+      description:
+        "Circuito oficial multi-etapas com categorias individuais, duplas mistas e divisão iniciante no estado de São Paulo.",
+      ownerId: "seed_user_rafael",
+      visibility: LeagueVisibility.PUBLIC,
+      monthlyCoinCost: 200,
+      billingStatus: LeagueBillingStatus.ACTIVE,
+      lastBilledAt: now,
+      billingExpiresAt: daysFromNow(30),
+      billingCycleKey: "seed_league_nipo_cycle_v1"
+    }
+  });
+
+  const leagueMembers = [
+    { id: "seed_lm_rafael", leagueId: "seed_league_nipo", userId: "seed_user_rafael", role: LeagueMemberRole.OWNER },
+    { id: "seed_lm_fernanda", leagueId: "seed_league_nipo", userId: "seed_user_fernanda", role: LeagueMemberRole.ADMIN }
+  ];
+
+  for (const member of leagueMembers) {
+    await prisma.leagueMember.upsert({
+      where: {
+        leagueId_userId: { leagueId: member.leagueId, userId: member.userId }
+      },
+      update: { role: member.role },
+      create: member
+    });
+  }
+
+  await prisma.leaguePointScheme.upsert({
+    where: { id: "seed_lps_nipo_default" },
+    update: {
+      name: "Padrão Etapas 2026",
+      isDefault: true,
+      rules: defaultLeagueRules
+    },
+    create: {
+      id: "seed_lps_nipo_default",
+      leagueId: "seed_league_nipo",
+      name: "Padrão Etapas 2026",
+      isDefault: true,
+      rules: defaultLeagueRules
+    }
+  });
+
+  await prisma.leagueSeason.upsert({
+    where: { id: "seed_season_nipo_2026" },
+    update: {
+      name: "2026",
+      isActive: true
+    },
+    create: {
+      id: "seed_season_nipo_2026",
+      leagueId: "seed_league_nipo",
+      name: "2026",
+      isActive: true
+    }
+  });
+
+  const leagueCategories = [
+    {
+      id: "seed_cat_elite_m",
+      seasonId: "seed_season_nipo_2026",
+      code: "ELITE_M",
+      name: "Absoluto Masculino",
+      description: "Categoria principal individual aberta.",
+      displayOrder: 1,
+      awardsYearEndPrizes: true,
+      matchFormat: MatchFormat.SINGLES
+    },
+    {
+      id: "seed_cat_duplas_mista",
+      seasonId: "seed_season_nipo_2026",
+      code: "DUPLAS_MISTA",
+      name: "Duplas Mistas",
+      description: "Duplas com pontuação compartilhada para ambos os parceiros.",
+      displayOrder: 2,
+      awardsYearEndPrizes: true,
+      matchFormat: MatchFormat.DOUBLES
+    },
+    {
+      id: "seed_cat_iniciante",
+      seasonId: "seed_season_nipo_2026",
+      code: "INICIANTE",
+      name: "Iniciante",
+      description: "Categoria formativa sem premiação anual acumulada.",
+      displayOrder: 3,
+      awardsYearEndPrizes: false,
+      matchFormat: MatchFormat.SINGLES
+    }
+  ];
+
+  for (const category of leagueCategories) {
+    await prisma.leagueCategory.upsert({
+      where: { id: category.id },
+      update: {
+        code: category.code,
+        name: category.name,
+        description: category.description,
+        displayOrder: category.displayOrder,
+        awardsYearEndPrizes: category.awardsYearEndPrizes,
+        matchFormat: category.matchFormat
+      },
+      create: category
+    });
+  }
+
+  const normalizeSeedName = (value: string) =>
+    value
+      .normalize("NFKD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .replace(/\s+/g, " ")
+      .trim();
+
+  const leaguePlayers = [
+    { id: "seed_lp_kenji", displayName: "Kenji Takahashi", clubName: "Centro Paulista TM", affiliation: "FPTM", countryCode: "BR", userId: null, linkStatus: LeaguePlayerLinkStatus.UNLINKED },
+    { id: "seed_lp_rafael", displayName: "Rafael Mendes", clubName: "Centro Paulista TM", affiliation: "FPTM", countryCode: "BR", userId: "seed_user_rafael", linkStatus: LeaguePlayerLinkStatus.ACCEPTED },
+    { id: "seed_lp_lucas", displayName: "Lucas Sato", clubName: "Nikkei Curitiba TM", affiliation: "FTMP", countryCode: "BR", userId: "seed_user_lucas", linkStatus: LeaguePlayerLinkStatus.PENDING },
+    { id: "seed_lp_camila", displayName: "Camila Ferreira", clubName: "Arena Carioca", affiliation: "FTERJ", countryCode: "BR", userId: null, linkStatus: LeaguePlayerLinkStatus.UNLINKED },
+    { id: "seed_lp_beatriz", displayName: "Beatriz Oliveira", clubName: "Minas Top Spin", affiliation: "FTMMG", countryCode: "BR", userId: null, linkStatus: LeaguePlayerLinkStatus.UNLINKED },
+    { id: "seed_lp_thiago", displayName: "Thiago Costa", clubName: "Ilha da Magia TT", affiliation: "FCATEME", countryCode: "BR", userId: null, linkStatus: LeaguePlayerLinkStatus.UNLINKED },
+    { id: "seed_lp_marina", displayName: "Marina Becker", clubName: "Sogipa Gaúcho", affiliation: "FTMRGS", countryCode: "BR", userId: null, linkStatus: LeaguePlayerLinkStatus.UNLINKED },
+    { id: "seed_lp_gabriel", displayName: "Gabriel Souza", clubName: "Recife Universitário", affiliation: "FPETM", countryCode: "BR", userId: null, linkStatus: LeaguePlayerLinkStatus.UNLINKED }
+  ];
+
+  for (const player of leaguePlayers) {
+    await prisma.leaguePlayer.upsert({
+      where: { id: player.id },
+      update: {
+        displayName: player.displayName,
+        normalizedName: normalizeSeedName(player.displayName),
+        clubName: player.clubName,
+        affiliation: player.affiliation,
+        countryCode: player.countryCode,
+        userId: player.userId,
+        linkStatus: player.linkStatus
+      },
+      create: {
+        id: player.id,
+        leagueId: "seed_league_nipo",
+        displayName: player.displayName,
+        normalizedName: normalizeSeedName(player.displayName),
+        clubName: player.clubName,
+        affiliation: player.affiliation,
+        countryCode: player.countryCode,
+        userId: player.userId,
+        linkStatus: player.linkStatus
+      }
+    });
+  }
+
+  await prisma.leaguePlayerInvite.upsert({
+    where: { id: "seed_lpi_rafael" },
+    update: {
+      status: LeaguePlayerInviteStatus.ACCEPTED,
+      respondedAt: now
+    },
+    create: {
+      id: "seed_lpi_rafael",
+      leaguePlayerId: "seed_lp_rafael",
+      invitedUserId: "seed_user_rafael",
+      invitedByUserId: "seed_user_rafael",
+      status: LeaguePlayerInviteStatus.ACCEPTED,
+      respondedAt: now
+    }
+  });
+
+  await prisma.leaguePlayerInvite.upsert({
+    where: { id: "seed_lpi_lucas" },
+    update: {
+      status: LeaguePlayerInviteStatus.PENDING,
+      respondedAt: null
+    },
+    create: {
+      id: "seed_lpi_lucas",
+      leaguePlayerId: "seed_lp_lucas",
+      invitedUserId: "seed_user_lucas",
+      invitedByUserId: "seed_user_rafael",
+      status: LeaguePlayerInviteStatus.PENDING
+    }
+  });
+
+  const stages = [
+    {
+      id: "seed_stage_nipo_1",
+      stageNumber: 1,
+      name: "1ª Etapa — São Paulo",
+      location: "São Paulo, SP",
+      startsAt: daysFromNow(-45),
+      status: TournamentStatus.COMPLETED
+    },
+    {
+      id: "seed_stage_nipo_2",
+      stageNumber: 2,
+      name: "2ª Etapa — Campinas",
+      location: "Campinas, SP",
+      startsAt: daysFromNow(-15),
+      status: TournamentStatus.COMPLETED
+    }
+  ];
+
+  for (const stage of stages) {
+    await prisma.tournament.upsert({
+      where: { id: stage.id },
+      update: {
+        stageNumber: stage.stageNumber,
+        name: stage.name,
+        location: stage.location,
+        startsAt: stage.startsAt,
+        status: stage.status,
+        mode: TournamentMode.MANUAL_RESULTS
+      },
+      create: {
+        id: stage.id,
+        leagueId: "seed_league_nipo",
+        seasonId: "seed_season_nipo_2026",
+        createdById: "seed_user_rafael",
+        stageNumber: stage.stageNumber,
+        name: stage.name,
+        location: stage.location,
+        startsAt: stage.startsAt,
+        status: stage.status,
+        mode: TournamentMode.MANUAL_RESULTS
+      }
+    });
+  }
+
+  const stageEntries = [
+    {
+      id: "seed_tce_s1_elite",
+      tournamentId: "seed_stage_nipo_1",
+      categoryId: "seed_cat_elite_m",
+      status: TournamentCategoryEntryStatus.ACTIVE,
+      results: [
+        { id: "seed_tr_1", leaguePlayerId: "seed_lp_kenji", partnerPlayerId: null, placement: 1, pointsAwarded: 150, isWalkover: false },
+        { id: "seed_tr_2", leaguePlayerId: "seed_lp_rafael", partnerPlayerId: null, placement: 2, pointsAwarded: 105, isWalkover: false },
+        { id: "seed_tr_3", leaguePlayerId: "seed_lp_lucas", partnerPlayerId: null, placement: 3, pointsAwarded: 50, isWalkover: false },
+        { id: "seed_tr_4", leaguePlayerId: "seed_lp_thiago", partnerPlayerId: null, placement: 3, pointsAwarded: 50, isWalkover: false },
+        { id: "seed_tr_5", leaguePlayerId: "seed_lp_gabriel", partnerPlayerId: null, placement: 5, pointsAwarded: 30, isWalkover: false }
+      ]
+    },
+    {
+      id: "seed_tce_s2_elite",
+      tournamentId: "seed_stage_nipo_2",
+      categoryId: "seed_cat_elite_m",
+      status: TournamentCategoryEntryStatus.ACTIVE,
+      results: [
+        { id: "seed_tr_6", leaguePlayerId: "seed_lp_rafael", partnerPlayerId: null, placement: 1, pointsAwarded: 150, isWalkover: false },
+        { id: "seed_tr_7", leaguePlayerId: "seed_lp_kenji", partnerPlayerId: null, placement: 2, pointsAwarded: 105, isWalkover: false },
+        { id: "seed_tr_8", leaguePlayerId: "seed_lp_thiago", partnerPlayerId: null, placement: 3, pointsAwarded: 50, isWalkover: false },
+        { id: "seed_tr_9", leaguePlayerId: "seed_lp_lucas", partnerPlayerId: null, placement: 5, pointsAwarded: 30, isWalkover: false },
+        { id: "seed_tr_10", leaguePlayerId: "seed_lp_gabriel", partnerPlayerId: null, placement: 9, pointsAwarded: 0, isWalkover: true }
+      ]
+    },
+    {
+      id: "seed_tce_s1_duplas",
+      tournamentId: "seed_stage_nipo_1",
+      categoryId: "seed_cat_duplas_mista",
+      status: TournamentCategoryEntryStatus.ACTIVE,
+      results: [
+        { id: "seed_tr_11", leaguePlayerId: "seed_lp_rafael", partnerPlayerId: "seed_lp_camila", placement: 1, pointsAwarded: 150, isWalkover: false },
+        { id: "seed_tr_12", leaguePlayerId: "seed_lp_lucas", partnerPlayerId: "seed_lp_beatriz", placement: 2, pointsAwarded: 105, isWalkover: false },
+        { id: "seed_tr_13", leaguePlayerId: "seed_lp_thiago", partnerPlayerId: "seed_lp_marina", placement: 3, pointsAwarded: 50, isWalkover: false }
+      ]
+    },
+    {
+      id: "seed_tce_s2_duplas",
+      tournamentId: "seed_stage_nipo_2",
+      categoryId: "seed_cat_duplas_mista",
+      status: TournamentCategoryEntryStatus.ACTIVE,
+      results: [
+        { id: "seed_tr_14", leaguePlayerId: "seed_lp_kenji", partnerPlayerId: "seed_lp_marina", placement: 1, pointsAwarded: 150, isWalkover: false },
+        { id: "seed_tr_15", leaguePlayerId: "seed_lp_rafael", partnerPlayerId: "seed_lp_camila", placement: 2, pointsAwarded: 105, isWalkover: false }
+      ]
+    },
+    {
+      id: "seed_tce_s1_iniciante",
+      tournamentId: "seed_stage_nipo_1",
+      categoryId: "seed_cat_iniciante",
+      status: TournamentCategoryEntryStatus.ACTIVE,
+      results: [
+        { id: "seed_tr_16", leaguePlayerId: "seed_lp_gabriel", partnerPlayerId: null, placement: 1, pointsAwarded: 150, isWalkover: false },
+        { id: "seed_tr_17", leaguePlayerId: "seed_lp_beatriz", partnerPlayerId: null, placement: 2, pointsAwarded: 105, isWalkover: false }
+      ]
+    },
+    {
+      id: "seed_tce_s2_iniciante",
+      tournamentId: "seed_stage_nipo_2",
+      categoryId: "seed_cat_iniciante",
+      status: TournamentCategoryEntryStatus.CANCELLED_NO_QUORUM,
+      results: []
+    }
+  ];
+
+  for (const entry of stageEntries) {
+    await prisma.tournamentCategoryEntry.upsert({
+      where: {
+        tournamentId_categoryId: {
+          tournamentId: entry.tournamentId,
+          categoryId: entry.categoryId
+        }
+      },
+      update: {
+        status: entry.status,
+        pointSchemeSnapshot: defaultLeagueRules
+      },
+      create: {
+        id: entry.id,
+        tournamentId: entry.tournamentId,
+        categoryId: entry.categoryId,
+        status: entry.status,
+        pointSchemeSnapshot: defaultLeagueRules
+      }
+    });
+
+    await prisma.tournamentResult.deleteMany({
+      where: { tournamentCategoryEntryId: entry.id }
+    });
+
+    if (entry.results.length > 0) {
+      await prisma.tournamentResult.createMany({
+        data: entry.results.map((r) => ({
+          id: r.id,
+          tournamentCategoryEntryId: entry.id,
+          leaguePlayerId: r.leaguePlayerId,
+          partnerPlayerId: r.partnerPlayerId,
+          placement: r.placement,
+          pointsAwarded: r.pointsAwarded,
+          isWalkover: r.isWalkover
+        }))
+      });
+    }
+  }
+
+  // Part 3 Seed: Managed Bracket stage with Group Stage + Crossover Knockout
+  await prisma.tournament.upsert({
+    where: { id: "seed_stage_nipo_3_bracket" },
+    update: {
+      stageNumber: 3,
+      name: "3ª Etapa — Santos (Chaves Automáticas)",
+      location: "Santos, SP",
+      startsAt: daysFromNow(7),
+      status: TournamentStatus.IN_PROGRESS,
+      mode: TournamentMode.MANAGED_BRACKET
+    },
+    create: {
+      id: "seed_stage_nipo_3_bracket",
+      leagueId: "seed_league_nipo",
+      seasonId: "seed_season_nipo_2026",
+      createdById: "seed_user_rafael",
+      stageNumber: 3,
+      name: "3ª Etapa — Santos (Chaves Automáticas)",
+      location: "Santos, SP",
+      startsAt: daysFromNow(7),
+      status: TournamentStatus.IN_PROGRESS,
+      mode: TournamentMode.MANAGED_BRACKET
+    }
+  });
+
+  const seedBracketEntryId = "seed_tce_s3_elite";
+  await prisma.tournamentCategoryEntry.upsert({
+    where: {
+      tournamentId_categoryId: {
+        tournamentId: "seed_stage_nipo_3_bracket",
+        categoryId: "seed_cat_elite_m"
+      }
+    },
+    update: {
+      status: TournamentCategoryEntryStatus.ACTIVE,
+      pointSchemeSnapshot: defaultLeagueRules,
+      format: TournamentFormat.GROUPS_AND_KNOCKOUT,
+      seedingMode: TournamentSeedingMode.SEEDED_SNAKE,
+      hasThirdPlaceMatch: true,
+      playersPerGroup: 3,
+      advancingPerGroup: 2,
+      stageSetRules: {
+        defaultBestOf: 5,
+        groupStage: 3,
+        knockout: 5,
+        final: 5,
+        thirdPlace: 3
+      },
+      engineStatus: TournamentEngineStatus.KNOCKOUT_IN_PROGRESS
+    },
+    create: {
+      id: seedBracketEntryId,
+      tournamentId: "seed_stage_nipo_3_bracket",
+      categoryId: "seed_cat_elite_m",
+      status: TournamentCategoryEntryStatus.ACTIVE,
+      pointSchemeSnapshot: defaultLeagueRules,
+      format: TournamentFormat.GROUPS_AND_KNOCKOUT,
+      seedingMode: TournamentSeedingMode.SEEDED_SNAKE,
+      hasThirdPlaceMatch: true,
+      playersPerGroup: 3,
+      advancingPerGroup: 2,
+      stageSetRules: {
+        defaultBestOf: 5,
+        groupStage: 3,
+        knockout: 5,
+        final: 5,
+        thirdPlace: 3
+      },
+      engineStatus: TournamentEngineStatus.KNOCKOUT_IN_PROGRESS
+    }
+  });
+
+  await prisma.tournamentMatch.deleteMany({
+    where: { tournamentCategoryEntryId: seedBracketEntryId }
+  });
+  await prisma.tournamentParticipant.deleteMany({
+    where: { tournamentCategoryEntryId: seedBracketEntryId }
+  });
+  await prisma.tournamentGroup.deleteMany({
+    where: { tournamentCategoryEntryId: seedBracketEntryId }
+  });
+
+  await prisma.tournamentGroup.createMany({
+    data: [
+      {
+        id: "seed_tg_s3_a",
+        tournamentCategoryEntryId: seedBracketEntryId,
+        name: "Group A",
+        displayOrder: 0
+      },
+      {
+        id: "seed_tg_s3_b",
+        tournamentCategoryEntryId: seedBracketEntryId,
+        name: "Group B",
+        displayOrder: 1
+      }
+    ]
+  });
+
+  await prisma.tournamentParticipant.createMany({
+    data: [
+      {
+        id: "seed_tp_s3_rafael",
+        tournamentCategoryEntryId: seedBracketEntryId,
+        leaguePlayerId: "seed_lp_rafael",
+        seedNumber: 1,
+        groupId: "seed_tg_s3_a"
+      },
+      {
+        id: "seed_tp_s3_lucas",
+        tournamentCategoryEntryId: seedBracketEntryId,
+        leaguePlayerId: "seed_lp_lucas",
+        seedNumber: 4,
+        groupId: "seed_tg_s3_a"
+      },
+      {
+        id: "seed_tp_s3_gabriel",
+        tournamentCategoryEntryId: seedBracketEntryId,
+        leaguePlayerId: "seed_lp_gabriel",
+        seedNumber: null,
+        groupId: "seed_tg_s3_a"
+      },
+      {
+        id: "seed_tp_s3_kenji",
+        tournamentCategoryEntryId: seedBracketEntryId,
+        leaguePlayerId: "seed_lp_kenji",
+        seedNumber: 2,
+        groupId: "seed_tg_s3_b"
+      },
+      {
+        id: "seed_tp_s3_thiago",
+        tournamentCategoryEntryId: seedBracketEntryId,
+        leaguePlayerId: "seed_lp_thiago",
+        seedNumber: 3,
+        groupId: "seed_tg_s3_b"
+      },
+      {
+        id: "seed_tp_s3_camila",
+        tournamentCategoryEntryId: seedBracketEntryId,
+        leaguePlayerId: "seed_lp_camila",
+        seedNumber: null,
+        groupId: "seed_tg_s3_b"
+      }
+    ]
+  });
+
+  // Final and Third Place created first so semifinals can link nextMatchId / loserNextMatchId
+  await prisma.tournamentMatch.create({
+    data: {
+      id: "seed_tm_s3_final",
+      tournamentCategoryEntryId: seedBracketEntryId,
+      stageType: TournamentMatchStageType.KNOCKOUT,
+      roundNumber: 2,
+      matchOrder: 1,
+      bestOfSets: 5,
+      status: TournamentMatchStatus.PENDING
+    }
+  });
+
+  await prisma.tournamentMatch.create({
+    data: {
+      id: "seed_tm_s3_third",
+      tournamentCategoryEntryId: seedBracketEntryId,
+      stageType: TournamentMatchStageType.THIRD_PLACE,
+      roundNumber: 2,
+      matchOrder: 2,
+      bestOfSets: 3,
+      status: TournamentMatchStatus.PENDING
+    }
+  });
+
+  await prisma.tournamentMatch.createMany({
+    data: [
+      {
+        id: "seed_tm_s3_ga_1",
+        tournamentCategoryEntryId: seedBracketEntryId,
+        stageType: TournamentMatchStageType.GROUP,
+        roundNumber: 1,
+        matchOrder: 1,
+        groupId: "seed_tg_s3_a",
+        player1Id: "seed_tp_s3_rafael",
+        player2Id: "seed_tp_s3_lucas",
+        winnerId: "seed_tp_s3_rafael",
+        bestOfSets: 3,
+        player1SetsWon: 2,
+        player2SetsWon: 1,
+        setScores: [
+          { p1: 11, p2: 8 },
+          { p1: 9, p2: 11 },
+          { p1: 11, p2: 6 }
+        ],
+        status: TournamentMatchStatus.COMPLETED
+      },
+      {
+        id: "seed_tm_s3_ga_2",
+        tournamentCategoryEntryId: seedBracketEntryId,
+        stageType: TournamentMatchStageType.GROUP,
+        roundNumber: 2,
+        matchOrder: 2,
+        groupId: "seed_tg_s3_a",
+        player1Id: "seed_tp_s3_rafael",
+        player2Id: "seed_tp_s3_gabriel",
+        winnerId: "seed_tp_s3_rafael",
+        bestOfSets: 3,
+        player1SetsWon: 2,
+        player2SetsWon: 0,
+        setScores: [
+          { p1: 11, p2: 5 },
+          { p1: 11, p2: 7 }
+        ],
+        status: TournamentMatchStatus.COMPLETED
+      },
+      {
+        id: "seed_tm_s3_ga_3",
+        tournamentCategoryEntryId: seedBracketEntryId,
+        stageType: TournamentMatchStageType.GROUP,
+        roundNumber: 3,
+        matchOrder: 3,
+        groupId: "seed_tg_s3_a",
+        player1Id: "seed_tp_s3_lucas",
+        player2Id: "seed_tp_s3_gabriel",
+        winnerId: "seed_tp_s3_lucas",
+        bestOfSets: 3,
+        player1SetsWon: 2,
+        player2SetsWon: 0,
+        setScores: [
+          { p1: 11, p2: 6 },
+          { p1: 11, p2: 8 }
+        ],
+        status: TournamentMatchStatus.COMPLETED
+      },
+      {
+        id: "seed_tm_s3_gb_1",
+        tournamentCategoryEntryId: seedBracketEntryId,
+        stageType: TournamentMatchStageType.GROUP,
+        roundNumber: 1,
+        matchOrder: 1,
+        groupId: "seed_tg_s3_b",
+        player1Id: "seed_tp_s3_kenji",
+        player2Id: "seed_tp_s3_thiago",
+        winnerId: "seed_tp_s3_kenji",
+        bestOfSets: 3,
+        player1SetsWon: 2,
+        player2SetsWon: 0,
+        setScores: [
+          { p1: 11, p2: 7 },
+          { p1: 11, p2: 9 }
+        ],
+        status: TournamentMatchStatus.COMPLETED
+      },
+      {
+        id: "seed_tm_s3_gb_2",
+        tournamentCategoryEntryId: seedBracketEntryId,
+        stageType: TournamentMatchStageType.GROUP,
+        roundNumber: 2,
+        matchOrder: 2,
+        groupId: "seed_tg_s3_b",
+        player1Id: "seed_tp_s3_kenji",
+        player2Id: "seed_tp_s3_camila",
+        winnerId: "seed_tp_s3_kenji",
+        bestOfSets: 3,
+        player1SetsWon: 2,
+        player2SetsWon: 0,
+        setScores: [
+          { p1: 11, p2: 4 },
+          { p1: 11, p2: 6 }
+        ],
+        status: TournamentMatchStatus.COMPLETED
+      },
+      {
+        id: "seed_tm_s3_gb_3",
+        tournamentCategoryEntryId: seedBracketEntryId,
+        stageType: TournamentMatchStageType.GROUP,
+        roundNumber: 3,
+        matchOrder: 3,
+        groupId: "seed_tg_s3_b",
+        player1Id: "seed_tp_s3_thiago",
+        player2Id: "seed_tp_s3_camila",
+        winnerId: "seed_tp_s3_thiago",
+        bestOfSets: 3,
+        player1SetsWon: 2,
+        player2SetsWon: 1,
+        setScores: [
+          { p1: 11, p2: 9 },
+          { p1: 8, p2: 11 },
+          { p1: 11, p2: 7 }
+        ],
+        status: TournamentMatchStatus.COMPLETED
+      },
+      {
+        id: "seed_tm_s3_sf_1",
+        tournamentCategoryEntryId: seedBracketEntryId,
+        stageType: TournamentMatchStageType.KNOCKOUT,
+        roundNumber: 1,
+        matchOrder: 1,
+        player1Id: "seed_tp_s3_rafael",
+        player2Id: "seed_tp_s3_thiago",
+        bestOfSets: 5,
+        status: TournamentMatchStatus.PENDING,
+        nextMatchId: "seed_tm_s3_final",
+        nextMatchSlot: 1,
+        loserNextMatchId: "seed_tm_s3_third",
+        loserNextMatchSlot: 1
+      },
+      {
+        id: "seed_tm_s3_sf_2",
+        tournamentCategoryEntryId: seedBracketEntryId,
+        stageType: TournamentMatchStageType.KNOCKOUT,
+        roundNumber: 1,
+        matchOrder: 2,
+        player1Id: "seed_tp_s3_kenji",
+        player2Id: "seed_tp_s3_lucas",
+        bestOfSets: 5,
+        status: TournamentMatchStatus.PENDING,
+        nextMatchId: "seed_tm_s3_final",
+        nextMatchSlot: 2,
+        loserNextMatchId: "seed_tm_s3_third",
+        loserNextMatchSlot: 2
+      }
+    ]
+  });
+
   const [
     totalUsers,
     totalProfiles,
@@ -1089,7 +1787,8 @@ async function seed() {
     totalEvents,
     totalWallets,
     totalLedgerEntries,
-    totalMatches
+    totalMatches,
+    totalLeagues
   ] = await Promise.all([
     prisma.user.count(),
     prisma.profile.count(),
@@ -1097,7 +1796,8 @@ async function seed() {
     prisma.event.count(),
     prisma.wallet.count(),
     prisma.ledgerEntry.count(),
-    prisma.match.count()
+    prisma.match.count(),
+    prisma.league.count()
   ]);
 
   console.log("Seed completed successfully:", {
@@ -1108,6 +1808,7 @@ async function seed() {
     wallets: totalWallets,
     ledgerEntries: totalLedgerEntries,
     matches: totalMatches,
+    leagues: totalLeagues,
     realDevUsersCredited: realUsers.length
   });
 }

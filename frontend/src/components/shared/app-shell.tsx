@@ -10,6 +10,7 @@ import {
   LayoutDashboard,
   LifeBuoy,
   LogOut,
+  Medal,
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
@@ -38,6 +39,7 @@ type NavItem = {
     | "clubs"
     | "events"
     | "scoreboard"
+    | "leagues"
     | "myProfile"
     | "matchHistory"
     | "wallet"
@@ -281,6 +283,7 @@ export function AppShell({ locale, hasClerk, authSlot, children }: AppShellProps
   const secondaryItems: NavItem[] = [
     ...(isSignedIn
       ? ([
+          { href: "/leagues", key: "leagues", icon: Medal },
           { href: "/profiles", key: "profiles", icon: Users },
           { href: "/profiles/history", key: "matchHistory", icon: History },
           { href: "/wallet", key: "wallet", icon: Coins }

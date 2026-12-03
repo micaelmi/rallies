@@ -2,13 +2,19 @@ import type { z } from "zod";
 import { AppError } from "../../shared/errors/app-error.js";
 import type { uploadImageQuerySchema, uploadImageResponseSchema } from "./uploads.schemas.js";
 
-export const UPLOAD_PURPOSES = ["club_logo", "club_cover", "event_banner"] as const;
+export const UPLOAD_PURPOSES = [
+  "club_logo",
+  "club_cover",
+  "event_banner",
+  "league_logo"
+] as const;
 export type UploadPurpose = (typeof UPLOAD_PURPOSES)[number];
 
 export const UPLOAD_PURPOSE_MAX_DIMENSION: Record<UploadPurpose, number> = {
   club_logo: 512,
   club_cover: 1600,
-  event_banner: 1600
+  event_banner: 1600,
+  league_logo: 512
 };
 
 export const MAX_UPLOAD_FILE_BYTES = 10 * 1024 * 1024;
