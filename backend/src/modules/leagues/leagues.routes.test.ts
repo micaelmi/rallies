@@ -834,13 +834,23 @@ const createInMemoryLeaguesPrisma = () => {
       findMany: async ({
         where
       }: {
-        where: { invitedUserId?: string; status?: LeaguePlayerInviteStatus };
+        where: {
+          invitedUserId?: string;
+          leaguePlayerId?: string;
+          status?: LeaguePlayerInviteStatus;
+        };
       }) =>
         invites
           .filter((inv) => {
             if (
               where.invitedUserId !== undefined &&
               inv.invitedUserId !== where.invitedUserId
+            ) {
+              return false;
+            }
+            if (
+              where.leaguePlayerId !== undefined &&
+              inv.leaguePlayerId !== where.leaguePlayerId
             ) {
               return false;
             }
@@ -1103,6 +1113,47 @@ const createInMemoryLeaguesPrisma = () => {
         const idx = results.findIndex((r) => r.id === where.id);
         if (idx >= 0) results.splice(idx, 1);
       }
+    },
+    notification: {
+      upsert: async ({
+        create
+      }: {
+        create: Record<string, unknown>;
+      }) => ({
+        id: nextId("notif"),
+        userId: String(create.userId ?? ""),
+        actorUserId: (create.actorUserId as string | null) ?? null,
+        actor: null,
+        type: String(create.type ?? "LEAGUE_PLAYER_INVITE"),
+        actionStatus: String(create.actionStatus ?? "NONE"),
+        entityType: (create.entityType as string | null) ?? null,
+        entityId: (create.entityId as string | null) ?? null,
+        payload: (create.payload as Record<string, unknown>) ?? {},
+        readAt: null,
+        actedAt: null,
+        createdAt: new Date(),
+        updatedAt: new Date()
+      }),
+      create: async ({
+        data
+      }: {
+        data: Record<string, unknown>;
+      }) => ({
+        id: nextId("notif"),
+        userId: String(data.userId ?? ""),
+        actorUserId: (data.actorUserId as string | null) ?? null,
+        actor: null,
+        type: String(data.type ?? "LEAGUE_PLAYER_INVITE"),
+        actionStatus: String(data.actionStatus ?? "NONE"),
+        entityType: (data.entityType as string | null) ?? null,
+        entityId: (data.entityId as string | null) ?? null,
+        payload: (data.payload as Record<string, unknown>) ?? {},
+        readAt: null,
+        actedAt: null,
+        createdAt: new Date(),
+        updatedAt: new Date()
+      }),
+      updateMany: async () => ({ count: 0 })
     }
   };
 

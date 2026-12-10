@@ -1708,6 +1708,19 @@ export class PrismaLeaguesRepository implements LeaguesRepository {
     });
   }
 
+  public async findPendingInviteIdsByPlayerId(
+    leaguePlayerId: string
+  ): Promise<string[]> {
+    const rows = await this.prisma.leaguePlayerInvite.findMany({
+      where: {
+        leaguePlayerId,
+        status: PrismaLeaguePlayerInviteStatus.PENDING
+      },
+      select: { id: true }
+    });
+    return rows.map((row) => row.id);
+  }
+
   public async unlinkPlayer(
     leagueId: string,
     playerId: string

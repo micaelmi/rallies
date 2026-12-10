@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { AppError } from "../../shared/errors/app-error.js";
+import type { NotificationsWriter } from "../notifications/notifications.types.js";
 import type { WalletService } from "../wallet/wallet.service.js";
 import { InsufficientBalanceError } from "../wallet/wallet.types.js";
 import {
@@ -44,7 +45,8 @@ const addOneMonth = (from: Date): Date => {
 export class ClubsService {
   public constructor(
     private readonly clubsRepository: ClubsRepository,
-    private readonly walletService: WalletService
+    private readonly walletService: WalletService,
+    private readonly notifications?: NotificationsWriter
   ) {}
 
   public async createClub(
@@ -268,13 +270,51 @@ export class ClubsService {
 
     this.assertHasMemberSlot(club);
 
-    return this.clubsRepository.upsertClubMember(
+    const requestedMember = await this.clubsRepository.upsertClubMember(
       clubId,
       userId,
       "REQUESTED",
       "MEMBER",
       null
     );
+
+    if (this.notifications) {
+      const managerUserIds = Array.from(
+        new Set([
+          club.ownerId,
+          ...club.members
+            .filter(
+              (m) =>
+                m.status === "ACTIVE" &&
+                (m.role === "OWNER" || m.role === "ADMIN")
+            )
+            .map((m) => m.userId)
+        ])
+      ).filter((managerId) => managerId !== userId);
+
+      await this.notifications.emitMany(
+        managerUserIds.map((managerUserId) => ({
+          userId: managerUserId,
+          actorUserId: userId,
+          type: "CLUB_JOIN_REQUEST" as const,
+          actionStatus: "PENDING" as const,
+          entityType: "CLUB_MEMBER",
+          entityId: `${club.id}:${userId}`,
+          dedupeKey: `club_join_req:${club.id}:${userId}`,
+          payload: {
+            clubId: club.id,
+            clubSlug: club.slug,
+            clubName: club.name,
+            requesterUserId: userId,
+            requesterName:
+              requestedMember.fullName ?? requestedMember.username ?? null,
+            requesterUsername: requestedMember.username ?? null
+          }
+        }))
+      );
+    }
+
+    return requestedMember;
   }
 
   public async respondToMembership(
@@ -359,13 +399,48 @@ export class ClubsService {
       nextJoinedAt = null;
     }
 
-    return this.clubsRepository.updateMemberStatus(
+    const wasRequested = target.status === "REQUESTED";
+
+    const updated = await this.clubsRepository.updateMemberStatus(
       clubId,
       targetUserId,
       nextStatus,
       nextRole,
       nextJoinedAt
     );
+
+    if (
+      this.notifications &&
+      wasRequested &&
+      (nextStatus === "ACTIVE" || nextStatus === "REMOVED")
+    ) {
+      await this.notifications.resolveByEntity({
+        entityType: "CLUB_MEMBER",
+        entityId: `${club.id}:${targetUserId}`,
+        actionStatus: nextStatus === "ACTIVE" ? "ACCEPTED" : "DECLINED",
+        markAsRead: true
+      });
+
+      await this.notifications.emit({
+        userId: targetUserId,
+        actorUserId,
+        type:
+          nextStatus === "ACTIVE"
+            ? "CLUB_JOIN_APPROVED"
+            : "CLUB_JOIN_REJECTED",
+        actionStatus: "NONE",
+        entityType: "CLUB",
+        entityId: club.id,
+        dedupeKey: null,
+        payload: {
+          clubId: club.id,
+          clubSlug: club.slug,
+          clubName: club.name
+        }
+      });
+    }
+
+    return updated;
   }
 
   public async processDueClubRenewals(

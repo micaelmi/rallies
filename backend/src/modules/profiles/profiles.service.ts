@@ -1,4 +1,5 @@
 import { AppError } from "../../shared/errors/app-error.js";
+import type { NotificationsWriter } from "../notifications/notifications.types.js";
 import type { WalletService } from "../wallet/wallet.service.js";
 import { isProfileCardComplete } from "./profiles.repository.js";
 import {
@@ -32,7 +33,8 @@ type RequesterActor = {
 export class ProfilesService {
   public constructor(
     private readonly profilesRepository: ProfilesRepository,
-    private readonly walletService?: WalletService
+    private readonly walletService?: WalletService,
+    private readonly notifications?: NotificationsWriter
   ) {}
 
   private async maybeGrantCompletionReward(
@@ -372,6 +374,19 @@ export class ProfilesService {
       requester.userId,
       target.userId
     );
+
+    await this.notifications?.emit({
+      userId: target.userId,
+      actorUserId: requester.userId,
+      type: "NEW_FOLLOWER",
+      actionStatus: "NONE",
+      entityType: "USER_FOLLOW",
+      entityId: requester.userId,
+      dedupeKey: `follow:${requester.userId}->${target.userId}`,
+      payload: {
+        targetUsername: target.username
+      }
+    });
 
     return {
       following: true,

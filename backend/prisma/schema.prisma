@@ -233,6 +233,26 @@ enum TournamentCategoryEntryStatus {
   CANCELLED_NO_QUORUM
 }
 
+enum NotificationType {
+  LEAGUE_PLAYER_INVITE
+  TOURNAMENT_PLAYER_INVITE
+  TOURNAMENT_RESULT_LINKED
+  CLUB_INVITE
+  CLUB_JOIN_REQUEST
+  CLUB_JOIN_APPROVED
+  CLUB_JOIN_REJECTED
+  CLUB_ANNOUNCEMENT
+  NEW_FOLLOWER
+}
+
+enum NotificationActionStatus {
+  NONE
+  PENDING
+  ACCEPTED
+  DECLINED
+  EXPIRED
+}
+
 model User {
   id          String   @id @default(cuid()) @db.VarChar(191)
   clerkUserId String   @unique @db.VarChar(191)
@@ -267,6 +287,8 @@ model User {
   receivedLeaguePlayerInvites LeaguePlayerInvite[] @relation("LeaguePlayerInvitedUser")
   sentLeaguePlayerInvites     LeaguePlayerInvite[] @relation("LeaguePlayerInvitedByUser")
   createdTournaments          Tournament[]         @relation("TournamentCreator")
+  notifications               Notification[]       @relation("NotificationRecipient")
+  actedNotifications          Notification[]       @relation("NotificationActor")
 
   @@index([fullName])
 }
@@ -974,4 +996,28 @@ model TournamentResult {
   @@index([leaguePlayerId])
   @@index([partnerPlayerId])
   @@index([tournamentCategoryEntryId, partnerPlayerId])
+}
+
+model Notification {
+  id           String                   @id @default(cuid()) @db.VarChar(191)
+  userId       String                   @db.VarChar(191)
+  actorUserId  String?                  @db.VarChar(191)
+  type         NotificationType
+  actionStatus NotificationActionStatus @default(NONE)
+  entityType   String?                  @db.VarChar(60)
+  entityId     String?                  @db.VarChar(191)
+  dedupeKey    String?                  @db.VarChar(191)
+  payload      Json
+  readAt       DateTime?                @db.Timestamp(3)
+  actedAt      DateTime?                @db.Timestamp(3)
+  createdAt    DateTime                 @default(now()) @db.Timestamp(3)
+  updatedAt    DateTime                 @updatedAt @db.Timestamp(3)
+
+  user  User  @relation("NotificationRecipient", fields: [userId], references: [id], onDelete: Cascade)
+  actor User? @relation("NotificationActor", fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@unique([userId, dedupeKey])
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([userId, readAt])
+  @@index([entityType, entityId])
 }

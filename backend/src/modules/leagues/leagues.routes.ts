@@ -1,4 +1,5 @@
 import type { FastifyInstance } from "fastify";
+import { createNotificationsServiceForApp } from "../notifications/notifications.routes.js";
 import { PrismaProfilesRepository } from "../profiles/profiles.repository.js";
 import { ProfilesService } from "../profiles/profiles.service.js";
 import { PrismaScoreboardRepository } from "../scoreboard/scoreboard.repository.js";
@@ -67,7 +68,13 @@ export const createLeaguesServiceForApp = (
   const walletService = new WalletService(walletRepository);
   const profilesRepository = new PrismaProfilesRepository(app.prisma);
   const profilesService = new ProfilesService(profilesRepository);
-  return new LeaguesService(leaguesRepository, walletService, profilesService);
+  const notificationsService = createNotificationsServiceForApp(app);
+  return new LeaguesService(
+    leaguesRepository,
+    walletService,
+    profilesService,
+    notificationsService
+  );
 };
 
 export const createLeaguesTournamentsServiceForApp = (

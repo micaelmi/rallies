@@ -708,6 +708,7 @@ export interface LeaguesRepository {
     invitedUserId: string;
     invitedByUserId: string;
   }): Promise<{ player: LeaguePlayerView; invite: LeaguePlayerInviteView }>;
+  findPendingInviteIdsByPlayerId?(leaguePlayerId: string): Promise<string[]>;
   unlinkPlayer(
     leagueId: string,
     playerId: string

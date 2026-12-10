@@ -1,4 +1,5 @@
 import type { FastifyInstance } from "fastify";
+import { createNotificationsServiceForApp } from "../notifications/notifications.routes.js";
 import { PrismaWalletRepository } from "../wallet/wallet.repository.js";
 import { WalletService } from "../wallet/wallet.service.js";
 import { ClubsController } from "./clubs.controller.js";
@@ -20,7 +21,8 @@ export const createClubsServiceForApp = (app: FastifyInstance): ClubsService => 
   const clubsRepository = new PrismaClubsRepository(app.prisma);
   const walletRepository = new PrismaWalletRepository(app.prisma);
   const walletService = new WalletService(walletRepository);
-  return new ClubsService(clubsRepository, walletService);
+  const notificationsService = createNotificationsServiceForApp(app);
+  return new ClubsService(clubsRepository, walletService, notificationsService);
 };
 
 export const registerClubsRoutes = async (

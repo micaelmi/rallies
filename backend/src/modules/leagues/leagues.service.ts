@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import type { NotificationsWriter } from "../notifications/notifications.types.js";
 import type { WalletService } from "../wallet/wallet.service.js";
 import {
   attachDuplicateHints,
@@ -81,8 +82,43 @@ export class LeaguesService {
   public constructor(
     private readonly leaguesRepository: LeaguesRepository,
     private readonly walletService: WalletService,
-    private readonly profilesLookup?: LeagueProfilesLookup
+    private readonly profilesLookup?: LeagueProfilesLookup,
+    private readonly notifications?: NotificationsWriter
   ) {}
+
+  private async emitLeagueInviteNotification(params: {
+    league: LeagueDetail;
+    player: LeaguePlayerView;
+    inviteId: string;
+    targetUserId: string;
+    actorUserId: string;
+    supersededInviteIds?: string[] | undefined;
+  }): Promise<void> {
+    if (!this.notifications) return;
+
+    for (const oldId of params.supersededInviteIds ?? []) {
+      await this.notifications.expireByEntity("LEAGUE_PLAYER_INVITE", oldId);
+    }
+
+    await this.notifications.emit({
+      userId: params.targetUserId,
+      actorUserId: params.actorUserId,
+      type: "LEAGUE_PLAYER_INVITE",
+      actionStatus: "PENDING",
+      entityType: "LEAGUE_PLAYER_INVITE",
+      entityId: params.inviteId,
+      dedupeKey: `league_invite:${params.inviteId}`,
+      payload: {
+        inviteId: params.inviteId,
+        leagueId: params.league.id,
+        leagueSlug: params.league.slug,
+        leagueName: params.league.name,
+        leaguePlayerId: params.player.id,
+        playerName: params.player.displayName,
+        clubName: params.player.clubName
+      }
+    });
+  }
 
   private canManageLeague(
     league: LeagueDetail,
@@ -528,6 +564,13 @@ export class LeaguesService {
         leaguePlayerId: created.id,
         invitedUserId: targetIdentity.userId,
         invitedByUserId: requester.userId
+      });
+      await this.emitLeagueInviteNotification({
+        league,
+        player: invited.player,
+        inviteId: invited.invite.id,
+        targetUserId: targetIdentity.userId,
+        actorUserId: requester.userId
       });
       return invited.player;
     }
@@ -1126,12 +1169,28 @@ export class LeaguesService {
       );
     }
 
-    return this.leaguesRepository.createPlayerInvite({
+    const supersededInviteIds =
+      (await this.leaguesRepository.findPendingInviteIdsByPlayerId?.(
+        player.id
+      )) ?? [];
+
+    const invited = await this.leaguesRepository.createPlayerInvite({
       leagueId: league.id,
       leaguePlayerId: player.id,
       invitedUserId: targetIdentity.userId,
       invitedByUserId: requester.userId
     });
+
+    await this.emitLeagueInviteNotification({
+      league,
+      player: invited.player,
+      inviteId: invited.invite.id,
+      targetUserId: targetIdentity.userId,
+      actorUserId: requester.userId,
+      supersededInviteIds
+    });
+
+    return invited;
   }
 
   public async unlinkPlayer(
@@ -1140,6 +1199,10 @@ export class LeaguesService {
     requester: LeagueRequester
   ): Promise<LeaguePlayerView> {
     const league = await this.requireManager(leagueId, requester);
+    const pendingInviteIds =
+      (await this.leaguesRepository.findPendingInviteIdsByPlayerId?.(
+        playerId
+      )) ?? [];
     const unlinked = await this.leaguesRepository.unlinkPlayer(
       league.id,
       playerId
@@ -1147,6 +1210,16 @@ export class LeaguesService {
     if (!unlinked) {
       throw new LeagueResourceNotFoundError("player", playerId);
     }
+
+    if (this.notifications) {
+      for (const inviteId of pendingInviteIds) {
+        await this.notifications.expireByEntity(
+          "LEAGUE_PLAYER_INVITE",
+          inviteId
+        );
+      }
+    }
+
     return unlinked;
   }
 
@@ -1172,11 +1245,21 @@ export class LeaguesService {
     if (!requester.userId) {
       throw new UnauthorizedLeagueActionError();
     }
-    return this.leaguesRepository.respondToInvite(
+    const result = await this.leaguesRepository.respondToInvite(
       inviteId,
       requester.userId,
       action
     );
+
+    await this.notifications?.resolveByEntity({
+      entityType: "LEAGUE_PLAYER_INVITE",
+      entityId: inviteId,
+      actionStatus: action === "ACCEPT" ? "ACCEPTED" : "DECLINED",
+      userId: requester.userId,
+      markAsRead: true
+    });
+
+    return result;
   }
 
   public async getProfileLeagueRankings(

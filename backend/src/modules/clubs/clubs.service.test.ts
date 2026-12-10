@@ -510,4 +510,95 @@ describe("ClubsService", () => {
       "ARCHIVED"
     ]);
   });
+
+  it("emits CLUB_JOIN_REQUEST to owner/admins on requestMembership and resolves on respondToMembership", async () => {
+    const repo = createMockClubsRepository();
+    const wallet = createMockWalletService();
+    const notifications = {
+      emit: vi.fn(async () => null),
+      emitMany: vi.fn(async () => 2),
+      resolveByEntity: vi.fn(async () => 2),
+      expireByEntity: vi.fn(async () => 0)
+    };
+
+    const clubWithAdmin = makeClub({
+      members: [
+        makeMember({ userId: "user_owner", role: "OWNER", status: "ACTIVE" }),
+        makeMember({
+          id: "member_admin",
+          userId: "user_admin",
+          role: "ADMIN",
+          status: "ACTIVE"
+        })
+      ]
+    });
+    const requestedMember = makeMember({
+      id: "member_req",
+      userId: "user_req",
+      username: "requester_tt",
+      fullName: "Requester Player",
+      role: "MEMBER",
+      status: "REQUESTED",
+      joinedAt: null
+    });
+
+    repo.findClubById.mockResolvedValue(clubWithAdmin);
+    repo.getClubMember.mockResolvedValueOnce(null);
+    repo.upsertClubMember.mockResolvedValue(requestedMember);
+
+    const service = new ClubsService(repo, wallet, notifications);
+    await service.requestMembership("club_1", "user_req");
+
+    expect(notifications.emitMany).toHaveBeenCalledWith(
+      expect.arrayContaining([
+        expect.objectContaining({
+          userId: "user_owner",
+          actorUserId: "user_req",
+          type: "CLUB_JOIN_REQUEST",
+          actionStatus: "PENDING",
+          entityType: "CLUB_MEMBER",
+          entityId: "club_1:user_req"
+        }),
+        expect.objectContaining({
+          userId: "user_admin",
+          actorUserId: "user_req",
+          type: "CLUB_JOIN_REQUEST",
+          actionStatus: "PENDING",
+          entityType: "CLUB_MEMBER",
+          entityId: "club_1:user_req"
+        })
+      ])
+    );
+
+    repo.getClubMember
+      .mockResolvedValueOnce(makeMember({ userId: "user_owner", role: "OWNER", status: "ACTIVE" }))
+      .mockResolvedValueOnce(requestedMember);
+    repo.updateMemberStatus.mockResolvedValue({
+      ...requestedMember,
+      status: "ACTIVE",
+      joinedAt: now
+    });
+
+    await service.respondToMembership(
+      "club_1",
+      "user_req",
+      { action: "ACCEPT" },
+      "user_owner"
+    );
+
+    expect(notifications.resolveByEntity).toHaveBeenCalledWith({
+      entityType: "CLUB_MEMBER",
+      entityId: "club_1:user_req",
+      actionStatus: "ACCEPTED",
+      markAsRead: true
+    });
+    expect(notifications.emit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userId: "user_req",
+        actorUserId: "user_owner",
+        type: "CLUB_JOIN_APPROVED",
+        actionStatus: "NONE"
+      })
+    );
+  });
 });

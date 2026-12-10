@@ -1,4 +1,5 @@
 import type { FastifyInstance } from "fastify";
+import { createNotificationsServiceForApp } from "../notifications/notifications.routes.js";
 import { PrismaWalletRepository } from "../wallet/wallet.repository.js";
 import { WalletService } from "../wallet/wallet.service.js";
 import { ProfilesController } from "./profiles.controller.js";
@@ -31,7 +32,12 @@ export const registerProfilesRoutes = async (
   const profilesRepository = new PrismaProfilesRepository(app.prisma);
   const walletRepository = new PrismaWalletRepository(app.prisma);
   const walletService = new WalletService(walletRepository);
-  const profilesService = new ProfilesService(profilesRepository, walletService);
+  const notificationsService = createNotificationsServiceForApp(app);
+  const profilesService = new ProfilesService(
+    profilesRepository,
+    walletService,
+    notificationsService
+  );
   const profilesController = new ProfilesController(profilesService);
 
   app.get<{ Querystring: SearchPublicProfilesQuery }>(

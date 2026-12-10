@@ -752,6 +752,39 @@ const createInMemoryPrisma = () => {
         profilesByUserId.set(where.userId, updated);
         return hydrateProfile(updated, select);
       }
+    },
+    notification: {
+      upsert: async ({ create }: { create: Record<string, unknown> }) => ({
+        id: "notif_mock_1",
+        userId: String(create.userId ?? ""),
+        actorUserId: (create.actorUserId as string | null) ?? null,
+        actor: null,
+        type: String(create.type ?? "NEW_FOLLOWER"),
+        actionStatus: String(create.actionStatus ?? "NONE"),
+        entityType: (create.entityType as string | null) ?? null,
+        entityId: (create.entityId as string | null) ?? null,
+        payload: (create.payload as Record<string, unknown>) ?? {},
+        readAt: null,
+        actedAt: null,
+        createdAt: new Date(),
+        updatedAt: new Date()
+      }),
+      create: async ({ data }: { data: Record<string, unknown> }) => ({
+        id: "notif_mock_1",
+        userId: String(data.userId ?? ""),
+        actorUserId: (data.actorUserId as string | null) ?? null,
+        actor: null,
+        type: String(data.type ?? "NEW_FOLLOWER"),
+        actionStatus: String(data.actionStatus ?? "NONE"),
+        entityType: (data.entityType as string | null) ?? null,
+        entityId: (data.entityId as string | null) ?? null,
+        payload: (data.payload as Record<string, unknown>) ?? {},
+        readAt: null,
+        actedAt: null,
+        createdAt: new Date(),
+        updatedAt: new Date()
+      }),
+      updateMany: async () => ({ count: 0 })
     }
   };
 

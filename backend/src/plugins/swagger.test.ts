@@ -76,6 +76,7 @@ describe("OpenAPI & Swagger contract verification", () => {
     expect(declaredTags.has("Admin")).toBe(true);
     expect(declaredTags.has("identity")).toBe(true);
     expect(declaredTags.has("wallet")).toBe(true);
+    expect(declaredTags.has("notifications")).toBe(true);
     expect(declaredTags.has("billing")).toBe(true);
     expect(declaredTags.has("uploads")).toBe(true);
     expect(declaredTags.has("system")).toBe(true);
@@ -155,6 +156,13 @@ describe("OpenAPI & Swagger contract verification", () => {
     expect(paths["/api/v1/admin/ledger-audit"]?.get).toBeDefined();
     expect(paths["/api/v1/wallet/balance"]?.get).toBeDefined();
     expect(paths["/api/v1/wallet/history"]?.get).toBeDefined();
+    expect(
+      paths["/api/v1/notifications/"]?.get ?? paths["/api/v1/notifications"]?.get
+    ).toBeDefined();
+    expect(paths["/api/v1/notifications/unread-count"]?.get).toBeDefined();
+    expect(paths["/api/v1/notifications/{id}/read"]?.patch).toBeDefined();
+    expect(paths["/api/v1/notifications/read-all"]?.post).toBeDefined();
+    expect(paths["/api/v1/notifications/{id}"]?.delete).toBeDefined();
     expect(paths["/api/v1/billing/packages"]?.get).toBeDefined();
     expect(paths["/api/v1/billing/checkout-sessions"]?.post).toBeDefined();
     expect(

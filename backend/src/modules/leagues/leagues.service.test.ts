@@ -809,4 +809,141 @@ describe("LeaguesService", () => {
       true
     );
   });
+
+  it("emits, resolves, and expires LEAGUE_PLAYER_INVITE notifications on invite, respond, and unlink", async () => {
+    const profilesLookup: LeagueProfilesLookup = {
+      resolveProfileIdentityByUsername: vi.fn(async () => ({
+        userId: "user_rafael",
+        username: "rafael_tt",
+        fullName: "Rafael",
+        avatarUrl: null
+      })),
+      resolveVisibleProfileOwnerByUsername: vi.fn()
+    };
+
+    const existingPlayer: LeaguePlayerView = {
+      id: "lp_1",
+      leagueId: "league_1",
+      displayName: "Rafael",
+      normalizedName: "rafael",
+      clubName: "Pinheiros",
+      affiliation: null,
+      countryCode: "BR",
+      userId: null,
+      linkedUsername: null,
+      linkedFullName: null,
+      linkedAvatarUrl: null,
+      linkStatus: "UNLINKED",
+      pendingInviteId: null,
+      createdAt: now,
+      updatedAt: now
+    };
+
+    const notifications = {
+      emit: vi.fn(async () => null),
+      emitMany: vi.fn(async () => 0),
+      resolveByEntity: vi.fn(async () => 1),
+      expireByEntity: vi.fn(async () => 1)
+    };
+
+    const repo = createMockRepo({
+      findPlayerById: vi.fn(async () => existingPlayer),
+      findAcceptedPlayerByUserId: vi.fn(async () => null),
+      findPendingInviteIdsByPlayerId: vi.fn(async () => ["inv_prev"]),
+      createPlayerInvite: vi.fn(async () => ({
+        player: { ...existingPlayer, userId: "user_rafael", linkStatus: "PENDING" as const },
+        invite: {
+          id: "inv_new",
+          leagueId: "league_1",
+          leagueSlug: "liga-teste",
+          leagueName: "Liga Teste",
+          leagueLogoUrl: null,
+          leaguePlayerId: "lp_1",
+          playerDisplayName: "Rafael",
+          playerClubName: "Pinheiros",
+          invitedUserId: "user_rafael",
+          invitedUsername: "rafael_tt",
+          invitedByUserId: "owner_1",
+          invitedByName: "Owner User",
+          status: "PENDING" as const,
+          respondedAt: null,
+          createdAt: now,
+          updatedAt: now
+        }
+      })),
+      respondToInvite: vi.fn(async () => ({
+        invite: {
+          id: "inv_new",
+          leagueId: "league_1",
+          leagueSlug: "liga-teste",
+          leagueName: "Liga Teste",
+          leagueLogoUrl: null,
+          leaguePlayerId: "lp_1",
+          playerDisplayName: "Rafael",
+          playerClubName: "Pinheiros",
+          invitedUserId: "user_rafael",
+          invitedUsername: "rafael_tt",
+          invitedByUserId: "owner_1",
+          invitedByName: "Owner User",
+          status: "ACCEPTED" as const,
+          respondedAt: now,
+          createdAt: now,
+          updatedAt: now
+        },
+        player: { ...existingPlayer, userId: "user_rafael", linkStatus: "ACCEPTED" as const }
+      })),
+      unlinkPlayer: vi.fn(async () => existingPlayer)
+    });
+
+    const service = new LeaguesService(
+      repo,
+      createMockWalletService(),
+      profilesLookup,
+      notifications
+    );
+
+    await service.invitePlayer(
+      "league_1",
+      "lp_1",
+      { userId: "owner_1", role: "USER" },
+      { username: "rafael_tt" }
+    );
+
+    expect(notifications.expireByEntity).toHaveBeenCalledWith(
+      "LEAGUE_PLAYER_INVITE",
+      "inv_prev"
+    );
+    expect(notifications.emit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        userId: "user_rafael",
+        actorUserId: "owner_1",
+        type: "LEAGUE_PLAYER_INVITE",
+        actionStatus: "PENDING",
+        entityType: "LEAGUE_PLAYER_INVITE",
+        entityId: "inv_new"
+      })
+    );
+
+    await service.respondToInvite(
+      "inv_new",
+      { userId: "user_rafael", role: "USER" },
+      "ACCEPT"
+    );
+    expect(notifications.resolveByEntity).toHaveBeenCalledWith({
+      entityType: "LEAGUE_PLAYER_INVITE",
+      entityId: "inv_new",
+      actionStatus: "ACCEPTED",
+      userId: "user_rafael",
+      markAsRead: true
+    });
+
+    await service.unlinkPlayer("league_1", "lp_1", {
+      userId: "owner_1",
+      role: "USER"
+    });
+    expect(notifications.expireByEntity).toHaveBeenCalledWith(
+      "LEAGUE_PLAYER_INVITE",
+      "inv_prev"
+    );
+  });
 });
