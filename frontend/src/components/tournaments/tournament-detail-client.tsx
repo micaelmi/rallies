@@ -1,0 +1,1068 @@
+"use client";
+
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Calendar,
+  CheckCircle2,
+  GitMerge,
+  LayoutGrid,
+  MapPin,
+  Pencil,
+  Plus,
+  RotateCcw,
+  Search,
+  Trash2,
+  Trophy,
+  Users,
+  X
+} from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
+import { Link, useRouter } from "@/i18n/navigation";
+import { useOptionalAuthToken } from "@/components/shared/client-auth-token";
+import { ConfirmDeleteModal } from "@/components/shared/confirm-delete-modal";
+import { Badge } from "@/components/ui/badge";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import type {
+  LeagueMatchFormat,
+  LeagueVisibility,
+  TournamentMatchView
+} from "@/components/leagues/league-types";
+import { TournamentBracketTree } from "@/components/leagues/tournament-bracket-tree";
+import { TournamentCompetitorsView } from "@/components/leagues/tournament-competitors-view";
+import { TournamentGroupsView } from "@/components/leagues/tournament-groups-view";
+import { TournamentMatchScoreModal } from "@/components/leagues/tournament-match-score-modal";
+import { getApiBaseUrl } from "@/lib/api/config";
+import { cn } from "@/lib/utils";
+import { StandaloneSetupWizard } from "./standalone-setup-wizard";
+import type {
+  StandaloneBracketResponseView,
+  StandaloneCategorySummaryView,
+  StandaloneTournamentDetailView
+} from "./tournament-types";
+
+type TournamentDetailClientProps = {
+  initialTournament: StandaloneTournamentDetailView;
+};
+
+type PendingDeleteTarget =
+  | { type: "TOURNAMENT"; id: string; name: string }
+  | { type: "CATEGORY"; id: string; name: string }
+  | null;
+
+export function TournamentDetailClient({
+  initialTournament
+}: TournamentDetailClientProps) {
+  const t = useTranslations("tournaments");
+  const tBracket = useTranslations("leagues.bracket");
+  const locale = useLocale();
+  const router = useRouter();
+  const getToken = useOptionalAuthToken();
+
+  const [tournament, setTournament] =
+    useState<StandaloneTournamentDetailView>(initialTournament);
+  const [selectedCategoryId, setSelectedCategoryId] = useState<string>(
+    initialTournament.categories[0]?.id ?? ""
+  );
+  const [bracket, setBracket] = useState<StandaloneBracketResponseView | null>(
+    null
+  );
+  const [isLoadingBracket, setIsLoadingBracket] = useState(false);
+  const [showWizardOverride, setShowWizardOverride] = useState(false);
+  const [selectedMatchId, setSelectedMatchId] = useState<string | null>(null);
+  const [isAdvancing, setIsAdvancing] = useState(false);
+  const [isCompleting, setIsCompleting] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [athleteSearch, setAthleteSearch] = useState("");
+  const [activeViewTab, setActiveViewTab] = useState<
+    "groups" | "knockout" | "competitors"
+  >("groups");
+  const prevSyncedEntryIdRef = useRef<string | null>(null);
+  const prevHadDrawRef = useRef<boolean>(false);
+
+  // Tournament Edit State
+  const [isEditingTournament, setIsEditingTournament] = useState(false);
+  const [editName, setEditName] = useState(initialTournament.name);
+  const [editLocation, setEditLocation] = useState(
+    initialTournament.location ?? ""
+  );
+  const [editDescription, setEditDescription] = useState(
+    initialTournament.description ?? ""
+  );
+  const [editVisibility, setEditVisibility] = useState<LeagueVisibility>(
+    initialTournament.visibility
+  );
+  const [isSavingTournament, setIsSavingTournament] = useState(false);
+
+  // Category CRUD State
+  const [newCatName, setNewCatName] = useState("");
+  const [newCatCode, setNewCatCode] = useState("");
+  const [newCatFormat, setNewCatFormat] =
+    useState<LeagueMatchFormat>("SINGLES");
+  const [isAddingCategory, setIsAddingCategory] = useState(false);
+
+  const [editingCatId, setEditingCatId] = useState<string | null>(null);
+  const [editCatName, setEditCatName] = useState("");
+  const [editCatCode, setEditCatCode] = useState("");
+  const [editCatFormat, setEditCatFormat] =
+    useState<LeagueMatchFormat>("SINGLES");
+  const [isSavingCat, setIsSavingCat] = useState(false);
+
+  // Delete confirmation modal
+  const [pendingDelete, setPendingDelete] =
+    useState<PendingDeleteTarget>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+
+  const refreshTournamentDetail = useCallback(async () => {
+    try {
+      const token = await getToken();
+      const res = await fetch(
+        `${getApiBaseUrl()}/tournaments/${encodeURIComponent(tournament.id)}`,
+        {
+          headers: {
+            "x-locale": locale,
+            ...(token ? { Authorization: `Bearer ${token}` } : {})
+          },
+          cache: "no-store"
+        }
+      );
+      if (res.ok) {
+        const next = (await res.json()) as StandaloneTournamentDetailView;
+        setTournament(next);
+        setSelectedCategoryId((prev) =>
+          next.categories.length > 0 && !next.categories.some((c) => c.id === prev)
+            ? next.categories[0]!.id
+            : prev
+        );
+      }
+    } catch {
+      // ignore initial hydration error
+    }
+  }, [getToken, locale, tournament.id]);
+
+  useEffect(() => {
+    void refreshTournamentDetail();
+  }, [refreshTournamentDetail]);
+
+  const loadBracket = useCallback(async () => {
+    if (!selectedCategoryId) {
+      setBracket(null);
+      return;
+    }
+    setIsLoadingBracket(true);
+    try {
+      const token = await getToken();
+      const res = await fetch(
+        `${getApiBaseUrl()}/tournaments/${encodeURIComponent(tournament.id)}/categories/${encodeURIComponent(selectedCategoryId)}/bracket`,
+        {
+          headers: {
+            "x-locale": locale,
+            ...(token ? { Authorization: `Bearer ${token}` } : {})
+          },
+          cache: "no-store"
+        }
+      );
+      if (res.ok) {
+        setBracket((await res.json()) as StandaloneBracketResponseView);
+        setActiveViewTab("knockout");
+      }
+    } finally {
+      setIsLoadingBracket(false);
+    }
+  }, [getToken, locale, selectedCategoryId, tournament.id]);
+
+  useEffect(() => {
+    void loadBracket();
+  }, [loadBracket]);
+
+  useEffect(() => {
+    if (!bracket) return;
+    const entryId = bracket.config.entryId;
+    const hasGroups = bracket.groups.length > 0;
+    const hasKnockout =
+      bracket.knockoutMatches.length > 0 || bracket.thirdPlaceMatch !== null;
+    const hasBracketDraw = hasGroups || hasKnockout;
+
+    if (
+      prevSyncedEntryIdRef.current !== entryId ||
+      (!prevHadDrawRef.current && hasBracketDraw)
+    ) {
+      setActiveViewTab(
+        hasGroups ? "groups" : hasKnockout ? "knockout" : "competitors"
+      );
+    }
+    prevSyncedEntryIdRef.current = entryId;
+    prevHadDrawRef.current = hasBracketDraw;
+  }, [bracket]);
+
+  const handleSaveTournament = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editName.trim()) return;
+    setIsSavingTournament(true);
+    setActionError(null);
+    try {
+      const token = await getToken();
+      const res = await fetch(
+        `${getApiBaseUrl()}/tournaments/${encodeURIComponent(tournament.id)}`,
+        {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            "x-locale": locale,
+            ...(token ? { Authorization: `Bearer ${token}` } : {})
+          },
+          body: JSON.stringify({
+            name: editName.trim(),
+            location: editLocation.trim() || null,
+            description: editDescription.trim() || null,
+            visibility: editVisibility
+          })
+        }
+      );
+      if (res.ok) {
+        const updated = (await res.json()) as StandaloneTournamentDetailView;
+        setTournament(updated);
+        setIsEditingTournament(false);
+      }
+    } finally {
+      setIsSavingTournament(false);
+    }
+  };
+
+  const handleAddCategory = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newCatName.trim() || !newCatCode.trim()) return;
+    setIsAddingCategory(true);
+    setActionError(null);
+    try {
+      const token = await getToken();
+      const res = await fetch(
+        `${getApiBaseUrl()}/tournaments/${encodeURIComponent(tournament.id)}/categories`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-locale": locale,
+            ...(token ? { Authorization: `Bearer ${token}` } : {})
+          },
+          body: JSON.stringify({
+            name: newCatName.trim(),
+            code: newCatCode.trim().toUpperCase(),
+            matchFormat: newCatFormat
+          })
+        }
+      );
+      if (res.ok) {
+        const created = (await res.json()) as StandaloneCategorySummaryView;
+        setTournament((prev) => ({
+          ...prev,
+          categoriesCount: prev.categories.length + 1,
+          categories: [...prev.categories, created]
+        }));
+        setSelectedCategoryId(created.id);
+        setShowWizardOverride(false);
+        setNewCatName("");
+        setNewCatCode("");
+        void refreshTournamentDetail();
+      }
+    } finally {
+      setIsAddingCategory(false);
+    }
+  };
+
+  const startEditCategory = (cat: StandaloneCategorySummaryView) => {
+    setEditingCatId(cat.id);
+    setEditCatName(cat.name);
+    setEditCatCode(cat.code);
+    setEditCatFormat(cat.matchFormat);
+  };
+
+  const handleSaveCategory = async (catId: string) => {
+    if (!editCatName.trim() || !editCatCode.trim()) return;
+    setIsSavingCat(true);
+    setActionError(null);
+    try {
+      const token = await getToken();
+      const res = await fetch(
+        `${getApiBaseUrl()}/tournaments/${encodeURIComponent(tournament.id)}/categories/${encodeURIComponent(catId)}`,
+        {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            "x-locale": locale,
+            ...(token ? { Authorization: `Bearer ${token}` } : {})
+          },
+          body: JSON.stringify({
+            name: editCatName.trim(),
+            code: editCatCode.trim().toUpperCase(),
+            matchFormat: editCatFormat
+          })
+        }
+      );
+      if (res.ok) {
+        const updatedCat = (await res.json()) as StandaloneCategorySummaryView;
+        setTournament((prev) => ({
+          ...prev,
+          categories: prev.categories.map((c) =>
+            c.id === catId ? updatedCat : c
+          )
+        }));
+        setEditingCatId(null);
+        if (selectedCategoryId === catId) {
+          void loadBracket();
+        }
+      }
+    } finally {
+      setIsSavingCat(false);
+    }
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!pendingDelete) return;
+    setIsDeleting(true);
+    setActionError(null);
+    try {
+      const token = await getToken();
+      if (pendingDelete.type === "TOURNAMENT") {
+        const res = await fetch(
+          `${getApiBaseUrl()}/tournaments/${encodeURIComponent(pendingDelete.id)}`,
+          {
+            method: "DELETE",
+            headers: {
+              "x-locale": locale,
+              ...(token ? { Authorization: `Bearer ${token}` } : {})
+            }
+          }
+        );
+        if (res.ok) {
+          setPendingDelete(null);
+          router.push("/tournaments");
+        }
+      } else {
+        const deletedId = pendingDelete.id;
+        const res = await fetch(
+          `${getApiBaseUrl()}/tournaments/${encodeURIComponent(tournament.id)}/categories/${encodeURIComponent(deletedId)}`,
+          {
+            method: "DELETE",
+            headers: {
+              "x-locale": locale,
+              ...(token ? { Authorization: `Bearer ${token}` } : {})
+            }
+          }
+        );
+        if (!res.ok) {
+          const err = (await res.json().catch(() => null)) as {
+            error?: { details?: { message?: string }; code?: string };
+          } | null;
+          setActionError(
+            err?.error?.details?.message ??
+              err?.error?.code ??
+              t("cannotDeleteLastCategory")
+          );
+          setPendingDelete(null);
+          return;
+        }
+        const remaining = tournament.categories.filter((c) => c.id !== deletedId);
+        setTournament((prev) => {
+          const nextCategories = prev.categories.filter((c) => c.id !== deletedId);
+          return {
+            ...prev,
+            categoriesCount: nextCategories.length,
+            categories: nextCategories
+          };
+        });
+        if (selectedCategoryId === deletedId) {
+          setSelectedCategoryId(remaining[0]?.id ?? "");
+        }
+        setPendingDelete(null);
+        void refreshTournamentDetail();
+      }
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
+  const bracketRoot = selectedCategoryId
+    ? `${getApiBaseUrl()}/tournaments/${encodeURIComponent(tournament.id)}/categories/${encodeURIComponent(selectedCategoryId)}/bracket`
+    : "";
+
+  const handleAdvanceKnockout = async () => {
+    if (!bracketRoot) return;
+    setIsAdvancing(true);
+    try {
+      const token = await getToken();
+      const res = await fetch(`${bracketRoot}/advance-knockout`, {
+        method: "POST",
+        headers: {
+          "x-locale": locale,
+          ...(token ? { Authorization: `Bearer ${token}` } : {})
+        }
+      });
+      if (res.ok) {
+        setBracket((await res.json()) as StandaloneBracketResponseView);
+        setActiveViewTab("knockout");
+      }
+    } finally {
+      setIsAdvancing(false);
+    }
+  };
+
+  const handleCompleteBracket = async () => {
+    if (!bracketRoot) return;
+    setIsCompleting(true);
+    try {
+      const token = await getToken();
+      const res = await fetch(`${bracketRoot}/complete`, {
+        method: "POST",
+        headers: {
+          "x-locale": locale,
+          ...(token ? { Authorization: `Bearer ${token}` } : {})
+        }
+      });
+      if (res.ok) {
+        setBracket((await res.json()) as StandaloneBracketResponseView);
+        void refreshTournamentDetail();
+      }
+    } finally {
+      setIsCompleting(false);
+    }
+  };
+
+  const selectedMatch: TournamentMatchView | null = (() => {
+    if (!bracket || !selectedMatchId) return null;
+    for (const g of bracket.groups) {
+      const found = g.matches.find((m) => m.id === selectedMatchId);
+      if (found) return found;
+    }
+    const koFound = bracket.knockoutMatches.find(
+      (m) => m.id === selectedMatchId
+    );
+    if (koFound) return koFound;
+    if (bracket.thirdPlaceMatch?.id === selectedMatchId) {
+      return bracket.thirdPlaceMatch;
+    }
+    return null;
+  })();
+
+  const hasDraw =
+    bracket !== null &&
+    (bracket.groups.length > 0 || bracket.knockoutMatches.length > 0);
+  const showWizard = Boolean(bracket?.canManage && (!hasDraw || showWizardOverride));
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <Link
+          href="/tournaments"
+          className={cn(
+            buttonVariants({ variant: "ghost", size: "sm" }),
+            "gap-1.5 pl-1 text-muted-foreground hover:text-foreground"
+          )}
+          data-testid="back-to-tournaments-link"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          {t("backToTournaments")}
+        </Link>
+      </div>
+
+      {/* Tournament Hero & Edit/Delete */}
+      <Card className="border-border/70 bg-card/85 p-6">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant="outline" className="gap-1">
+                <GitMerge className="h-3 w-3 text-primary" />
+                {t(`statusLabels.${tournament.status}`)}
+              </Badge>
+              <Badge variant="secondary">{tournament.visibility}</Badge>
+              {bracket?.config.publishedAt ? (
+                <Badge
+                  className="bg-emerald-500/15 text-emerald-400"
+                  data-testid="standalone-completed-badge"
+                >
+                  {t("completedBadge")}
+                </Badge>
+              ) : null}
+            </div>
+            <h1
+              className="font-bold text-2xl text-foreground sm:text-3xl"
+              data-testid="tournament-detail-title"
+            >
+              {tournament.name}
+            </h1>
+            {tournament.description ? (
+              <p className="max-w-2xl text-muted-foreground text-sm">
+                {tournament.description}
+              </p>
+            ) : null}
+            <div className="flex flex-wrap items-center gap-4 text-muted-foreground text-xs">
+              {tournament.location ? (
+                <span className="flex items-center gap-1">
+                  <MapPin className="h-3.5 w-3.5" />
+                  {tournament.location}
+                </span>
+              ) : null}
+              <span className="flex items-center gap-1">
+                <Calendar className="h-3.5 w-3.5" />
+                {new Date(tournament.startsAt).toLocaleDateString(locale)}
+              </span>
+            </div>
+          </div>
+
+          {tournament.canManage ? (
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => setIsEditingTournament((prev) => !prev)}
+                className="gap-1.5"
+                data-testid="edit-tournament-toggle-btn"
+              >
+                <Pencil className="h-3.5 w-3.5" />
+                {t("editTournamentCta")}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="destructive"
+                onClick={() =>
+                  setPendingDelete({
+                    type: "TOURNAMENT",
+                    id: tournament.id,
+                    name: tournament.name
+                  })
+                }
+                className="gap-1.5"
+                data-testid="delete-tournament-btn"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                {t("deleteTournamentCta")}
+              </Button>
+            </div>
+          ) : null}
+        </div>
+
+        {isEditingTournament ? (
+          <form
+            onSubmit={handleSaveTournament}
+            className="mt-5 grid gap-3 border-t border-border/60 pt-4 sm:grid-cols-2"
+          >
+            <Input
+              value={editName}
+              onChange={(e) => setEditName(e.target.value)}
+              placeholder={t("namePlaceholder")}
+              required
+              data-testid="edit-tournament-name-input"
+            />
+            <Input
+              value={editLocation}
+              onChange={(e) => setEditLocation(e.target.value)}
+              placeholder={t("locationPlaceholder")}
+              data-testid="edit-tournament-location-input"
+            />
+            <Input
+              value={editDescription}
+              onChange={(e) => setEditDescription(e.target.value)}
+              placeholder={t("descriptionPlaceholder")}
+              data-testid="edit-tournament-description-input"
+            />
+            <select
+              value={editVisibility}
+              onChange={(e) =>
+                setEditVisibility(e.target.value as LeagueVisibility)
+              }
+              className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm"
+              data-testid="edit-tournament-visibility-select"
+            >
+              <option value="PUBLIC">{t("visibilityPublic")}</option>
+              <option value="PRIVATE">{t("visibilityPrivate")}</option>
+            </select>
+            <div className="flex justify-end gap-2 sm:col-span-2">
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                onClick={() => setIsEditingTournament(false)}
+              >
+                {t("cancelCreate")}
+              </Button>
+              <Button
+                type="submit"
+                size="sm"
+                disabled={isSavingTournament}
+                data-testid="edit-tournament-save-btn"
+              >
+                {t("saveTournamentCta")}
+              </Button>
+            </div>
+          </form>
+        ) : null}
+      </Card>
+
+      {/* Category Select, Athlete Search & Category CRUD */}
+      <Card
+        className="space-y-4 border-border/70 bg-card/85 p-5"
+        data-testid="tournament-categories-panel"
+      >
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div className="grid flex-1 gap-3 sm:grid-cols-2">
+            <label className="space-y-1">
+              <span className="text-xs font-medium text-muted-foreground">
+                {t("selectCategoryLabel")}
+              </span>
+              <select
+                value={selectedCategoryId}
+                onChange={(e) => {
+                  setSelectedCategoryId(e.target.value);
+                  setShowWizardOverride(false);
+                }}
+                className="flex h-10 w-full rounded-lg border border-input bg-background px-3 text-sm"
+                data-testid="tournament-category-select"
+              >
+                {tournament.categories.map((cat) => (
+                  <option key={cat.id} value={cat.id}>
+                    {cat.name} ({cat.code})
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="space-y-1">
+              <span className="text-xs font-medium text-muted-foreground">
+                {tBracket("searchAthleteLabel")}
+              </span>
+              <div className="relative">
+                <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  value={athleteSearch}
+                  onChange={(e) => setAthleteSearch(e.target.value)}
+                  placeholder={tBracket("searchAthletePlaceholder")}
+                  className="h-10 pl-9 pr-8"
+                  data-testid="tournament-athlete-search-input"
+                />
+                {athleteSearch ? (
+                  <button
+                    type="button"
+                    aria-label={tBracket("clearSearchAria")}
+                    onClick={() => setAthleteSearch("")}
+                    className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:text-foreground"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                ) : null}
+              </div>
+            </label>
+          </div>
+
+          {bracket?.canManage && hasDraw ? (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => setShowWizardOverride((prev) => !prev)}
+              className="gap-1.5"
+              data-testid="reconfigure-standalone-bracket-btn"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              {showWizardOverride ? tBracket("cancel") : tBracket("reconfigureCta")}
+            </Button>
+          ) : null}
+        </div>
+
+        {tournament.canManage ? (
+          <div className="space-y-3 border-t border-border/60 pt-4">
+            <h2 className="font-semibold text-foreground text-sm">
+              {t("manageCategoriesTitle")}
+            </h2>
+
+            <form
+              onSubmit={handleAddCategory}
+              className="grid gap-2 sm:grid-cols-12"
+            >
+              <Input
+                value={newCatName}
+                onChange={(e) => setNewCatName(e.target.value)}
+                placeholder={t("categoryNamePlaceholder")}
+                className="sm:col-span-5"
+                data-testid="new-category-name-input"
+              />
+              <Input
+                value={newCatCode}
+                onChange={(e) => setNewCatCode(e.target.value)}
+                placeholder={t("categoryCodePlaceholder")}
+                className="sm:col-span-3"
+                data-testid="new-category-code-input"
+              />
+              <select
+                value={newCatFormat}
+                onChange={(e) =>
+                  setNewCatFormat(e.target.value as LeagueMatchFormat)
+                }
+                className="flex h-9 w-full rounded-md border border-input bg-background px-2 text-xs sm:col-span-2"
+                data-testid="new-category-format-select"
+              >
+                <option value="SINGLES">{t("formatSingles")}</option>
+                <option value="DOUBLES">{t("formatDoubles")}</option>
+              </select>
+              <Button
+                type="submit"
+                size="sm"
+                disabled={isAddingCategory}
+                className="gap-1 sm:col-span-2"
+                data-testid="add-category-btn"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                {t("addCategoryCta")}
+              </Button>
+            </form>
+
+            {actionError ? (
+              <p className="text-destructive text-xs">{actionError}</p>
+            ) : null}
+
+            <div className="space-y-2">
+              {tournament.categories.map((cat) => (
+                <div
+                  key={cat.id}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/60 bg-muted/20 px-3 py-2 text-xs"
+                  data-testid={`standalone-category-row-${cat.id}`}
+                >
+                  {editingCatId === cat.id ? (
+                    <div className="flex flex-1 flex-wrap items-center gap-2">
+                      <Input
+                        value={editCatName}
+                        onChange={(e) => setEditCatName(e.target.value)}
+                        className="h-8 max-w-52 text-xs"
+                        data-testid={`edit-standalone-category-name-input-${cat.id}`}
+                      />
+                      <Input
+                        value={editCatCode}
+                        onChange={(e) => setEditCatCode(e.target.value)}
+                        className="h-8 max-w-32 text-xs"
+                        data-testid={`edit-standalone-category-code-input-${cat.id}`}
+                      />
+                      <select
+                        value={editCatFormat}
+                        onChange={(e) =>
+                          setEditCatFormat(e.target.value as LeagueMatchFormat)
+                        }
+                        className="flex h-8 rounded-md border border-input bg-background px-2 text-xs"
+                      >
+                        <option value="SINGLES">{t("formatSingles")}</option>
+                        <option value="DOUBLES">{t("formatDoubles")}</option>
+                      </select>
+                      <Button
+                        type="button"
+                        size="sm"
+                        disabled={isSavingCat}
+                        onClick={() => void handleSaveCategory(cat.id)}
+                        data-testid={`save-standalone-category-btn-${cat.id}`}
+                      >
+                        {t("saveCategoryCta")}
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => setEditingCatId(null)}
+                      >
+                        {t("cancelCreate")}
+                      </Button>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="flex items-center gap-2">
+                        <span className="font-medium text-foreground">
+                          {cat.name}
+                        </span>
+                        <Badge variant="outline">{cat.code}</Badge>
+                        <Badge variant="secondary">{cat.matchFormat}</Badge>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => startEditCategory(cat)}
+                          data-testid={`edit-standalone-category-btn-${cat.id}`}
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          disabled={tournament.categories.length <= 1}
+                          onClick={() =>
+                            setPendingDelete({
+                              type: "CATEGORY",
+                              id: cat.id,
+                              name: cat.name
+                            })
+                          }
+                          data-testid={`delete-standalone-category-btn-${cat.id}`}
+                        >
+                          <Trash2 className="h-3.5 w-3.5 text-destructive" />
+                        </Button>
+                      </div>
+                    </>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : null}
+      </Card>
+
+      {/* Complete Banner */}
+      {bracket?.canManage &&
+      bracket.readyToPublish &&
+      !bracket.config.publishedAt ? (
+        <Card
+          className="flex flex-wrap items-center justify-between gap-4 border-emerald-500/40 bg-emerald-500/10 p-4"
+          data-testid="complete-standalone-banner"
+        >
+          <div className="space-y-0.5">
+            <h3 className="flex items-center gap-2 font-semibold text-foreground text-sm">
+              <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+              {t("completeBannerTitle")}
+            </h3>
+            <p className="text-muted-foreground text-xs">
+              {t("completeBannerSubtitle")}
+            </p>
+          </div>
+          <Button
+            type="button"
+            size="sm"
+            disabled={isCompleting}
+            onClick={() => void handleCompleteBracket()}
+            className="gap-1.5"
+            data-testid="complete-standalone-btn"
+          >
+            <Trophy className="h-4 w-4" />
+            {isCompleting
+              ? t("completingTournament")
+              : t("completeTournamentCta")}
+          </Button>
+        </Card>
+      ) : null}
+
+      {/* Setup Wizard or Active Bracket */}
+      {isLoadingBracket && !bracket ? (
+        <Card className="p-6 text-muted-foreground text-sm">...</Card>
+      ) : null}
+
+      {bracket && showWizard ? (
+        <StandaloneSetupWizard
+          bracket={bracket}
+          tournamentId={tournament.id}
+          onUpdated={(next) => {
+            setBracket(next);
+            setShowWizardOverride(false);
+          }}
+        />
+      ) : null}
+
+      {bracket && !showWizard ? (
+        <div className="space-y-6">
+          {/* Navigation Tabs: Group Stage | Knockout Bracket | Competitors */}
+          <div className="flex flex-wrap gap-2 border-b border-border/80 pb-3">
+            <Button
+              type="button"
+              size="sm"
+              variant={activeViewTab === "groups" ? "default" : "outline"}
+              onClick={() => setActiveViewTab("groups")}
+              className="gap-1.5"
+              data-testid="bracket-subtab-groups"
+            >
+              <LayoutGrid className="h-3.5 w-3.5" />
+              <span>{tBracket("tabGroupStage")}</span>
+              <Badge variant="secondary" className="ml-0.5 h-4 px-1.5 text-[10px]">
+                {bracket.groups.length}
+              </Badge>
+            </Button>
+
+            <Button
+              type="button"
+              size="sm"
+              variant={activeViewTab === "knockout" ? "default" : "outline"}
+              onClick={() => setActiveViewTab("knockout")}
+              className="gap-1.5"
+              data-testid="bracket-subtab-knockout"
+            >
+              <GitMerge className="h-3.5 w-3.5" />
+              <span>{tBracket("tabKnockoutBracket")}</span>
+              <Badge variant="secondary" className="ml-0.5 h-4 px-1.5 text-[10px]">
+                {bracket.knockoutMatches.length + (bracket.thirdPlaceMatch ? 1 : 0)}
+              </Badge>
+            </Button>
+
+            <Button
+              type="button"
+              size="sm"
+              variant={activeViewTab === "competitors" ? "default" : "outline"}
+              onClick={() => setActiveViewTab("competitors")}
+              className="gap-1.5"
+              data-testid="bracket-subtab-competitors"
+            >
+              <Users className="h-3.5 w-3.5" />
+              <span>{tBracket("tabCompetitors")}</span>
+              <Badge variant="secondary" className="ml-0.5 h-4 px-1.5 text-[10px]">
+                {bracket.participants.length}
+              </Badge>
+            </Button>
+          </div>
+
+          {activeViewTab === "groups" ? (
+            bracket.groups.length > 0 ? (
+              <TournamentGroupsView
+                bracket={bracket}
+                leagueId=""
+                bracketBaseUrlOverride={bracketRoot}
+                searchQuery={athleteSearch}
+                onSelectMatch={(m) => setSelectedMatchId(m.id)}
+                onUpdated={setBracket}
+                onAdvanceKnockout={handleAdvanceKnockout}
+                isAdvancing={isAdvancing}
+              />
+            ) : (
+              <Card className="p-6 text-center text-sm text-muted-foreground">
+                {tBracket("noGroupsForFormat")}
+              </Card>
+            )
+          ) : null}
+
+          {activeViewTab === "knockout" ? (
+            bracket.knockoutMatches.length > 0 || bracket.thirdPlaceMatch ? (
+              <TournamentBracketTree
+                knockoutMatches={bracket.knockoutMatches}
+                thirdPlaceMatch={bracket.thirdPlaceMatch}
+                canManage={bracket.canManage}
+                isProjected={Boolean(bracket.isKnockoutProjected)}
+                groups={bracket.groups}
+                canAdvanceKnockout={Boolean(
+                  bracket.canManage &&
+                    bracket.config.format === "GROUPS_AND_KNOCKOUT" &&
+                    bracket.allGroupMatchesCompleted &&
+                    !bracket.hasUnresolvedGroupTies &&
+                    (bracket.knockoutMatches.length === 0 ||
+                      bracket.isKnockoutProjected)
+                )}
+                isAdvancingKnockout={isAdvancing}
+                onAdvanceKnockout={handleAdvanceKnockout}
+                searchQuery={athleteSearch}
+                onSelectMatch={(m) => setSelectedMatchId(m.id)}
+              />
+            ) : (
+              <Card className="flex flex-wrap items-center justify-between gap-3 p-6 text-sm text-muted-foreground">
+                <span>
+                  {bracket.config.format === "ROUND_ROBIN_ONLY"
+                    ? tBracket("noKnockoutForFormat")
+                    : tBracket("noKnockoutYet")}
+                </span>
+                {bracket.canManage &&
+                bracket.config.format === "GROUPS_AND_KNOCKOUT" &&
+                bracket.allGroupMatchesCompleted &&
+                !bracket.hasUnresolvedGroupTies ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={isAdvancing}
+                    onClick={() => void handleAdvanceKnockout()}
+                    className="gap-1.5"
+                  >
+                    <span>
+                      {isAdvancing
+                        ? tBracket("advancingKnockout")
+                        : tBracket("advanceKnockoutCta")}
+                    </span>
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </Button>
+                ) : null}
+              </Card>
+            )
+          ) : null}
+
+          {activeViewTab === "competitors" ? (
+            <TournamentCompetitorsView
+              bracket={bracket}
+              searchQuery={athleteSearch}
+            />
+          ) : null}
+
+          {bracket.placementPreview.length > 0 && bracket.config.publishedAt ? (
+            <Card
+              className="space-y-3 border-border/70 bg-card/85 p-5"
+              data-testid="standalone-podium-section"
+            >
+              <h3 className="flex items-center gap-2 font-semibold text-foreground text-base">
+                <Trophy className="h-4 w-4 text-amber-400" />
+                {t("podiumTitle")}
+              </h3>
+              <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                {bracket.placementPreview.map((p, idx) => (
+                  <div
+                    key={`${p.leaguePlayerId}-${p.placement}-${idx}`}
+                    className="flex items-center justify-between gap-2 rounded-lg border border-border/60 bg-muted/20 px-3 py-2 text-xs"
+                    data-testid={`standalone-podium-row-${p.placement}`}
+                  >
+                    <span className="truncate font-medium text-foreground">
+                      <Badge variant="outline" className="mr-2 font-mono">
+                        {t("placementLabel", { rank: p.placement })}
+                      </Badge>
+                      {p.partnerDisplayName
+                        ? `${p.displayName} / ${p.partnerDisplayName}`
+                        : p.displayName}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </Card>
+          ) : null}
+        </div>
+      ) : null}
+
+      {bracket && selectedMatch ? (
+        <TournamentMatchScoreModal<StandaloneBracketResponseView>
+          leagueId=""
+          stageId={tournament.id}
+          categoryId={selectedCategoryId}
+          bracketBaseUrlOverride={bracketRoot}
+          matchFormat={bracket.category.matchFormat}
+          match={selectedMatch}
+          participants={bracket.participants}
+          onClose={() => setSelectedMatchId(null)}
+          onUpdated={setBracket}
+        />
+      ) : null}
+
+      <ConfirmDeleteModal
+        open={pendingDelete !== null}
+        title={
+          pendingDelete?.type === "TOURNAMENT"
+            ? t("deleteTournamentConfirmTitle")
+            : t("deleteCategoryConfirmTitle")
+        }
+        description={
+          pendingDelete?.type === "TOURNAMENT"
+            ? t("deleteTournamentConfirmDesc")
+            : t("deleteCategoryConfirmDesc")
+        }
+        targetName={pendingDelete?.name ?? ""}
+        cancelLabel={t("cancelCreate")}
+        confirmLabel={
+          pendingDelete?.type === "TOURNAMENT"
+            ? t("deleteTournamentCta")
+            : t("deleteCategoryCta")
+        }
+        isDeleting={isDeleting}
+        onCancel={() => setPendingDelete(null)}
+        onConfirm={() => void handleConfirmDelete()}
+      />
+    </div>
+  );
+}

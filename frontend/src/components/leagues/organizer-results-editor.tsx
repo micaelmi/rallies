@@ -1,14 +1,14 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
-import { AlertTriangle, CheckCircle2, Plus, Save, Trash2, UserPlus } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ClipboardList, Plus, Save, Trash2, UserPlus } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useOptionalAuthToken } from "@/components/shared/client-auth-token";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { getApiBaseUrl } from "@/lib/api/config";
+import { CollapsibleOrganizerCard } from "./collapsible-organizer-card";
 import { UsernameAutocompleteInput } from "./username-autocomplete-input";
 import {
   DEFAULT_POINT_SCHEME_RULES,
@@ -34,6 +34,8 @@ type OrganizerResultsEditorProps = {
   league: LeagueDetailView;
   players: LeaguePlayerWithHintsView[];
   selectedSeasonId: string;
+  open?: boolean | undefined;
+  onToggleOpen?: (() => void) | undefined;
   onPlayerCreated: (player: LeaguePlayerWithHintsView) => void;
   onPublished: () => Promise<void>;
 };
@@ -42,12 +44,17 @@ export function OrganizerResultsEditor({
   league,
   players,
   selectedSeasonId,
+  open,
+  onToggleOpen,
   onPlayerCreated,
   onPublished
 }: OrganizerResultsEditorProps) {
   const t = useTranslations("leagues");
   const locale = useLocale();
   const getToken = useOptionalAuthToken();
+  const [internalOpen, setInternalOpen] = useState(false);
+  const isOpen = open ?? internalOpen;
+  const toggleOpen = onToggleOpen ?? (() => setInternalOpen((prev) => !prev));
 
   const season = useMemo(
     () =>
@@ -334,26 +341,19 @@ export function OrganizerResultsEditor({
     }
   };
 
-  if (stages.length === 0 || categories.length === 0) {
-    return (
-      <Card className="p-6 text-sm text-muted-foreground">
-        {t("noStandingsYet")}
-      </Card>
-    );
-  }
-
   return (
-    <Card className="p-5 sm:p-6 space-y-5" data-testid="organizer-results-editor">
-      <div>
-        <h3 className="font-semibold text-foreground text-lg">
-          {t("resultsEditorTitle")}
-        </h3>
-        <p className="mt-1 text-muted-foreground text-sm">
-          {t("resultsEditorSubtitle")}
-        </p>
-      </div>
-
-      <form onSubmit={handlePublishResults} className="space-y-5">
+    <CollapsibleOrganizerCard
+      testId="organizer-results-editor"
+      title={t("resultsEditorTitle")}
+      subtitle={t("resultsEditorSubtitle")}
+      icon={<ClipboardList className="h-4 w-4 text-primary" />}
+      open={isOpen}
+      onToggle={toggleOpen}
+    >
+      {stages.length === 0 || categories.length === 0 ? (
+        <p className="text-sm text-muted-foreground">{t("noStandingsYet")}</p>
+      ) : (
+        <form onSubmit={handlePublishResults} className="space-y-5">
         <div className="grid gap-3 sm:grid-cols-3">
           <label className="space-y-1">
             <span className="text-xs font-medium">{t("stageLabel")}</span>
@@ -697,6 +697,7 @@ export function OrganizerResultsEditor({
           </Button>
         </div>
       </form>
-    </Card>
+      )}
+    </CollapsibleOrganizerCard>
   );
 }

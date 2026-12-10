@@ -1,8 +1,9 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { GitMerge, Search, Settings, Trophy } from "lucide-react";
+import { ArrowLeft, GitMerge, Search, Settings, Trophy } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
+import { Link, useRouter } from "@/i18n/navigation";
 import { useOptionalAuthToken } from "@/components/shared/client-auth-token";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -31,6 +32,7 @@ export function LeagueDetailClient({
 }: LeagueDetailClientProps) {
   const t = useTranslations("leagues");
   const locale = useLocale();
+  const router = useRouter();
   const getToken = useOptionalAuthToken();
 
   const [league, setLeague] = useState<LeagueDetailView>(initialLeague);
@@ -39,6 +41,9 @@ export function LeagueDetailClient({
   const [activeTab, setActiveTab] = useState<
     "rankings" | "brackets" | "organizer"
   >("rankings");
+  const [selectedBracketStageId, setSelectedBracketStageId] = useState<
+    string | undefined
+  >(undefined);
 
   const [seasonId, setSeasonId] = useState<string>(
     initialStandings.seasonId ??
@@ -180,6 +185,17 @@ export function LeagueDetailClient({
 
   return (
     <div className="space-y-6">
+      <div>
+        <Link
+          href="/leagues"
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground transition-colors"
+          data-testid="back-to-leagues-link"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          <span>{t("backToLeagues")}</span>
+        </Link>
+      </div>
+
       {/* League Header */}
       <Card className="p-6 sm:p-8" data-testid="league-detail-header">
         <div className="flex flex-wrap items-start justify-between gap-4">
@@ -359,6 +375,7 @@ export function LeagueDetailClient({
           league={league}
           leaguePlayers={players}
           selectedSeasonId={seasonId}
+          initialStageId={selectedBracketStageId}
           onPlayerCreated={(player) =>
             setPlayers((prev) => [...prev, player])
           }
@@ -369,23 +386,32 @@ export function LeagueDetailClient({
         />
       ) : (
         <div className="space-y-6">
-          <OrganizerResultsEditor
-            league={league}
-            players={players}
-            selectedSeasonId={seasonId}
-            onPlayerCreated={(player) =>
-              setPlayers((prev) => [...prev, player])
-            }
-            onPublished={async () => {
-              await refreshLeague();
-              await fetchStandings();
-            }}
-          />
-
           <OrganizerSetupPanel
             league={league}
             players={players}
             selectedSeasonId={seasonId}
+            resultsEditor={({ open, onToggle }) => (
+              <OrganizerResultsEditor
+                league={league}
+                players={players}
+                selectedSeasonId={seasonId}
+                open={open}
+                onToggleOpen={onToggle}
+                onPlayerCreated={(player) =>
+                  setPlayers((prev) => [...prev, player])
+                }
+                onPublished={async () => {
+                  await refreshLeague();
+                  await fetchStandings();
+                }}
+              />
+            )}
+            onSelectSeason={(id) => setSeasonId(id)}
+            onOpenStageBrackets={(stageId) => {
+              setSelectedBracketStageId(stageId);
+              setActiveTab("brackets");
+            }}
+            onLeagueDeleted={() => router.push("/leagues")}
             onRefreshLeague={async () => {
               await refreshLeague();
               await fetchStandings();

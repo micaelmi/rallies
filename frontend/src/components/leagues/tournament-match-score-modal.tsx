@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { AlertTriangle, CheckCircle2, ExternalLink, Plus, Radio, RefreshCw, Trash2, X } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Clock, ExternalLink, Plus, Radio, RefreshCw, Trash2, X } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { useOptionalAuthToken } from "@/components/shared/client-auth-token";
@@ -11,6 +11,7 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { getApiBaseUrl } from "@/lib/api/config";
 import type {
+  BracketEngineView,
   LeagueMatchFormat,
   SetScoreItem,
   TournamentBracketResponseView,
@@ -18,27 +19,29 @@ import type {
   TournamentParticipantView
 } from "./league-types";
 
-type TournamentMatchScoreModalProps = {
+type TournamentMatchScoreModalProps<T extends BracketEngineView = TournamentBracketResponseView> = {
   leagueId: string;
   stageId: string;
   categoryId: string;
+  bracketBaseUrlOverride?: string | undefined;
   matchFormat: LeagueMatchFormat;
   match: TournamentMatchView | null;
   participants: TournamentParticipantView[];
   onClose: () => void;
-  onUpdated: (next: TournamentBracketResponseView) => void;
+  onUpdated: (next: T) => void;
 };
 
-export function TournamentMatchScoreModal({
+export function TournamentMatchScoreModal<T extends BracketEngineView = TournamentBracketResponseView>({
   leagueId,
   stageId,
   categoryId,
+  bracketBaseUrlOverride,
   matchFormat,
   match,
   participants,
   onClose,
   onUpdated
-}: TournamentMatchScoreModalProps) {
+}: TournamentMatchScoreModalProps<T>) {
   const t = useTranslations("leagues.bracket");
   const locale = useLocale();
   const getToken = useOptionalAuthToken();
@@ -46,9 +49,12 @@ export function TournamentMatchScoreModal({
   const setsToWin = match ? Math.floor(match.bestOfSets / 2) + 1 : 3;
 
   const [setRows, setSetRows] = useState<Array<{ p1: string; p2: string }>>([]);
+  const [tableNumber, setTableNumber] = useState("");
+  const [matchTime, setMatchTime] = useState("");
   const [isWalkover, setIsWalkover] = useState(false);
   const [walkoverWinnerId, setWalkoverWinnerId] = useState("");
   const [isSaving, setIsSaving] = useState(false);
+  const [isSavingSchedule, setIsSavingSchedule] = useState(false);
   const [isLaunchingScoreboard, setIsLaunchingScoreboard] = useState(false);
   const [isSyncingScoreboard, setIsSyncingScoreboard] = useState(false);
   const [downstreamIds, setDownstreamIds] = useState<string[] | null>(null);
@@ -56,6 +62,8 @@ export function TournamentMatchScoreModal({
 
   useEffect(() => {
     if (!match) return;
+    setTableNumber(match.tableNumber ?? "");
+    setMatchTime(match.matchTime ?? "");
     setIsWalkover(match.status === "WALKOVER");
     setWalkoverWinnerId(match.winnerId ?? match.player1Id ?? "");
     setDownstreamIds(null);
@@ -74,7 +82,10 @@ export function TournamentMatchScoreModal({
 
   if (!match) return null;
 
-  const baseUrl = `${getApiBaseUrl()}/leagues/${encodeURIComponent(leagueId)}/stages/${encodeURIComponent(stageId)}/categories/${encodeURIComponent(categoryId)}/bracket/matches/${encodeURIComponent(match.id)}`;
+  const bracketRoot =
+    bracketBaseUrlOverride ??
+    `${getApiBaseUrl()}/leagues/${encodeURIComponent(leagueId)}/stages/${encodeURIComponent(stageId)}/categories/${encodeURIComponent(categoryId)}/bracket`;
+  const baseUrl = `${bracketRoot}/matches/${encodeURIComponent(match.id)}`;
 
   const submitScore = async (resetDownstream: boolean) => {
     setIsSaving(true);
@@ -92,11 +103,15 @@ export function TournamentMatchScoreModal({
         ? {
             status: "WALKOVER",
             winnerId: walkoverWinnerId || match.player1Id,
+            tableNumber: tableNumber.trim() || null,
+            matchTime: matchTime.trim() || null,
             resetDownstream
           }
         : {
             status: "COMPLETED",
             setScores: parsedSets,
+            tableNumber: tableNumber.trim() || null,
+            matchTime: matchTime.trim() || null,
             resetDownstream
           };
 
@@ -128,10 +143,45 @@ export function TournamentMatchScoreModal({
         return;
       }
 
-      onUpdated((await res.json()) as TournamentBracketResponseView);
+      onUpdated((await res.json()) as T);
       onClose();
     } finally {
       setIsSaving(false);
+    }
+  };
+
+  const submitScheduleOnly = async () => {
+    setIsSavingSchedule(true);
+    setErrorMsg(null);
+    try {
+      const token = await getToken();
+      const res = await fetch(baseUrl, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          "x-locale": locale,
+          ...(token ? { Authorization: `Bearer ${token}` } : {})
+        },
+        body: JSON.stringify({
+          status: match.status === "IN_PROGRESS" ? "IN_PROGRESS" : "PENDING",
+          tableNumber: tableNumber.trim() || null,
+          matchTime: matchTime.trim() || null,
+          resetDownstream: false
+        })
+      });
+      if (!res.ok) {
+        const err = (await res.json().catch(() => null)) as {
+          error?: { details?: { message?: string }; code?: string };
+        } | null;
+        setErrorMsg(
+          err?.error?.details?.message ?? err?.error?.code ?? "Schedule update failed"
+        );
+        return;
+      }
+      onUpdated((await res.json()) as T);
+      onClose();
+    } finally {
+      setIsSavingSchedule(false);
     }
   };
 
@@ -144,12 +194,12 @@ export function TournamentMatchScoreModal({
       const p1 = participants.find((p) => p.id === match.player1Id);
       const p2 = participants.find((p) => p.id === match.player2Id);
       const playerAIds =
-        matchFormat === "DOUBLES" && p1?.partnerPlayerId
-          ? [p1.leaguePlayerId, p1.partnerPlayerId]
+        matchFormat === "DOUBLES" && p1?.partnerDisplayName
+          ? [p1.leaguePlayerId ?? match.player1Id, p1.partnerPlayerId ?? `${p1.id}_partner`]
           : [p1?.leaguePlayerId ?? match.player1Id];
       const playerBIds =
-        matchFormat === "DOUBLES" && p2?.partnerPlayerId
-          ? [p2.leaguePlayerId, p2.partnerPlayerId]
+        matchFormat === "DOUBLES" && p2?.partnerDisplayName
+          ? [p2.leaguePlayerId ?? match.player2Id, p2.partnerPlayerId ?? `${p2.id}_partner`]
           : [p2?.leaguePlayerId ?? match.player2Id];
 
       const playerANames =
@@ -196,7 +246,7 @@ export function TournamentMatchScoreModal({
       });
 
       if (attachRes.ok) {
-        onUpdated((await attachRes.json()) as TournamentBracketResponseView);
+        onUpdated((await attachRes.json()) as T);
       }
     } finally {
       setIsLaunchingScoreboard(false);
@@ -238,7 +288,7 @@ export function TournamentMatchScoreModal({
         return;
       }
 
-      onUpdated((await res.json()) as TournamentBracketResponseView);
+      onUpdated((await res.json()) as T);
       onClose();
     } finally {
       setIsSyncingScoreboard(false);
@@ -330,6 +380,34 @@ export function TournamentMatchScoreModal({
               </Button>
             </div>
           )}
+        </div>
+
+        {/* Optional Table Number & Match Time */}
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="space-y-1">
+            <span className="text-xs font-medium text-muted-foreground">
+              {t("tableNumberLabel")}
+            </span>
+            <Input
+              value={tableNumber}
+              onChange={(e) => setTableNumber(e.target.value)}
+              maxLength={32}
+              placeholder={t("tableNumberPlaceholder")}
+              data-testid="match-table-number-input"
+            />
+          </label>
+          <label className="space-y-1">
+            <span className="flex items-center gap-1 text-xs font-medium text-muted-foreground">
+              <Clock className="h-3 w-3" />
+              <span>{t("matchTimeLabel")}</span>
+            </span>
+            <Input
+              type="time"
+              value={matchTime}
+              onChange={(e) => setMatchTime(e.target.value)}
+              data-testid="match-time-input"
+            />
+          </label>
         </div>
 
         {errorMsg ? (
@@ -497,14 +575,26 @@ export function TournamentMatchScoreModal({
           </div>
         )}
 
-        <div className="flex items-center justify-end gap-2 pt-2 border-t border-border/60">
+        <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-border/60">
           <Button type="button" variant="outline" size="sm" onClick={onClose}>
             {t("cancel")}
           </Button>
+          {match.status === "PENDING" || match.status === "IN_PROGRESS" ? (
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              disabled={isSaving || isSavingSchedule}
+              onClick={() => void submitScheduleOnly()}
+              data-testid="save-match-schedule-btn"
+            >
+              {isSavingSchedule ? t("savingSchedule") : t("saveScheduleCta")}
+            </Button>
+          ) : null}
           <Button
             type="button"
             size="sm"
-            disabled={isSaving}
+            disabled={isSaving || isSavingSchedule}
             onClick={() => void submitScore(false)}
             className="gap-1.5"
             data-testid="save-match-score-btn"

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import {
   Calendar,
   CheckCircle2,
@@ -9,8 +9,11 @@ import {
   GitMerge,
   Layers,
   Link2,
+  Pencil,
   Plus,
   RefreshCw,
+  Search,
+  Trash2,
   Unlink,
   UserPlus,
   Users
@@ -18,59 +21,137 @@ import {
 import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { useOptionalAuthToken } from "@/components/shared/client-auth-token";
+import { ConfirmDeleteModal } from "@/components/shared/confirm-delete-modal";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { dispatchWalletUpdated } from "@/components/wallet/wallet-balance-badge";
 import { getApiBaseUrl } from "@/lib/api/config";
 import { cn } from "@/lib/utils";
+import { CollapsibleOrganizerCard } from "./collapsible-organizer-card";
 import { UsernameAutocompleteInput } from "./username-autocomplete-input";
 import {
   TOURNAMENT_CREATE_COIN_COST,
+  type LeagueCategoryView,
   type LeagueDetailView,
   type LeagueMatchFormat,
   type LeaguePlayerWithHintsView,
+  type LeagueSeasonView,
+  type LeagueVisibility,
   type MergeConflictResolution,
   type MergePreviewView,
-  type TournamentMode
+  type TournamentMode,
+  type TournamentStageView,
+  type TournamentStatus
 } from "./league-types";
 
 type OrganizerSetupPanelProps = {
   league: LeagueDetailView;
   players: LeaguePlayerWithHintsView[];
   selectedSeasonId: string;
+  resultsEditor?:
+    | ((props: { open: boolean; onToggle: () => void }) => React.ReactNode)
+    | undefined;
+  onSelectSeason?: (seasonId: string) => void;
+  onOpenStageBrackets?: (stageId: string) => void;
+  onLeagueDeleted?: () => void;
   onRefreshLeague: () => Promise<void>;
+};
+
+type PendingDeleteTarget =
+  | { kind: "LEAGUE"; id: string; label: string }
+  | { kind: "SEASON"; id: string; label: string }
+  | { kind: "CATEGORY"; seasonId: string; id: string; label: string }
+  | { kind: "STAGE"; id: string; label: string }
+  | { kind: "PLAYER"; id: string; label: string };
+
+const toLocalDatetimeValue = (iso: string): string => {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "2026-08-15T09:00";
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 };
 
 export function OrganizerSetupPanel({
   league,
   players,
   selectedSeasonId,
+  resultsEditor,
+  onSelectSeason,
+  onOpenStageBrackets,
+  onLeagueDeleted,
   onRefreshLeague
 }: OrganizerSetupPanelProps) {
   const t = useTranslations("leagues");
   const locale = useLocale();
   const getToken = useOptionalAuthToken();
 
+  const [openCards, setOpenCards] = useState({
+    billing: false,
+    seasons: false,
+    stages: false,
+    results: false,
+    roster: false
+  });
+  const toggleCard = (key: keyof typeof openCards) =>
+    setOpenCards((prev) => ({ ...prev, [key]: !prev[key] }));
+  const allOpen = Object.values(openCards).every(Boolean);
+  const toggleAllCards = () => {
+    const next = !allOpen;
+    setOpenCards({
+      billing: next,
+      seasons: next,
+      stages: next,
+      results: next,
+      roster: next
+    });
+  };
+
   const activeSeason =
     league.seasons.find((s) => s.id === selectedSeasonId) ??
+    league.seasons.find((s) => s.isActive) ??
     league.seasons[0] ??
     null;
 
-  // Billing renewal state
+  // Confirmation modal state
+  const [pendingDelete, setPendingDelete] =
+    useState<PendingDeleteTarget | null>(null);
+  const [isDeletingTarget, setIsDeletingTarget] = useState(false);
+
+  // League settings & billing state
   const [isRenewing, setIsRenewing] = useState(false);
   const [billingMessage, setBillingMessage] = useState<string | null>(null);
   const [billingInsufficient, setBillingInsufficient] = useState(false);
+  const [editingLeague, setEditingLeague] = useState(false);
+  const [leagueNameEdit, setLeagueNameEdit] = useState(league.name);
+  const [leagueDescEdit, setLeagueDescEdit] = useState(league.description ?? "");
+  const [leagueVisEdit, setLeagueVisEdit] = useState<LeagueVisibility>(
+    league.visibility
+  );
+  const [isSavingLeague, setIsSavingLeague] = useState(false);
+  const [leagueFeedback, setLeagueFeedback] = useState<string | null>(null);
 
   // Season & category state
   const [newSeasonName, setNewSeasonName] = useState("");
+  const [editingSeasonId, setEditingSeasonId] = useState<string | null>(null);
+  const [seasonNameEdit, setSeasonNameEdit] = useState("");
+  const [seasonActiveEdit, setSeasonActiveEdit] = useState(false);
+  const [isSavingSeason, setIsSavingSeason] = useState(false);
+
   const [catCode, setCatCode] = useState("");
   const [catName, setCatName] = useState("");
   const [catFormat, setCatFormat] = useState<LeagueMatchFormat>("SINGLES");
   const [catAwardsPrizes, setCatAwardsPrizes] = useState(true);
 
-  // Stage creation state
+  const [editingCatId, setEditingCatId] = useState<string | null>(null);
+  const [catCodeEdit, setCatCodeEdit] = useState("");
+  const [catNameEdit, setCatNameEdit] = useState("");
+  const [catFormatEdit, setCatFormatEdit] =
+    useState<LeagueMatchFormat>("SINGLES");
+  const [catAwardsEdit, setCatAwardsEdit] = useState(true);
+  const [isSavingCat, setIsSavingCat] = useState(false);
+
+  // Stage creation & edit state
   const [stageNumber, setStageNumber] = useState(
     String((league.stages.length || 0) + 1)
   );
@@ -82,11 +163,29 @@ export function OrganizerSetupPanel({
   const [stageFeedback, setStageFeedback] = useState<string | null>(null);
   const [stageInsufficient, setStageInsufficient] = useState(false);
 
-  // Canonical roster & linking state
+  const [editingStageId, setEditingStageId] = useState<string | null>(null);
+  const [stageNumEdit, setStageNumEdit] = useState("");
+  const [stageNameEdit, setStageNameEdit] = useState("");
+  const [stageLocEdit, setStageLocEdit] = useState("");
+  const [stageStartsEdit, setStageStartsEdit] = useState("2026-08-15T09:00");
+  const [stageModeEdit, setStageModeEdit] =
+    useState<TournamentMode>("MANUAL_RESULTS");
+  const [stageStatusEdit, setStageStatusEdit] =
+    useState<TournamentStatus>("DRAFT");
+  const [isSavingStage, setIsSavingStage] = useState(false);
+
+  // Player roster, search, edit & linking state
+  const [rosterSearch, setRosterSearch] = useState("");
   const [newPlayerName, setNewPlayerName] = useState("");
   const [newPlayerClub, setNewPlayerClub] = useState("");
   const [newPlayerUsername, setNewPlayerUsername] = useState("");
   const [isCreatingPlayer, setIsCreatingPlayer] = useState(false);
+  const [editingPlayerId, setEditingPlayerId] = useState<string | null>(null);
+  const [playerNameEdit, setPlayerNameEdit] = useState("");
+  const [playerClubEdit, setPlayerClubEdit] = useState("");
+  const [playerAffilEdit, setPlayerAffilEdit] = useState("");
+  const [isSavingPlayer, setIsSavingPlayer] = useState(false);
+
   const [inviteUsernames, setInviteUsernames] = useState<Record<string, string>>(
     {}
   );
@@ -109,6 +208,31 @@ export function OrganizerSetupPanel({
   const [isPreviewingMerge, setIsPreviewingMerge] = useState(false);
   const [isMerging, setIsMerging] = useState(false);
   const [mergeFeedback, setMergeFeedback] = useState<string | null>(null);
+
+  const seasonStages = useMemo(
+    () =>
+      league.stages
+        .filter((st) => !activeSeason || st.seasonId === activeSeason.id)
+        .slice()
+        .sort(
+          (a, b) =>
+            (a.stageNumber ?? 999) - (b.stageNumber ?? 999) ||
+            new Date(a.startsAt).getTime() - new Date(b.startsAt).getTime()
+        ),
+    [league.stages, activeSeason]
+  );
+
+  const filteredPlayers = useMemo(() => {
+    const q = rosterSearch.trim().toLowerCase();
+    if (!q) return players;
+    return players.filter(
+      (p) =>
+        p.displayName.toLowerCase().includes(q) ||
+        (p.clubName ?? "").toLowerCase().includes(q) ||
+        (p.affiliation ?? "").toLowerCase().includes(q) ||
+        (p.linkedUsername ?? "").toLowerCase().includes(q)
+    );
+  }, [players, rosterSearch]);
 
   const syncWalletBadge = async (token: string | null) => {
     const balRes = await fetch(`${getApiBaseUrl()}/wallet/balance`, {
@@ -158,6 +282,39 @@ export function OrganizerSetupPanel({
     }
   };
 
+  const handleSaveLeague = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!leagueNameEdit.trim()) return;
+    setIsSavingLeague(true);
+    setLeagueFeedback(null);
+    try {
+      const token = await getToken();
+      const res = await fetch(
+        `${getApiBaseUrl()}/leagues/${encodeURIComponent(league.id)}`,
+        {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            "x-locale": locale,
+            ...(token ? { Authorization: `Bearer ${token}` } : {})
+          },
+          body: JSON.stringify({
+            name: leagueNameEdit.trim(),
+            description: leagueDescEdit.trim() || null,
+            visibility: leagueVisEdit
+          })
+        }
+      );
+      if (res.ok) {
+        setEditingLeague(false);
+        setLeagueFeedback(t("leagueUpdatedSuccess"));
+        await onRefreshLeague();
+      }
+    } finally {
+      setIsSavingLeague(false);
+    }
+  };
+
   const handleCreateSeason = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newSeasonName.trim()) return;
@@ -175,8 +332,45 @@ export function OrganizerSetupPanel({
       }
     );
     if (res.ok) {
+      const created = (await res.json()) as LeagueSeasonView;
       setNewSeasonName("");
+      onSelectSeason?.(created.id);
       await onRefreshLeague();
+    }
+  };
+
+  const startEditSeason = (season: LeagueSeasonView) => {
+    setEditingSeasonId(season.id);
+    setSeasonNameEdit(season.name);
+    setSeasonActiveEdit(season.isActive);
+  };
+
+  const handleSaveSeason = async (seasonId: string) => {
+    if (!seasonNameEdit.trim()) return;
+    setIsSavingSeason(true);
+    try {
+      const token = await getToken();
+      const res = await fetch(
+        `${getApiBaseUrl()}/leagues/${encodeURIComponent(league.id)}/seasons/${encodeURIComponent(seasonId)}`,
+        {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            "x-locale": locale,
+            ...(token ? { Authorization: `Bearer ${token}` } : {})
+          },
+          body: JSON.stringify({
+            name: seasonNameEdit.trim(),
+            isActive: seasonActiveEdit
+          })
+        }
+      );
+      if (res.ok) {
+        setEditingSeasonId(null);
+        await onRefreshLeague();
+      }
+    } finally {
+      setIsSavingSeason(false);
     }
   };
 
@@ -206,6 +400,45 @@ export function OrganizerSetupPanel({
       setCatCode("");
       setCatName("");
       await onRefreshLeague();
+    }
+  };
+
+  const startEditCategory = (cat: LeagueCategoryView) => {
+    setEditingCatId(cat.id);
+    setCatCodeEdit(cat.code);
+    setCatNameEdit(cat.name);
+    setCatFormatEdit(cat.matchFormat);
+    setCatAwardsEdit(cat.awardsYearEndPrizes);
+  };
+
+  const handleSaveCategory = async (categoryId: string) => {
+    if (!activeSeason || !catCodeEdit.trim() || !catNameEdit.trim()) return;
+    setIsSavingCat(true);
+    try {
+      const token = await getToken();
+      const res = await fetch(
+        `${getApiBaseUrl()}/leagues/${encodeURIComponent(league.id)}/seasons/${encodeURIComponent(activeSeason.id)}/categories/${encodeURIComponent(categoryId)}`,
+        {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            "x-locale": locale,
+            ...(token ? { Authorization: `Bearer ${token}` } : {})
+          },
+          body: JSON.stringify({
+            code: catCodeEdit.trim().toUpperCase(),
+            name: catNameEdit.trim(),
+            matchFormat: catFormatEdit,
+            awardsYearEndPrizes: catAwardsEdit
+          })
+        }
+      );
+      if (res.ok) {
+        setEditingCatId(null);
+        await onRefreshLeague();
+      }
+    } finally {
+      setIsSavingCat(false);
     }
   };
 
@@ -259,15 +492,184 @@ export function OrganizerSetupPanel({
     }
   };
 
+  const startEditStage = (st: TournamentStageView) => {
+    setEditingStageId(st.id);
+    setStageNumEdit(st.stageNumber ? String(st.stageNumber) : "");
+    setStageNameEdit(st.name);
+    setStageLocEdit(st.location ?? "");
+    setStageStartsEdit(toLocalDatetimeValue(st.startsAt));
+    setStageModeEdit(st.mode);
+    setStageStatusEdit(st.status);
+  };
+
+  const handleSaveStage = async (tournamentId: string) => {
+    if (!stageNameEdit.trim()) return;
+    setIsSavingStage(true);
+    try {
+      const token = await getToken();
+      const res = await fetch(
+        `${getApiBaseUrl()}/leagues/${encodeURIComponent(league.id)}/stages/${encodeURIComponent(tournamentId)}`,
+        {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            "x-locale": locale,
+            ...(token ? { Authorization: `Bearer ${token}` } : {})
+          },
+          body: JSON.stringify({
+            stageNumber: stageNumEdit ? Number(stageNumEdit) : null,
+            name: stageNameEdit.trim(),
+            location: stageLocEdit.trim() || null,
+            startsAt: new Date(stageStartsEdit).toISOString(),
+            mode: stageModeEdit,
+            status: stageStatusEdit
+          })
+        }
+      );
+      if (res.ok) {
+        setEditingStageId(null);
+        await onRefreshLeague();
+      }
+    } finally {
+      setIsSavingStage(false);
+    }
+  };
+
+  const startEditPlayer = (player: LeaguePlayerWithHintsView) => {
+    setEditingPlayerId(player.id);
+    setPlayerNameEdit(player.displayName);
+    setPlayerClubEdit(player.clubName ?? "");
+    setPlayerAffilEdit(player.affiliation ?? "");
+  };
+
+  const handleSavePlayer = async (playerId: string) => {
+    if (!playerNameEdit.trim()) return;
+    setIsSavingPlayer(true);
+    setRosterFeedback(null);
+    setRosterError(null);
+    try {
+      const token = await getToken();
+      const res = await fetch(
+        `${getApiBaseUrl()}/leagues/${encodeURIComponent(league.id)}/players/${encodeURIComponent(playerId)}`,
+        {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            "x-locale": locale,
+            ...(token ? { Authorization: `Bearer ${token}` } : {})
+          },
+          body: JSON.stringify({
+            displayName: playerNameEdit.trim(),
+            clubName: playerClubEdit.trim() || null,
+            affiliation: playerAffilEdit.trim() || null
+          })
+        }
+      );
+      if (res.ok) {
+        setEditingPlayerId(null);
+        setRosterFeedback(t("playerUpdatedSuccess"));
+        await onRefreshLeague();
+      } else {
+        const err = (await res.json().catch(() => null)) as {
+          error?: { code?: string; details?: { message?: string } };
+        } | null;
+        setRosterError(
+          err?.error?.details?.message ?? err?.error?.code ?? "Update failed"
+        );
+      }
+    } finally {
+      setIsSavingPlayer(false);
+    }
+  };
+
+  const executeConfirmedDelete = async () => {
+    if (!pendingDelete) return;
+    setIsDeletingTarget(true);
+    setRosterError(null);
+    setRosterFeedback(null);
+    try {
+      const token = await getToken();
+      const headers = {
+        "x-locale": locale,
+        ...(token ? { Authorization: `Bearer ${token}` } : {})
+      };
+
+      if (pendingDelete.kind === "LEAGUE") {
+        const res = await fetch(
+          `${getApiBaseUrl()}/leagues/${encodeURIComponent(pendingDelete.id)}`,
+          { method: "DELETE", headers }
+        );
+        if (res.ok) {
+          setPendingDelete(null);
+          onLeagueDeleted?.();
+          return;
+        }
+      } else if (pendingDelete.kind === "SEASON") {
+        const res = await fetch(
+          `${getApiBaseUrl()}/leagues/${encodeURIComponent(league.id)}/seasons/${encodeURIComponent(pendingDelete.id)}`,
+          { method: "DELETE", headers }
+        );
+        if (res.ok) {
+          const remaining = league.seasons.filter(
+            (s) => s.id !== pendingDelete.id
+          );
+          if (remaining[0]) onSelectSeason?.(remaining[0].id);
+          setPendingDelete(null);
+          await onRefreshLeague();
+        }
+      } else if (pendingDelete.kind === "CATEGORY") {
+        const res = await fetch(
+          `${getApiBaseUrl()}/leagues/${encodeURIComponent(league.id)}/seasons/${encodeURIComponent(pendingDelete.seasonId)}/categories/${encodeURIComponent(pendingDelete.id)}`,
+          { method: "DELETE", headers }
+        );
+        if (res.ok) {
+          setPendingDelete(null);
+          await onRefreshLeague();
+        }
+      } else if (pendingDelete.kind === "STAGE") {
+        const res = await fetch(
+          `${getApiBaseUrl()}/leagues/${encodeURIComponent(league.id)}/stages/${encodeURIComponent(pendingDelete.id)}`,
+          { method: "DELETE", headers }
+        );
+        if (res.ok) {
+          setPendingDelete(null);
+          await onRefreshLeague();
+        }
+      } else if (pendingDelete.kind === "PLAYER") {
+        const res = await fetch(
+          `${getApiBaseUrl()}/leagues/${encodeURIComponent(league.id)}/players/${encodeURIComponent(pendingDelete.id)}`,
+          { method: "DELETE", headers }
+        );
+        if (res.ok) {
+          setPendingDelete(null);
+          setRosterFeedback(t("playerDeletedSuccess"));
+          await onRefreshLeague();
+        } else {
+          const payload = (await res.json().catch(() => null)) as {
+            error?: { code?: string; details?: { message?: string } };
+          } | null;
+          setRosterError(
+            payload?.error?.code === "LEAGUE_PLAYER_LINKED_DELETE_FORBIDDEN"
+              ? t("linkedPlayerDeleteTooltip")
+              : (payload?.error?.details?.message ??
+                  payload?.error?.code ??
+                  "Delete failed")
+          );
+          setPendingDelete(null);
+        }
+      }
+    } finally {
+      setIsDeletingTarget(false);
+    }
+  };
+
   const handlePreviewMerge = async (
     overrideSourceId?: string,
     overrideTargetId?: string
   ) => {
     const srcId = overrideSourceId ?? sourcePlayerId;
     const tgtId = overrideTargetId ?? targetPlayerId;
-    if (!srcId || !tgtId || srcId === tgtId) {
-      return;
-    }
+    if (!srcId || !tgtId || srcId === tgtId) return;
     setIsPreviewingMerge(true);
     setMergeFeedback(null);
     try {
@@ -287,8 +689,7 @@ export function OrganizerSetupPanel({
         }
       );
       if (res.ok) {
-        const preview = (await res.json()) as MergePreviewView;
-        setMergePreview(preview);
+        setMergePreview((await res.json()) as MergePreviewView);
       }
     } finally {
       setIsPreviewingMerge(false);
@@ -505,69 +906,233 @@ export function OrganizerSetupPanel({
     { dateStyle: "medium" }
   );
 
+  const confirmModalCopy = useMemo(() => {
+    if (!pendingDelete) {
+      return { title: "", description: "", targetName: "" };
+    }
+    if (pendingDelete.kind === "LEAGUE") {
+      return {
+        title: t("deleteLeagueConfirmTitle"),
+        description: t("deleteLeagueConfirmDesc"),
+        targetName: pendingDelete.label
+      };
+    }
+    if (pendingDelete.kind === "SEASON") {
+      return {
+        title: t("deleteSeasonConfirmTitle"),
+        description: t("deleteSeasonConfirmDesc"),
+        targetName: pendingDelete.label
+      };
+    }
+    if (pendingDelete.kind === "CATEGORY") {
+      return {
+        title: t("deleteCategoryConfirmTitle"),
+        description: t("deleteCategoryConfirmDesc"),
+        targetName: pendingDelete.label
+      };
+    }
+    if (pendingDelete.kind === "STAGE") {
+      return {
+        title: t("deleteStageConfirmTitle"),
+        description: t("deleteStageConfirmDesc"),
+        targetName: pendingDelete.label
+      };
+    }
+    return {
+      title: t("deletePlayerConfirmTitle"),
+      description: t("deletePlayerConfirmDesc"),
+      targetName: pendingDelete.label
+    };
+  }, [pendingDelete, t]);
+
   return (
     <div className="space-y-6" data-testid="organizer-setup-panel">
-      {/* Billing & Renewal Card */}
-      <Card className="p-5 flex flex-wrap items-center justify-between gap-4">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2">
-            <Coins className="h-4 w-4 text-primary" />
-            <h3 className="font-semibold text-foreground text-base">
-              {t("organizerBillingTitle")}
-            </h3>
-            <Badge
-              variant={
-                league.billingStatus === "ACTIVE" ? "success" : "destructive"
-              }
-            >
-              {league.billingStatus === "ACTIVE"
-                ? t("billingActive")
-                : t("billingExpired")}
-            </Badge>
-          </div>
-          {league.billingExpiresAt ? (
-            <p className="text-xs text-muted-foreground">
-              {t("billingExpiresOn", {
-                date: dateFormatter.format(new Date(league.billingExpiresAt))
-              })}
-            </p>
-          ) : null}
-          {billingMessage ? (
-            <p className="text-xs text-emerald-300">{billingMessage}</p>
-          ) : null}
-          {billingInsufficient ? (
-            <p className="text-xs text-destructive">
-              {t("insufficientCoins")}{" "}
-              <Link href="/wallet" className="underline">
-                {t("goToWallet")}
-              </Link>
-            </p>
-          ) : null}
-        </div>
+      <ConfirmDeleteModal
+        open={Boolean(pendingDelete)}
+        title={confirmModalCopy.title}
+        description={confirmModalCopy.description}
+        targetName={confirmModalCopy.targetName}
+        cancelLabel={t("confirmDeleteCancel")}
+        confirmLabel={t("confirmDeleteSubmit")}
+        deletingLabel={t("confirmDeleteDeleting")}
+        isDeleting={isDeletingTarget}
+        onCancel={() => !isDeletingTarget && setPendingDelete(null)}
+        onConfirm={executeConfirmedDelete}
+      />
 
+      <div className="flex justify-end">
         <Button
           type="button"
-          variant="outline"
           size="sm"
-          disabled={isRenewing}
-          onClick={() => void handleRenewLeague()}
-          data-testid="renew-league-btn"
-          className="gap-1.5"
+          variant="outline"
+          onClick={toggleAllCards}
+          data-testid="organizer-toggle-all-cards-btn"
         >
-          <RefreshCw className="h-3.5 w-3.5" />
-          <span>{isRenewing ? t("renewing") : t("renewCta")}</span>
+          {allOpen ? t("collapseAllCards") : t("expandAllCards")}
         </Button>
-      </Card>
+      </div>
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        {/* Seasons & Categories */}
-        <Card className="p-5 space-y-4">
-          <div className="flex items-center gap-2">
-            <Layers className="h-4 w-4 text-primary" />
-            <h3 className="font-semibold text-foreground text-base">
-              {t("seasonsAndCategoriesTitle")}
-            </h3>
+      {/* Billing & League Settings Card */}
+      <CollapsibleOrganizerCard
+        testId="organizer-card-billing"
+        title={t("organizerBillingTitle")}
+        subtitle={
+          league.billingExpiresAt
+            ? t("billingExpiresOn", {
+                date: dateFormatter.format(new Date(league.billingExpiresAt))
+              })
+            : undefined
+        }
+        icon={<Coins className="h-4 w-4 text-primary" />}
+        headerRight={
+          <Badge
+            variant={
+              league.billingStatus === "ACTIVE" ? "success" : "destructive"
+            }
+          >
+            {league.billingStatus === "ACTIVE"
+              ? t("billingActive")
+              : t("billingExpired")}
+          </Badge>
+        }
+        open={openCards.billing}
+        onToggle={() => toggleCard("billing")}
+      >
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="space-y-1">
+            {billingMessage ? (
+              <p className="text-xs text-emerald-300">{billingMessage}</p>
+            ) : null}
+            {leagueFeedback ? (
+              <p className="text-xs text-emerald-300">{leagueFeedback}</p>
+            ) : null}
+            {billingInsufficient ? (
+              <p className="text-xs text-destructive">
+                {t("insufficientCoins")}{" "}
+                <Link href="/wallet" className="underline">
+                  {t("goToWallet")}
+                </Link>
+              </p>
+            ) : null}
           </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setLeagueNameEdit(league.name);
+                setLeagueDescEdit(league.description ?? "");
+                setLeagueVisEdit(league.visibility);
+                setEditingLeague((prev) => !prev);
+              }}
+              data-testid="edit-league-toggle-btn"
+              className="gap-1.5"
+            >
+              <Pencil className="h-3.5 w-3.5" />
+              <span>{t("editLeagueCta")}</span>
+            </Button>
+
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={isRenewing}
+              onClick={() => void handleRenewLeague()}
+              data-testid="renew-league-btn"
+              className="gap-1.5"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              <span>{isRenewing ? t("renewing") : t("renewCta")}</span>
+            </Button>
+
+            <Button
+              type="button"
+              variant="destructive"
+              size="sm"
+              onClick={() =>
+                setPendingDelete({
+                  kind: "LEAGUE",
+                  id: league.id,
+                  label: league.name
+                })
+              }
+              data-testid="delete-league-btn"
+              className="gap-1.5"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              <span>{t("deleteLeagueCta")}</span>
+            </Button>
+          </div>
+        </div>
+
+        {editingLeague ? (
+          <form
+            onSubmit={handleSaveLeague}
+            className="grid gap-3 rounded-xl border border-border/80 bg-muted/20 p-3.5 sm:grid-cols-2"
+            data-testid="edit-league-form"
+          >
+            <Input
+              required
+              minLength={3}
+              value={leagueNameEdit}
+              onChange={(e) => setLeagueNameEdit(e.target.value)}
+              placeholder={t("leagueNameLabel")}
+              data-testid="edit-league-name-input"
+            />
+            <select
+              value={leagueVisEdit}
+              onChange={(e) =>
+                setLeagueVisEdit(e.target.value as LeagueVisibility)
+              }
+              className="h-9 rounded-lg border border-input bg-background px-2.5 text-sm"
+              data-testid="edit-league-visibility-select"
+            >
+              <option value="PUBLIC">{t("visibilityPublic")}</option>
+              <option value="PRIVATE">{t("visibilityPrivate")}</option>
+            </select>
+            <Input
+              value={leagueDescEdit}
+              onChange={(e) => setLeagueDescEdit(e.target.value)}
+              placeholder={t("leagueDescLabel")}
+              className="sm:col-span-2"
+              data-testid="edit-league-desc-input"
+            />
+            <div className="sm:col-span-2 flex justify-end gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setEditingLeague(false)}
+              >
+                {t("cancelCreate")}
+              </Button>
+              <Button
+                type="submit"
+                size="sm"
+                disabled={isSavingLeague}
+                data-testid="edit-league-save-btn"
+              >
+                {t("saveLeagueCta")}
+              </Button>
+            </div>
+          </form>
+        ) : null}
+      </CollapsibleOrganizerCard>
+
+      <div className="grid gap-6 lg:grid-cols-2 items-start">
+        {/* Seasons & Categories Management */}
+        <CollapsibleOrganizerCard
+          testId="organizer-card-seasons"
+          title={t("seasonsAndCategoriesTitle")}
+          icon={<Layers className="h-4 w-4 text-primary" />}
+          headerRight={
+            <Badge variant="secondary">{league.seasons.length}</Badge>
+          }
+          open={openCards.seasons}
+          onToggle={() => toggleCard("seasons")}
+        >
 
           <form onSubmit={handleCreateSeason} className="flex gap-2">
             <Input
@@ -575,12 +1140,146 @@ export function OrganizerSetupPanel({
               onChange={(e) => setNewSeasonName(e.target.value)}
               placeholder={t("newSeasonPlaceholder")}
               className="flex-1"
+              data-testid="new-season-name-input"
             />
-            <Button type="submit" size="sm" variant="outline">
+            <Button
+              type="submit"
+              size="sm"
+              variant="outline"
+              data-testid="add-season-btn"
+            >
               <Plus className="h-3.5 w-3.5 mr-1" />
               {t("addSeason")}
             </Button>
           </form>
+
+          {/* Seasons Management List */}
+          <div className="space-y-1.5" data-testid="seasons-management-list">
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+              {t("seasonsListTitle")} ({league.seasons.length})
+            </p>
+            {league.seasons.map((season) => {
+              const isSelected = activeSeason?.id === season.id;
+              const isEditing = editingSeasonId === season.id;
+              const stagesInSeason = league.stages.filter(
+                (st) => st.seasonId === season.id
+              ).length;
+
+              return (
+                <div
+                  key={season.id}
+                  data-testid={`season-row-${season.id}`}
+                  className={cn(
+                    "rounded-lg border px-3 py-2 text-xs space-y-2",
+                    isSelected
+                      ? "border-primary/50 bg-primary/5"
+                      : "border-border/60 bg-card/50"
+                  )}
+                >
+                  {isEditing ? (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Input
+                        value={seasonNameEdit}
+                        onChange={(e) => setSeasonNameEdit(e.target.value)}
+                        className="h-8 flex-1 min-w-[120px] text-xs"
+                        data-testid={`edit-season-name-input-${season.id}`}
+                      />
+                      <label className="inline-flex items-center gap-1 text-xs">
+                        <input
+                          type="checkbox"
+                          checked={seasonActiveEdit}
+                          onChange={(e) =>
+                            setSeasonActiveEdit(e.target.checked)
+                          }
+                          data-testid={`edit-season-active-checkbox-${season.id}`}
+                        />
+                        <span>{t("seasonIsActiveLabel")}</span>
+                      </label>
+                      <Button
+                        type="button"
+                        size="sm"
+                        disabled={isSavingSeason}
+                        onClick={() => void handleSaveSeason(season.id)}
+                        data-testid={`save-season-btn-${season.id}`}
+                        className="h-7 px-2.5 text-xs"
+                      >
+                        {t("saveSeasonCta")}
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => setEditingSeasonId(null)}
+                        className="h-7 px-2 text-xs"
+                      >
+                        {t("cancelCreate")}
+                      </Button>
+                    </div>
+                  ) : (
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="font-semibold text-foreground">
+                          {season.name}
+                        </span>
+                        {season.isActive ? (
+                          <Badge variant="default" className="text-[10px]">
+                            {t("activeSeasonBadge")}
+                          </Badge>
+                        ) : null}
+                        <span className="text-muted-foreground">
+                          · {season.categories.length} cat · {stagesInSeason}{" "}
+                          stages
+                        </span>
+                      </div>
+
+                      <div className="flex items-center gap-1">
+                        {!isSelected && onSelectSeason ? (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => onSelectSeason(season.id)}
+                            className="h-7 px-2 text-[11px]"
+                            data-testid={`select-season-btn-${season.id}`}
+                          >
+                            {t("selectSeasonCta")}
+                          </Button>
+                        ) : null}
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => startEditSeason(season)}
+                          className="h-7 px-2 text-[11px]"
+                          data-testid={`edit-season-btn-${season.id}`}
+                        >
+                          <Pencil className="h-3 w-3 mr-1" />
+                          {t("editSeasonCta")}
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          onClick={() =>
+                            setPendingDelete({
+                              kind: "SEASON",
+                              id: season.id,
+                              label: season.name
+                            })
+                          }
+                          className="h-7 px-2 text-[11px] text-muted-foreground hover:text-destructive"
+                          data-testid={`delete-season-btn-${season.id}`}
+                        >
+                          <Trash2 className="h-3 w-3 mr-1" />
+                          {t("deleteSeasonCta")}
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
 
           {activeSeason ? (
             <form
@@ -634,46 +1333,154 @@ export function OrganizerSetupPanel({
             </form>
           ) : null}
 
-          <div className="space-y-1.5">
-            {activeSeason?.categories.map((cat) => (
-              <div
-                key={cat.id}
-                className="flex items-center justify-between rounded-lg border border-border/60 px-3 py-2 text-xs"
-              >
-                <div>
-                  <span className="font-semibold text-foreground">
-                    {cat.name}
-                  </span>{" "}
-                  <span className="text-muted-foreground">({cat.code})</span>
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <Badge variant="outline">
-                    {cat.matchFormat === "DOUBLES"
-                      ? t("formatDoubles")
-                      : t("formatSingles")}
-                  </Badge>
-                  {!cat.awardsYearEndPrizes ? (
-                    <Badge variant="secondary">No Prizes</Badge>
-                  ) : null}
-                </div>
-              </div>
-            ))}
-          </div>
-        </Card>
+          <div
+            className="space-y-1.5"
+            data-testid="categories-management-list"
+          >
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+              {t("categoriesListTitle")} ({activeSeason?.categories.length ?? 0})
+            </p>
+            {activeSeason?.categories.map((cat) => {
+              const isEditing = editingCatId === cat.id;
+              return (
+                <div
+                  key={cat.id}
+                  data-testid={`category-row-${cat.id}`}
+                  className="rounded-lg border border-border/60 px-3 py-2 text-xs space-y-2"
+                >
+                  {isEditing ? (
+                    <div className="space-y-2">
+                      <div className="grid gap-2 sm:grid-cols-2">
+                        <Input
+                          value={catCodeEdit}
+                          onChange={(e) => setCatCodeEdit(e.target.value)}
+                          className="h-8 text-xs"
+                          data-testid={`edit-category-code-input-${cat.id}`}
+                        />
+                        <Input
+                          value={catNameEdit}
+                          onChange={(e) => setCatNameEdit(e.target.value)}
+                          className="h-8 text-xs"
+                          data-testid={`edit-category-name-input-${cat.id}`}
+                        />
+                      </div>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <select
+                          value={catFormatEdit}
+                          onChange={(e) =>
+                            setCatFormatEdit(e.target.value as LeagueMatchFormat)
+                          }
+                          className="h-8 rounded-lg border border-input bg-background px-2 text-xs"
+                        >
+                          <option value="SINGLES">{t("formatSingles")}</option>
+                          <option value="DOUBLES">{t("formatDoubles")}</option>
+                        </select>
+                        <label className="inline-flex items-center gap-1.5 text-xs">
+                          <input
+                            type="checkbox"
+                            checked={catAwardsEdit}
+                            onChange={(e) => setCatAwardsEdit(e.target.checked)}
+                          />
+                          <span>{t("awardsPrizesLabel")}</span>
+                        </label>
+                        <div className="flex items-center gap-1">
+                          <Button
+                            type="button"
+                            size="sm"
+                            disabled={isSavingCat}
+                            onClick={() => void handleSaveCategory(cat.id)}
+                            className="h-7 px-2.5 text-xs"
+                            data-testid={`save-category-btn-${cat.id}`}
+                          >
+                            {t("saveCategoryCta")}
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => setEditingCatId(null)}
+                            className="h-7 px-2 text-xs"
+                          >
+                            {t("cancelCreate")}
+                          </Button>
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="font-semibold text-foreground">
+                          {cat.name}
+                        </span>
+                        <span className="text-muted-foreground">
+                          ({cat.code})
+                        </span>
+                        <Badge variant="outline">
+                          {cat.matchFormat === "DOUBLES"
+                            ? t("formatDoubles")
+                            : t("formatSingles")}
+                        </Badge>
+                        {!cat.awardsYearEndPrizes ? (
+                          <Badge variant="secondary">No Prizes</Badge>
+                        ) : null}
+                      </div>
 
-        {/* Stages Creation (100 coins) */}
-        <Card className="p-5 space-y-4">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <Calendar className="h-4 w-4 text-primary" />
-              <h3 className="font-semibold text-foreground text-base">
-                {t("stagesTitle")}
-              </h3>
-            </div>
-            <Badge variant="outline">
-              {TOURNAMENT_CREATE_COIN_COST} {t("pointsUnit").replace("pts", "Coins")}
-            </Badge>
+                      <div className="flex items-center gap-1">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => startEditCategory(cat)}
+                          className="h-7 px-2 text-[11px]"
+                          data-testid={`edit-category-btn-${cat.id}`}
+                        >
+                          <Pencil className="h-3 w-3 mr-1" />
+                          {t("editCategoryCta")}
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          onClick={() =>
+                            setPendingDelete({
+                              kind: "CATEGORY",
+                              seasonId: activeSeason.id,
+                              id: cat.id,
+                              label: `${cat.name} (${cat.code})`
+                            })
+                          }
+                          className="h-7 px-2 text-[11px] text-muted-foreground hover:text-destructive"
+                          data-testid={`delete-category-btn-${cat.id}`}
+                        >
+                          <Trash2 className="h-3 w-3 mr-1" />
+                          {t("deleteCategoryCta")}
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </div>
+        </CollapsibleOrganizerCard>
+
+        {/* Stages Creation (100 coins) & Management List */}
+        <CollapsibleOrganizerCard
+          testId="organizer-card-stages"
+          title={t("stagesTitle")}
+          icon={<Calendar className="h-4 w-4 text-primary" />}
+          headerRight={
+            <div className="flex items-center gap-1.5">
+              <Badge variant="secondary">{league.stages.length}</Badge>
+              <Badge variant="outline">
+                {TOURNAMENT_CREATE_COIN_COST}{" "}
+                {t("pointsUnit").replace("pts", "Coins")}
+              </Badge>
+            </div>
+          }
+          open={openCards.stages}
+          onToggle={() => toggleCard("stages")}
+        >
 
           <p className="text-xs text-muted-foreground">
             {t("stageCostNotice")}
@@ -684,7 +1491,9 @@ export function OrganizerSetupPanel({
               <span>{t("insufficientCoins")}</span>
               <Link
                 href="/wallet"
-                className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
+                className={cn(
+                  buttonVariants({ variant: "outline", size: "sm" })
+                )}
               >
                 {t("goToWallet")}
               </Link>
@@ -761,25 +1570,215 @@ export function OrganizerSetupPanel({
               {isCreatingStage ? t("creatingStage") : t("createStageSubmit")}
             </Button>
           </form>
-        </Card>
+
+          {/* Tournament Stages List */}
+          <div
+            className="space-y-2 border-t border-border/60 pt-3"
+            data-testid="stages-management-list"
+          >
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+              {t("stagesListTitle", { count: seasonStages.length })}
+            </p>
+            {seasonStages.length === 0 ? (
+              <p className="text-xs text-muted-foreground">{t("stagesEmpty")}</p>
+            ) : (
+              seasonStages.map((st) => {
+                const isEditing = editingStageId === st.id;
+                return (
+                  <div
+                    key={st.id}
+                    data-testid={`stage-row-${st.id}`}
+                    className="rounded-lg border border-border/70 bg-muted/15 px-3 py-2.5 text-xs space-y-2"
+                  >
+                    {isEditing ? (
+                      <div className="space-y-2">
+                        <div className="grid gap-2 sm:grid-cols-[80px_1fr]">
+                          <Input
+                            type="number"
+                            min={1}
+                            value={stageNumEdit}
+                            onChange={(e) => setStageNumEdit(e.target.value)}
+                            className="h-8 text-xs"
+                          />
+                          <Input
+                            value={stageNameEdit}
+                            onChange={(e) => setStageNameEdit(e.target.value)}
+                            className="h-8 text-xs"
+                            data-testid={`edit-stage-name-input-${st.id}`}
+                          />
+                        </div>
+                        <div className="grid gap-2 sm:grid-cols-2">
+                          <Input
+                            value={stageLocEdit}
+                            onChange={(e) => setStageLocEdit(e.target.value)}
+                            placeholder={t("stageLocationPlaceholder")}
+                            className="h-8 text-xs"
+                          />
+                          <Input
+                            type="datetime-local"
+                            value={stageStartsEdit}
+                            onChange={(e) => setStageStartsEdit(e.target.value)}
+                            className="h-8 text-xs"
+                          />
+                        </div>
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <select
+                              value={stageModeEdit}
+                              onChange={(e) =>
+                                setStageModeEdit(
+                                  e.target.value as TournamentMode
+                                )
+                              }
+                              className="h-8 rounded-lg border border-input bg-background px-2 text-xs"
+                            >
+                              <option value="MANUAL_RESULTS">
+                                {t("stageModeManual")}
+                              </option>
+                              <option value="MANAGED_BRACKET">
+                                {t("stageModeManagedBracket")}
+                              </option>
+                            </select>
+                            <select
+                              value={stageStatusEdit}
+                              onChange={(e) =>
+                                setStageStatusEdit(
+                                  e.target.value as TournamentStatus
+                                )
+                              }
+                              className="h-8 rounded-lg border border-input bg-background px-2 text-xs"
+                            >
+                              <option value="DRAFT">DRAFT</option>
+                              <option value="IN_PROGRESS">IN_PROGRESS</option>
+                              <option value="COMPLETED">COMPLETED</option>
+                              <option value="CANCELLED">CANCELLED</option>
+                            </select>
+                          </div>
+                          <div className="flex items-center gap-1">
+                            <Button
+                              type="button"
+                              size="sm"
+                              disabled={isSavingStage}
+                              onClick={() => void handleSaveStage(st.id)}
+                              className="h-7 px-2.5 text-xs"
+                              data-testid={`save-stage-btn-${st.id}`}
+                            >
+                              {t("saveStageCta")}
+                            </Button>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => setEditingStageId(null)}
+                              className="h-7 px-2 text-xs"
+                            >
+                              {t("cancelCreate")}
+                            </Button>
+                          </div>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                        <div className="min-w-0 space-y-1">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="font-semibold text-foreground">
+                              {st.stageNumber ? `#${st.stageNumber} · ` : ""}
+                              {st.name}
+                            </span>
+                            <Badge variant="outline" className="text-[10px]">
+                              {st.mode === "MANAGED_BRACKET"
+                                ? t("stageModeManagedBracket")
+                                : t("stageModeManual")}
+                            </Badge>
+                            <Badge variant="secondary" className="text-[10px]">
+                              {st.status}
+                            </Badge>
+                          </div>
+                          <p className="text-muted-foreground">
+                            {dateFormatter.format(new Date(st.startsAt))}
+                            {st.location ? ` · ${st.location}` : ""}
+                          </p>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-1">
+                          {st.mode === "MANAGED_BRACKET" &&
+                          onOpenStageBrackets ? (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              onClick={() => onOpenStageBrackets(st.id)}
+                              className="h-7 px-2 text-[11px] gap-1"
+                              data-testid={`open-stage-brackets-btn-${st.id}`}
+                            >
+                              <GitMerge className="h-3 w-3" />
+                              <span>{t("manageBracketsCta")}</span>
+                            </Button>
+                          ) : null}
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => startEditStage(st)}
+                            className="h-7 px-2 text-[11px]"
+                            data-testid={`edit-stage-btn-${st.id}`}
+                          >
+                            <Pencil className="h-3 w-3 mr-1" />
+                            {t("editStageCta")}
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            onClick={() =>
+                              setPendingDelete({
+                                kind: "STAGE",
+                                id: st.id,
+                                label: st.name
+                              })
+                            }
+                            className="h-7 px-2 text-[11px] text-muted-foreground hover:text-destructive"
+                            data-testid={`delete-stage-btn-${st.id}`}
+                          >
+                            <Trash2 className="h-3 w-3 mr-1" />
+                            {t("deleteStageCta")}
+                          </Button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </CollapsibleOrganizerCard>
       </div>
 
-      {/* Roster & Merge Players */}
-      <Card className="p-5 space-y-4" data-testid="organizer-merge-card">
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <div>
-            <div className="flex items-center gap-2">
-              <Users className="h-4 w-4 text-primary" />
-              <h3 className="font-semibold text-foreground text-base">
-                {t("rosterTitle")}
-              </h3>
-            </div>
-            <p className="mt-1 text-xs text-muted-foreground">
-              {t("rosterSubtitle")}
-            </p>
-          </div>
-          <Badge variant="secondary">{players.length}</Badge>
-        </div>
+      {/* Manual Stage Result Entry (positioned after Seasons & Categories and Tournament Stages) */}
+      {resultsEditor
+        ? resultsEditor({
+            open: openCards.results,
+            onToggle: () => toggleCard("results")
+          })
+        : null}
+
+      {/* Player Roster & Deduplication */}
+      <CollapsibleOrganizerCard
+        testId="organizer-merge-card"
+        title={t("rosterTitle")}
+        subtitle={t("rosterSubtitle")}
+        icon={<Users className="h-4 w-4 text-primary" />}
+        headerRight={
+          <Badge variant="secondary">
+            {t("rosterSearchCount", {
+              shown: filteredPlayers.length,
+              total: players.length
+            })}
+          </Badge>
+        }
+        open={openCards.roster}
+        onToggle={() => toggleCard("roster")}
+      >
 
         <form
           onSubmit={handleCreatePlayer}
@@ -833,6 +1832,18 @@ export function OrganizerSetupPanel({
           </Button>
         </form>
 
+        {/* Search Player Roster */}
+        <div className="relative">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            value={rosterSearch}
+            onChange={(e) => setRosterSearch(e.target.value)}
+            placeholder={t("rosterSearchPlaceholder")}
+            className="pl-9"
+            data-testid="roster-search-input"
+          />
+        </div>
+
         {rosterFeedback ? (
           <div
             className="flex items-center gap-2 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-300"
@@ -883,114 +1894,210 @@ export function OrganizerSetupPanel({
         ) : null}
 
         <div className="space-y-2" data-testid="canonical-roster-list">
-          {players.map((player) => {
-            const isBusy = busyPlayerId === player.id;
-            const inviteInput = inviteUsernames[player.id] ?? "";
-            const canInvite =
-              player.linkStatus === "UNLINKED" ||
-              player.linkStatus === "DECLINED";
-            const canUnlink =
-              player.linkStatus === "PENDING" ||
-              player.linkStatus === "ACCEPTED";
+          {filteredPlayers.length === 0 ? (
+            <p className="py-4 text-center text-xs text-muted-foreground">
+              {t("rosterEmptyFiltered")}
+            </p>
+          ) : (
+            filteredPlayers.map((player) => {
+              const isBusy = busyPlayerId === player.id;
+              const isEditing = editingPlayerId === player.id;
+              const isLinkedToUser =
+                Boolean(player.userId) || player.linkStatus === "ACCEPTED";
+              const inviteInput = inviteUsernames[player.id] ?? "";
+              const canInvite =
+                player.linkStatus === "UNLINKED" ||
+                player.linkStatus === "DECLINED";
+              const canUnlink =
+                player.linkStatus === "PENDING" ||
+                player.linkStatus === "ACCEPTED";
 
-            return (
-              <div
-                key={player.id}
-                data-testid={`roster-player-row-${player.id}`}
-                className="flex flex-col gap-2.5 rounded-lg border border-border/70 bg-card/60 px-3.5 py-2.5 sm:flex-row sm:items-center sm:justify-between"
-              >
-                <div className="min-w-0 space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-medium text-sm text-foreground">
-                      {player.displayName}
-                    </span>
-                    {player.clubName ? (
-                      <span className="text-xs text-muted-foreground">
-                        ({player.clubName})
-                      </span>
-                    ) : null}
-                    <Badge
-                      variant={
-                        player.linkStatus === "ACCEPTED"
-                          ? "default"
-                          : player.linkStatus === "PENDING"
-                            ? "secondary"
-                            : "outline"
-                      }
-                      className="text-[11px]"
-                      data-testid={`roster-status-badge-${player.id}`}
-                    >
-                      {t(`linkStatus.${player.linkStatus}`)}
-                    </Badge>
-                    {player.linkedUsername ? (
-                      <Link
-                        href={`/profiles/${encodeURIComponent(player.linkedUsername)}`}
-                        className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
-                        data-testid={`roster-linked-username-${player.id}`}
-                      >
-                        <span>@{player.linkedUsername}</span>
-                        <ExternalLink className="h-3 w-3" />
-                      </Link>
-                    ) : null}
-                  </div>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2">
-                  {canInvite ? (
-                    <>
-                      <UsernameAutocompleteInput
-                        value={inviteInput}
-                        onChange={(val) =>
-                          setInviteUsernames((prev) => ({
-                            ...prev,
-                            [player.id]: val
-                          }))
-                        }
-                        disabled={isBusy}
-                        testIdPrefix={`roster-invite-${player.id}`}
-                        className="w-48"
+              return (
+                <div
+                  key={player.id}
+                  data-testid={`roster-player-row-${player.id}`}
+                  className="flex flex-col gap-2.5 rounded-lg border border-border/70 bg-card/60 px-3.5 py-2.5"
+                >
+                  {isEditing ? (
+                    <div className="grid gap-2 sm:grid-cols-[1.2fr_1fr_1fr_auto] sm:items-center">
+                      <Input
+                        value={playerNameEdit}
+                        onChange={(e) => setPlayerNameEdit(e.target.value)}
+                        placeholder={t("playerNameLabel")}
+                        className="h-8 text-xs"
+                        data-testid={`roster-edit-name-input-${player.id}`}
                       />
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        disabled={isBusy || !inviteInput.trim()}
-                        onClick={() => void handleInvitePlayer(player.id)}
-                        className="gap-1.5"
-                        data-testid={`roster-invite-btn-${player.id}`}
-                      >
-                        <Link2 className="h-3.5 w-3.5" />
-                        <span>
-                          {isBusy
-                            ? t("invitingProfile")
-                            : player.linkStatus === "DECLINED"
-                              ? t("reinviteProfile")
-                              : t("inviteProfile")}
-                        </span>
-                      </Button>
-                    </>
-                  ) : null}
+                      <Input
+                        value={playerClubEdit}
+                        onChange={(e) => setPlayerClubEdit(e.target.value)}
+                        placeholder={t("playerClubLabel")}
+                        className="h-8 text-xs"
+                        data-testid={`roster-edit-club-input-${player.id}`}
+                      />
+                      <Input
+                        value={playerAffilEdit}
+                        onChange={(e) => setPlayerAffilEdit(e.target.value)}
+                        placeholder="Affiliation"
+                        className="h-8 text-xs"
+                      />
+                      <div className="flex items-center gap-1">
+                        <Button
+                          type="button"
+                          size="sm"
+                          disabled={isSavingPlayer}
+                          onClick={() => void handleSavePlayer(player.id)}
+                          className="h-8 px-2.5 text-xs"
+                          data-testid={`roster-save-btn-${player.id}`}
+                        >
+                          {t("savePlayerCta")}
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => setEditingPlayerId(null)}
+                          className="h-8 px-2 text-xs"
+                        >
+                          {t("cancelCreate")}
+                        </Button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-medium text-sm text-foreground">
+                            {player.displayName}
+                          </span>
+                          {player.clubName ? (
+                            <span className="text-xs text-muted-foreground">
+                              ({player.clubName})
+                            </span>
+                          ) : null}
+                          <Badge
+                            variant={
+                              player.linkStatus === "ACCEPTED"
+                                ? "default"
+                                : player.linkStatus === "PENDING"
+                                  ? "secondary"
+                                  : "outline"
+                            }
+                            className="text-[11px]"
+                            data-testid={`roster-status-badge-${player.id}`}
+                          >
+                            {t(`linkStatus.${player.linkStatus}`)}
+                          </Badge>
+                          {player.linkedUsername ? (
+                            <Link
+                              href={`/profiles/${encodeURIComponent(player.linkedUsername)}`}
+                              className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+                              data-testid={`roster-linked-username-${player.id}`}
+                            >
+                              <span>@{player.linkedUsername}</span>
+                              <ExternalLink className="h-3 w-3" />
+                            </Link>
+                          ) : null}
+                        </div>
+                      </div>
 
-                  {canUnlink ? (
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="ghost"
-                      disabled={isBusy}
-                      onClick={() => void handleUnlinkPlayer(player.id)}
-                      className="gap-1.5 text-muted-foreground hover:text-destructive"
-                      data-testid={`roster-unlink-btn-${player.id}`}
-                    >
-                      <Unlink className="h-3.5 w-3.5" />
-                      <span>
-                        {isBusy ? t("unlinkingProfile") : t("unlinkProfile")}
-                      </span>
-                    </Button>
-                  ) : null}
+                      <div className="flex flex-wrap items-center gap-2">
+                        {canInvite ? (
+                          <>
+                            <UsernameAutocompleteInput
+                              value={inviteInput}
+                              onChange={(val) =>
+                                setInviteUsernames((prev) => ({
+                                  ...prev,
+                                  [player.id]: val
+                                }))
+                              }
+                              disabled={isBusy}
+                              testIdPrefix={`roster-invite-${player.id}`}
+                              className="w-48"
+                            />
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              disabled={isBusy || !inviteInput.trim()}
+                              onClick={() => void handleInvitePlayer(player.id)}
+                              className="gap-1.5"
+                              data-testid={`roster-invite-btn-${player.id}`}
+                            >
+                              <Link2 className="h-3.5 w-3.5" />
+                              <span>
+                                {isBusy
+                                  ? t("invitingProfile")
+                                  : player.linkStatus === "DECLINED"
+                                    ? t("reinviteProfile")
+                                    : t("inviteProfile")}
+                              </span>
+                            </Button>
+                          </>
+                        ) : null}
+
+                        {canUnlink ? (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            disabled={isBusy}
+                            onClick={() => void handleUnlinkPlayer(player.id)}
+                            className="gap-1.5 text-muted-foreground hover:text-destructive"
+                            data-testid={`roster-unlink-btn-${player.id}`}
+                          >
+                            <Unlink className="h-3.5 w-3.5" />
+                            <span>
+                              {isBusy
+                                ? t("unlinkingProfile")
+                                : t("unlinkProfile")}
+                            </span>
+                          </Button>
+                        ) : null}
+
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          disabled={isBusy}
+                          onClick={() => startEditPlayer(player)}
+                          className="h-8 px-2 text-xs"
+                          data-testid={`roster-edit-btn-${player.id}`}
+                        >
+                          <Pencil className="h-3.5 w-3.5 mr-1" />
+                          <span>{t("editPlayerCta")}</span>
+                        </Button>
+
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          disabled={isBusy || isLinkedToUser}
+                          title={
+                            isLinkedToUser
+                              ? t("linkedPlayerDeleteTooltip")
+                              : t("deletePlayerCta")
+                          }
+                          onClick={() =>
+                            setPendingDelete({
+                              kind: "PLAYER",
+                              id: player.id,
+                              label: player.displayName
+                            })
+                          }
+                          className="h-8 px-2 text-xs text-muted-foreground hover:text-destructive"
+                          data-testid={`roster-delete-btn-${player.id}`}
+                        >
+                          <Trash2 className="h-3.5 w-3.5 mr-1" />
+                          <span>{t("deletePlayerCta")}</span>
+                        </Button>
+                      </div>
+                    </div>
+                  )}
                 </div>
-              </div>
-            );
-          })}
+              );
+            })
+          )}
         </div>
 
         <div className="grid gap-4 rounded-xl border border-border/80 bg-muted/20 p-4">
@@ -1151,7 +2258,7 @@ export function OrganizerSetupPanel({
             </div>
           ) : null}
         </div>
-      </Card>
+      </CollapsibleOrganizerCard>
     </div>
   );
 }

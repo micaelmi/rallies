@@ -702,7 +702,7 @@ export function ScoreboardPlayClient({ sessionId }: Props) {
           aria-modal="true"
           data-testid="upgrade-broadcast-modal"
         >
-          <Card className="w-full max-w-md">
+          <Card className="w-full max-w-md overflow-hidden">
             <CardHeader>
               <CardTitle>{t("upgradeModalTitle")}</CardTitle>
               <CardDescription>{t("upgradeModalDescription")}</CardDescription>
@@ -712,7 +712,7 @@ export function ScoreboardPlayClient({ sessionId }: Props) {
                 <span>{t("spectatorsPublicBadge")}</span>
                 <span className="font-semibold">{BROADCAST_UPGRADE_COST} credits</span>
               </div>
-              <div className="flex justify-end gap-2">
+              <div className="flex flex-wrap justify-end gap-2">
                 <Button
                   type="button"
                   variant="outline"
@@ -742,7 +742,7 @@ export function ScoreboardPlayClient({ sessionId }: Props) {
           aria-modal="true"
           data-testid="set-confirm-modal"
         >
-          <Card className="w-full max-w-md">
+          <Card className="w-full max-w-lg overflow-hidden">
             <CardHeader>
               <CardTitle>
                 {t("setConfirmTitle", { setNumber: pendingSetConfirmation.gameNumber })}
@@ -764,11 +764,12 @@ export function ScoreboardPlayClient({ sessionId }: Props) {
                 </div>
                 <div className="flex-1 truncate text-sm font-semibold">{teamBLabel}</div>
               </div>
-              <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <div className="flex flex-col-reverse gap-2.5 sm:grid sm:grid-cols-2">
                 <Button
                   type="button"
                   variant="outline"
                   onClick={handleDenySetScore}
+                  className="h-auto min-h-10 w-full whitespace-normal py-2.5 text-center leading-snug"
                   data-testid="deny-set-score-btn"
                 >
                   {t("setConfirmDeny")}
@@ -776,6 +777,7 @@ export function ScoreboardPlayClient({ sessionId }: Props) {
                 <Button
                   type="button"
                   onClick={handleConfirmSetScore}
+                  className="h-auto min-h-10 w-full whitespace-normal py-2.5 text-center leading-snug"
                   data-testid="confirm-set-score-btn"
                 >
                   {pendingSetConfirmation.isMatchWinningSet

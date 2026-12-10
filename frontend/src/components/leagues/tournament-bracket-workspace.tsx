@@ -1,12 +1,23 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { CheckCircle2, RotateCcw, Trophy } from "lucide-react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  ArrowRight,
+  CheckCircle2,
+  GitMerge,
+  LayoutGrid,
+  RotateCcw,
+  Search,
+  Trophy,
+  Users,
+  X
+} from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useOptionalAuthToken } from "@/components/shared/client-auth-token";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import { getApiBaseUrl } from "@/lib/api/config";
 import type {
   LeagueDetailView,
@@ -15,6 +26,7 @@ import type {
   TournamentMatchView
 } from "./league-types";
 import { TournamentBracketTree } from "./tournament-bracket-tree";
+import { TournamentCompetitorsView } from "./tournament-competitors-view";
 import { TournamentGroupsView } from "./tournament-groups-view";
 import { TournamentMatchScoreModal } from "./tournament-match-score-modal";
 import { TournamentSetupWizard } from "./tournament-setup-wizard";
@@ -23,6 +35,7 @@ type TournamentBracketWorkspaceProps = {
   league: LeagueDetailView;
   leaguePlayers: LeaguePlayerWithHintsView[];
   selectedSeasonId: string;
+  initialStageId?: string | undefined;
   onPlayerCreated: (player: LeaguePlayerWithHintsView) => void;
   onPublished: () => Promise<void>;
 };
@@ -31,6 +44,7 @@ export function TournamentBracketWorkspace({
   league,
   leaguePlayers,
   selectedSeasonId,
+  initialStageId,
   onPlayerCreated,
   onPublished
 }: TournamentBracketWorkspaceProps) {
@@ -67,6 +81,19 @@ export function TournamentBracketWorkspace({
   const [isAdvancing, setIsAdvancing] = useState(false);
   const [isPublishing, setIsPublishing] = useState(false);
   const [publishToast, setPublishToast] = useState(false);
+  const [athleteSearch, setAthleteSearch] = useState("");
+  const [activeViewTab, setActiveViewTab] = useState<
+    "groups" | "knockout" | "competitors"
+  >("groups");
+  const prevSyncedEntryIdRef = useRef<string | null>(null);
+  const prevHadDrawRef = useRef<boolean>(false);
+
+  useEffect(() => {
+    if (initialStageId && stages.some((s) => s.id === initialStageId)) {
+      setStageId(initialStageId);
+      setShowWizardOverride(false);
+    }
+  }, [initialStageId, stages]);
 
   useEffect(() => {
     if (stages.length > 0 && !stages.some((s) => s.id === stageId)) {
@@ -100,6 +127,7 @@ export function TournamentBracketWorkspace({
       );
       if (res.ok) {
         setBracket((await res.json()) as TournamentBracketResponseView);
+        setActiveViewTab("knockout");
       }
     } finally {
       setIsLoading(false);
@@ -109,6 +137,26 @@ export function TournamentBracketWorkspace({
   useEffect(() => {
     void loadBracket();
   }, [loadBracket]);
+
+  useEffect(() => {
+    if (!bracket) return;
+    const entryId = bracket.config.entryId;
+    const hasGroups = bracket.groups.length > 0;
+    const hasKnockout =
+      bracket.knockoutMatches.length > 0 || bracket.thirdPlaceMatch !== null;
+    const hasBracketDraw = hasGroups || hasKnockout;
+
+    if (
+      prevSyncedEntryIdRef.current !== entryId ||
+      (!prevHadDrawRef.current && hasBracketDraw)
+    ) {
+      setActiveViewTab(
+        hasGroups ? "groups" : hasKnockout ? "knockout" : "competitors"
+      );
+    }
+    prevSyncedEntryIdRef.current = entryId;
+    prevHadDrawRef.current = hasBracketDraw;
+  }, [bracket]);
 
   const activeMatch: TournamentMatchView | null = useMemo(() => {
     if (!selectedMatchId || !bracket) return null;
@@ -139,6 +187,7 @@ export function TournamentBracketWorkspace({
       );
       if (res.ok) {
         setBracket((await res.json()) as TournamentBracketResponseView);
+        setActiveViewTab("knockout");
       }
     } finally {
       setIsAdvancing(false);
@@ -183,10 +232,10 @@ export function TournamentBracketWorkspace({
 
   return (
     <div className="space-y-6" data-testid="tournament-bracket-workspace">
-      {/* Stage & Category Selectors */}
+      {/* Stage, Category Selectors & Athlete Search */}
       <Card className="p-4 sm:p-5">
         <div className="flex flex-wrap items-end justify-between gap-3">
-          <div className="grid flex-1 gap-3 sm:grid-cols-2">
+          <div className="grid flex-1 gap-3 sm:grid-cols-3">
             <label className="space-y-1">
               <span className="text-xs font-medium text-muted-foreground">
                 {t("selectStageLabel")}
@@ -227,6 +276,32 @@ export function TournamentBracketWorkspace({
                   </option>
                 ))}
               </select>
+            </label>
+
+            <label className="space-y-1">
+              <span className="text-xs font-medium text-muted-foreground">
+                {t("searchAthleteLabel")}
+              </span>
+              <div className="relative">
+                <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  value={athleteSearch}
+                  onChange={(e) => setAthleteSearch(e.target.value)}
+                  placeholder={t("searchAthletePlaceholder")}
+                  className="h-10 pl-9 pr-8"
+                  data-testid="bracket-athlete-search-input"
+                />
+                {athleteSearch ? (
+                  <button
+                    type="button"
+                    aria-label={t("clearSearchAria")}
+                    onClick={() => setAthleteSearch("")}
+                    className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:text-foreground"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                ) : null}
+              </div>
             </label>
           </div>
 
@@ -333,26 +408,135 @@ export function TournamentBracketWorkspace({
             />
           ) : null}
 
-          {/* Group Stage Standings & Matches */}
-          {bracket.groups.length > 0 ? (
-            <TournamentGroupsView
-              bracket={bracket}
-              leagueId={league.id}
-              onSelectMatch={(m) => setSelectedMatchId(m.id)}
-              onUpdated={(next) => setBracket(next)}
-              onAdvanceKnockout={handleAdvanceKnockout}
-              isAdvancing={isAdvancing}
-            />
-          ) : null}
+          {/* Navigation Tabs & Active Stage Views */}
+          {bracket.config.engineStatus !== "SETUP" && !showWizardOverride ? (
+            <div className="space-y-6">
+              <div className="flex flex-wrap gap-2 border-b border-border/80 pb-3">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={activeViewTab === "groups" ? "default" : "outline"}
+                  onClick={() => setActiveViewTab("groups")}
+                  className="gap-1.5"
+                  data-testid="bracket-subtab-groups"
+                >
+                  <LayoutGrid className="h-3.5 w-3.5" />
+                  <span>{t("tabGroupStage")}</span>
+                  <Badge variant="secondary" className="ml-0.5 h-4 px-1.5 text-[10px]">
+                    {bracket.groups.length}
+                  </Badge>
+                </Button>
 
-          {/* Knockout Bracket Tree */}
-          {bracket.knockoutMatches.length > 0 ? (
-            <TournamentBracketTree
-              knockoutMatches={bracket.knockoutMatches}
-              thirdPlaceMatch={bracket.thirdPlaceMatch}
-              canManage={bracket.canManage}
-              onSelectMatch={(m) => setSelectedMatchId(m.id)}
-            />
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={activeViewTab === "knockout" ? "default" : "outline"}
+                  onClick={() => setActiveViewTab("knockout")}
+                  className="gap-1.5"
+                  data-testid="bracket-subtab-knockout"
+                >
+                  <GitMerge className="h-3.5 w-3.5" />
+                  <span>{t("tabKnockoutBracket")}</span>
+                  <Badge variant="secondary" className="ml-0.5 h-4 px-1.5 text-[10px]">
+                    {bracket.knockoutMatches.length +
+                      (bracket.thirdPlaceMatch ? 1 : 0)}
+                  </Badge>
+                </Button>
+
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={
+                    activeViewTab === "competitors" ? "default" : "outline"
+                  }
+                  onClick={() => setActiveViewTab("competitors")}
+                  className="gap-1.5"
+                  data-testid="bracket-subtab-competitors"
+                >
+                  <Users className="h-3.5 w-3.5" />
+                  <span>{t("tabCompetitors")}</span>
+                  <Badge variant="secondary" className="ml-0.5 h-4 px-1.5 text-[10px]">
+                    {bracket.participants.length}
+                  </Badge>
+                </Button>
+              </div>
+
+              {activeViewTab === "groups" ? (
+                bracket.groups.length > 0 ? (
+                  <TournamentGroupsView
+                    bracket={bracket}
+                    leagueId={league.id}
+                    searchQuery={athleteSearch}
+                    onSelectMatch={(m) => setSelectedMatchId(m.id)}
+                    onUpdated={(next) => setBracket(next)}
+                    onAdvanceKnockout={handleAdvanceKnockout}
+                    isAdvancing={isAdvancing}
+                  />
+                ) : (
+                  <Card className="p-6 text-center text-sm text-muted-foreground">
+                    {t("noGroupsForFormat")}
+                  </Card>
+                )
+              ) : null}
+
+              {activeViewTab === "knockout" ? (
+                bracket.knockoutMatches.length > 0 || bracket.thirdPlaceMatch ? (
+                  <TournamentBracketTree
+                    knockoutMatches={bracket.knockoutMatches}
+                    thirdPlaceMatch={bracket.thirdPlaceMatch}
+                    canManage={bracket.canManage}
+                    isProjected={Boolean(bracket.isKnockoutProjected)}
+                    groups={bracket.groups}
+                    canAdvanceKnockout={Boolean(
+                      bracket.canManage &&
+                        bracket.config.format === "GROUPS_AND_KNOCKOUT" &&
+                        bracket.allGroupMatchesCompleted &&
+                        !bracket.hasUnresolvedGroupTies &&
+                        (bracket.knockoutMatches.length === 0 ||
+                          bracket.isKnockoutProjected)
+                    )}
+                    isAdvancingKnockout={isAdvancing}
+                    onAdvanceKnockout={handleAdvanceKnockout}
+                    searchQuery={athleteSearch}
+                    onSelectMatch={(m) => setSelectedMatchId(m.id)}
+                  />
+                ) : (
+                  <Card className="flex flex-wrap items-center justify-between gap-3 p-6 text-sm text-muted-foreground">
+                    <span>
+                      {bracket.config.format === "ROUND_ROBIN_ONLY"
+                        ? t("noKnockoutForFormat")
+                        : t("noKnockoutYet")}
+                    </span>
+                    {bracket.canManage &&
+                    bracket.config.format === "GROUPS_AND_KNOCKOUT" &&
+                    bracket.allGroupMatchesCompleted &&
+                    !bracket.hasUnresolvedGroupTies ? (
+                      <Button
+                        type="button"
+                        size="sm"
+                        disabled={isAdvancing}
+                        onClick={() => void handleAdvanceKnockout()}
+                        className="gap-1.5"
+                      >
+                        <span>
+                          {isAdvancing
+                            ? t("advancingKnockout")
+                            : t("advanceKnockoutCta")}
+                        </span>
+                        <ArrowRight className="h-3.5 w-3.5" />
+                      </Button>
+                    ) : null}
+                  </Card>
+                )
+              ) : null}
+
+              {activeViewTab === "competitors" ? (
+                <TournamentCompetitorsView
+                  bracket={bracket}
+                  searchQuery={athleteSearch}
+                />
+              ) : null}
+            </div>
           ) : null}
         </>
       ) : null}

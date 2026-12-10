@@ -88,6 +88,24 @@ export type TournamentGroupStandingRow = {
     | null;
 };
 
+export type KnockoutSlotSource =
+  | {
+      type: "GROUP_RANK";
+      groupName: string;
+      groupDisplayOrder: number;
+      rank: number;
+    }
+  | {
+      type: "MATCH_WINNER";
+      roundNumber: number;
+      matchOrder: number;
+    }
+  | {
+      type: "MATCH_LOSER";
+      roundNumber: number;
+      matchOrder: number;
+    };
+
 export type TournamentMatchView = {
   id: string;
   tournamentCategoryEntryId: string;
@@ -102,10 +120,15 @@ export type TournamentMatchView = {
   player2Name: string | null;
   player1ClubName: string | null;
   player2ClubName: string | null;
+  player1Source?: KnockoutSlotSource | null | undefined;
+  player2Source?: KnockoutSlotSource | null | undefined;
+  isProjected?: boolean | undefined;
   bestOfSets: number;
   player1SetsWon: number;
   player2SetsWon: number;
   setScores: SetScoreItem[];
+  tableNumber?: string | null | undefined;
+  matchTime?: string | null | undefined;
   status: TournamentMatchStatus;
   nextMatchId: string | null;
   nextMatchSlot: number | null;
@@ -156,6 +179,24 @@ export type TournamentBracketResponseView = {
   groups: TournamentGroupView[];
   knockoutMatches: TournamentMatchView[];
   thirdPlaceMatch: TournamentMatchView | null;
+  isKnockoutProjected?: boolean | undefined;
+  allGroupMatchesCompleted: boolean;
+  hasUnresolvedGroupTies: boolean;
+  readyToPublish: boolean;
+  placementPreview: PlacementPreviewItemView[];
+};
+
+export type BracketEngineView = {
+  stage?: { id: string };
+  tournament?: { id: string };
+  category: { id: string; code: string; name: string; matchFormat: LeagueMatchFormat };
+  canManage: boolean;
+  config: TournamentBracketResponseView["config"];
+  participants: TournamentParticipantView[];
+  groups: TournamentGroupView[];
+  knockoutMatches: TournamentMatchView[];
+  thirdPlaceMatch: TournamentMatchView | null;
+  isKnockoutProjected?: boolean | undefined;
   allGroupMatchesCompleted: boolean;
   hasUnresolvedGroupTies: boolean;
   readyToPublish: boolean;

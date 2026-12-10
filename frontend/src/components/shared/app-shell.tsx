@@ -5,6 +5,7 @@ import { useAuth, useClerk } from "@clerk/nextjs";
 import {
   Calendar,
   Coins,
+  GitMerge,
   History,
   Home,
   LayoutDashboard,
@@ -40,6 +41,7 @@ type NavItem = {
     | "events"
     | "scoreboard"
     | "leagues"
+    | "tournaments"
     | "myProfile"
     | "matchHistory"
     | "wallet"
@@ -284,11 +286,12 @@ export function AppShell({ locale, hasClerk, authSlot, children }: AppShellProps
     ...(isSignedIn
       ? ([
           { href: "/leagues", key: "leagues", icon: Medal },
+          { href: "/tournaments", key: "tournaments", icon: GitMerge },
           { href: "/profiles", key: "profiles", icon: Users },
           { href: "/profiles/history", key: "matchHistory", icon: History },
           { href: "/wallet", key: "wallet", icon: Coins }
         ] as NavItem[])
-      : []),
+      : ([{ href: "/tournaments", key: "tournaments", icon: GitMerge }] as NavItem[])),
     { href: "/support", key: "support", icon: LifeBuoy },
     ...(isSignedIn && isAdmin
       ? ([{ href: "/admin", key: "admin", icon: ShieldCheck }] as NavItem[])

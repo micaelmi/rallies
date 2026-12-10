@@ -1,0 +1,62 @@
+import { auth } from "@clerk/nextjs/server";
+import { notFound } from "next/navigation";
+import { TournamentDetailClient } from "@/components/tournaments/tournament-detail-client";
+import type { StandaloneTournamentDetailView } from "@/components/tournaments/tournament-types";
+import { PageFrame } from "@/components/shared/page-frame";
+import { getApiBaseUrl } from "@/lib/api/config";
+
+export const dynamic = "force-dynamic";
+
+type StandaloneTournamentDetailPageProps = {
+  params: Promise<{
+    locale: string;
+    id: string;
+  }>;
+};
+
+export default async function StandaloneTournamentDetailPage({
+  params
+}: StandaloneTournamentDetailPageProps) {
+  const { locale, id } = await params;
+
+  let token: string | null = null;
+  if (
+    process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY &&
+    process.env.CLERK_SECRET_KEY
+  ) {
+    try {
+      const session = await auth();
+      token = await session.getToken();
+    } catch {
+      token = null;
+    }
+  }
+
+  const res = await fetch(
+    `${getApiBaseUrl()}/tournaments/${encodeURIComponent(id)}`,
+    {
+      headers: {
+        "x-locale": locale,
+        ...(token ? { Authorization: `Bearer ${token}` } : {})
+      },
+      cache: "no-store"
+    }
+  ).catch(() => null);
+
+  if (!res || res.status === 404 || !res.ok) {
+    notFound();
+  }
+
+  const tournament = (await res
+    .json()
+    .catch(() => null)) as StandaloneTournamentDetailView | null;
+  if (!tournament) {
+    notFound();
+  }
+
+  return (
+    <PageFrame className="py-10">
+      <TournamentDetailClient initialTournament={tournament} />
+    </PageFrame>
+  );
+}

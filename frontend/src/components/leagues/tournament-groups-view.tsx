@@ -1,7 +1,18 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { AlertTriangle, ArrowDown, ArrowRight, ArrowUp, Radio } from "lucide-react";
+import {
+  AlertTriangle,
+  ArrowDown,
+  ArrowRight,
+  ArrowUp,
+  CheckCircle2,
+  ChevronDown,
+  ChevronRight,
+  Clock,
+  Radio,
+  Shuffle
+} from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useOptionalAuthToken } from "@/components/shared/client-auth-token";
 import { Badge } from "@/components/ui/badge";
@@ -10,32 +21,40 @@ import { Card } from "@/components/ui/card";
 import { getApiBaseUrl } from "@/lib/api/config";
 import { cn } from "@/lib/utils";
 import type {
+  BracketEngineView,
   TournamentBracketResponseView,
   TournamentGroupView,
   TournamentMatchView
 } from "./league-types";
+import { matchesAthleteQuery } from "./tournament-search-utils";
 
-type TournamentGroupsViewProps = {
-  bracket: TournamentBracketResponseView;
+type TournamentGroupsViewProps<T extends BracketEngineView = TournamentBracketResponseView> = {
+  bracket: T;
   leagueId: string;
+  bracketBaseUrlOverride?: string | undefined;
+  searchQuery?: string | undefined;
   onSelectMatch: (match: TournamentMatchView) => void;
-  onUpdated: (next: TournamentBracketResponseView) => void;
+  onUpdated: (next: T) => void;
   onAdvanceKnockout: () => Promise<void>;
   isAdvancing: boolean;
 };
 
-function GroupCard({
+function GroupCard<T extends BracketEngineView = TournamentBracketResponseView>({
   group,
   bracket,
   leagueId,
+  bracketBaseUrlOverride,
+  searchQuery,
   onSelectMatch,
   onUpdated
 }: {
   group: TournamentGroupView;
-  bracket: TournamentBracketResponseView;
+  bracket: T;
   leagueId: string;
+  bracketBaseUrlOverride?: string | undefined;
+  searchQuery?: string | undefined;
   onSelectMatch: (match: TournamentMatchView) => void;
-  onUpdated: (next: TournamentBracketResponseView) => void;
+  onUpdated: (next: T) => void;
 }) {
   const t = useTranslations("leagues.bracket");
   const locale = useLocale();
@@ -46,6 +65,14 @@ function GroupCard({
     group.standings.map((r) => r.participantId)
   );
   const [isSavingTiebreak, setIsSavingTiebreak] = useState(false);
+  const [isMatchesOpen, setIsMatchesOpen] = useState(false);
+
+  const trimmedSearch = searchQuery?.trim() ?? "";
+  const totalMatches = group.matches.length;
+  const completedMatches = group.matches.filter(
+    (m) => m.status === "COMPLETED" || m.status === "WALKOVER"
+  ).length;
+  const isGroupCompleted = totalMatches > 0 && completedMatches === totalMatches;
 
   useEffect(() => {
     setTiebreakOrder(group.standings.map((r) => r.participantId));
@@ -67,8 +94,11 @@ function GroupCard({
     setIsSavingTiebreak(true);
     try {
       const token = await getToken();
+      const bracketRoot =
+        bracketBaseUrlOverride ??
+        `${getApiBaseUrl()}/leagues/${encodeURIComponent(leagueId)}/stages/${encodeURIComponent(bracket.stage?.id ?? bracket.tournament?.id ?? "")}/categories/${encodeURIComponent(bracket.category.id)}/bracket`;
       const res = await fetch(
-        `${getApiBaseUrl()}/leagues/${encodeURIComponent(leagueId)}/stages/${encodeURIComponent(bracket.stage.id)}/categories/${encodeURIComponent(bracket.category.id)}/bracket/groups/${encodeURIComponent(group.id)}/tiebreak`,
+        `${bracketRoot}/groups/${encodeURIComponent(group.id)}/tiebreak`,
         {
           method: "PATCH",
           headers: {
@@ -80,7 +110,7 @@ function GroupCard({
         }
       );
       if (res.ok) {
-        onUpdated((await res.json()) as TournamentBracketResponseView);
+        onUpdated((await res.json()) as T);
       }
     } finally {
       setIsSavingTiebreak(false);
@@ -94,12 +124,29 @@ function GroupCard({
 
   return (
     <Card
-      className="p-4 sm:p-5 space-y-4"
+      className={cn(
+        "p-4 sm:p-5 space-y-4 transition-colors",
+        isGroupCompleted &&
+          "border-emerald-500/50 bg-emerald-500/[0.04] ring-1 ring-emerald-500/20"
+      )}
       data-testid={`bracket-group-card-${group.displayOrder}`}
+      data-completed={isGroupCompleted ? "true" : "false"}
     >
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-2">
         <h4 className="font-semibold text-base text-foreground">{group.name}</h4>
-        <Badge variant="outline">{group.participants.length}</Badge>
+        <div className="flex items-center gap-1.5">
+          {isGroupCompleted ? (
+            <Badge
+              variant="success"
+              className="gap-1 text-[10px]"
+              data-testid={`group-completed-badge-${group.displayOrder}`}
+            >
+              <CheckCircle2 className="h-3 w-3" />
+              {t("groupCompletedBadge")}
+            </Badge>
+          ) : null}
+          <Badge variant="outline">{group.participants.length}</Badge>
+        </div>
       </div>
 
       {/* Group Standings Table */}
@@ -108,7 +155,7 @@ function GroupCard({
           <thead>
             <tr className="border-b border-border/80 text-muted-foreground">
               <th className="py-1.5 text-left pr-2">#</th>
-              <th className="py-1.5 text-left">Player</th>
+              <th className="py-1.5 text-left">{t("playerCol")}</th>
               <th className="py-1.5 text-right px-1.5">{t("colPlayed")}</th>
               <th className="py-1.5 text-right px-1.5">{t("colWins")}</th>
               <th className="py-1.5 text-right px-1.5">{t("colLosses")}</th>
@@ -120,6 +167,14 @@ function GroupCard({
             {group.standings.map((row, idx) => {
               const isCutoffRow =
                 advancingPerGroup > 0 && idx + 1 === advancingPerGroup;
+              const isSearchMatch = Boolean(
+                trimmedSearch &&
+                  matchesAthleteQuery(
+                    trimmedSearch,
+                    row.displayName,
+                    row.partnerDisplayName
+                  )
+              );
               return (
                 <tr
                   key={row.participantId}
@@ -127,7 +182,8 @@ function GroupCard({
                   className={cn(
                     "border-b border-border/40",
                     isCutoffRow && "border-b-2 border-b-emerald-500/70",
-                    row.advances && "bg-emerald-500/5"
+                    row.advances && "bg-emerald-500/5",
+                    isSearchMatch && "bg-primary/15 ring-1 ring-inset ring-primary/40"
                   )}
                 >
                   <td className="py-2 pr-2 font-semibold tabular-nums">
@@ -229,76 +285,198 @@ function GroupCard({
         </div>
       ) : null}
 
-      {/* Group Matches */}
-      <div className="space-y-1.5 pt-1">
-        {group.matches.map((m) => {
-          const clickable = bracket.canManage;
-          const p1Won = m.winnerId && m.winnerId === m.player1Id;
-          const p2Won = m.winnerId && m.winnerId === m.player2Id;
-          return (
-            <button
-              key={m.id}
-              type="button"
-              disabled={!clickable}
-              onClick={() => clickable && onSelectMatch(m)}
-              data-testid={`bracket-match-card-${m.id}`}
-              className={cn(
-                "flex w-full items-center justify-between gap-2 rounded-lg border border-border/70 bg-muted/15 px-3 py-2 text-left text-xs transition-colors",
-                clickable && "hover:border-primary/50 hover:bg-muted/30 cursor-pointer"
+      {/* Collapsible Group Matches (default collapsed, inspired by CBTM Live) */}
+      {totalMatches > 0 ? (
+        <div className="border-t border-border/60 pt-2">
+          <button
+            type="button"
+            onClick={() => setIsMatchesOpen((prev) => !prev)}
+            aria-expanded={isMatchesOpen}
+            data-testid={`toggle-group-matches-${group.displayOrder}`}
+            className="flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-xs font-medium text-primary hover:bg-muted/40 transition-colors"
+          >
+            <span className="inline-flex items-center gap-1.5">
+              {isMatchesOpen ? (
+                <ChevronDown className="h-3.5 w-3.5" />
+              ) : (
+                <ChevronRight className="h-3.5 w-3.5" />
               )}
-            >
-              <div className="min-w-0 flex-1 space-y-0.5">
-                <div className={cn("truncate", p1Won && "font-bold text-primary")}>
-                  {m.player1Name ?? t("tbdPlayer")}
-                </div>
-                <div className={cn("truncate", p2Won && "font-bold text-primary")}>
-                  {m.player2Name ?? t("tbdPlayer")}
-                </div>
-              </div>
+              <span>
+                {t("groupMatchesToggle", {
+                  completed: completedMatches,
+                  total: totalMatches
+                })}
+              </span>
+            </span>
+            <span className="text-[11px] font-mono text-muted-foreground tabular-nums">
+              {completedMatches}/{totalMatches}
+            </span>
+          </button>
 
-              <div className="flex shrink-0 items-center gap-2">
-                {m.scoreboardSessionId && m.status === "IN_PROGRESS" ? (
-                  <Badge variant="destructive" className="gap-1 text-[10px]">
-                    <Radio className="h-2.5 w-2.5" />
-                    {t("liveBadge")}
-                  </Badge>
-                ) : null}
-                {m.status === "WALKOVER" ? (
-                  <Badge variant="outline">W.O.</Badge>
-                ) : m.status === "COMPLETED" ? (
-                  <span className="font-mono font-semibold text-foreground tabular-nums">
-                    {m.player1SetsWon} - {m.player2SetsWon}
-                  </span>
-                ) : (
-                  <Badge variant="secondary" className="text-[10px]">
-                    Bo{m.bestOfSets}
-                  </Badge>
-                )}
-              </div>
-            </button>
-          );
-        })}
-      </div>
+          {isMatchesOpen ? (
+            <div className="mt-2 space-y-1.5">
+              {group.matches.map((m) => {
+                const clickable = bracket.canManage;
+                const p1Won = m.winnerId && m.winnerId === m.player1Id;
+                const p2Won = m.winnerId && m.winnerId === m.player2Id;
+                const isMatchHit = Boolean(
+                  trimmedSearch &&
+                    matchesAthleteQuery(trimmedSearch, m.player1Name, m.player2Name)
+                );
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    disabled={!clickable}
+                    onClick={() => clickable && onSelectMatch(m)}
+                    data-testid={`bracket-match-card-${m.id}`}
+                    className={cn(
+                      "flex w-full items-center justify-between gap-2 rounded-lg border border-border/70 bg-muted/15 px-3 py-2 text-left text-xs transition-colors",
+                      clickable &&
+                        "hover:border-primary/50 hover:bg-muted/30 cursor-pointer",
+                      isMatchHit && "border-primary/60 bg-primary/5"
+                    )}
+                  >
+                    <div className="min-w-0 flex-1 space-y-0.5">
+                      <div className={cn("truncate", p1Won && "font-bold text-primary")}>
+                        {m.player1Name ?? t("tbdPlayer")}
+                      </div>
+                      <div className={cn("truncate", p2Won && "font-bold text-primary")}>
+                        {m.player2Name ?? t("tbdPlayer")}
+                      </div>
+                      {m.setScores.length > 0 ? (
+                        <div className="pt-0.5 text-[10px] font-mono text-muted-foreground">
+                          {t("partialsLabel")}{" "}
+                          {m.setScores.map((s) => `${s.p1}-${s.p2}`).join(" · ")}
+                        </div>
+                      ) : null}
+                      {m.tableNumber || m.matchTime ? (
+                        <div className="flex flex-wrap items-center gap-2 pt-0.5 text-[10px] text-muted-foreground">
+                          {m.tableNumber ? (
+                            <span>{t("tableBadge", { table: m.tableNumber })}</span>
+                          ) : null}
+                          {m.matchTime ? (
+                            <span className="inline-flex items-center gap-1 tabular-nums">
+                              <Clock className="h-2.5 w-2.5" />
+                              {m.matchTime}
+                            </span>
+                          ) : null}
+                        </div>
+                      ) : null}
+                    </div>
+
+                    <div className="flex shrink-0 items-center gap-2">
+                      {m.scoreboardSessionId && m.status === "IN_PROGRESS" ? (
+                        <Badge variant="destructive" className="gap-1 text-[10px]">
+                          <Radio className="h-2.5 w-2.5" />
+                          {t("liveBadge")}
+                        </Badge>
+                      ) : null}
+                      {m.status === "WALKOVER" ? (
+                        <Badge variant="outline">W.O.</Badge>
+                      ) : m.status === "COMPLETED" ? (
+                        <span className="font-mono font-semibold text-foreground tabular-nums">
+                          {m.player1SetsWon} - {m.player2SetsWon}
+                        </span>
+                      ) : (
+                        <Badge variant="secondary" className="text-[10px]">
+                          Bo{m.bestOfSets}
+                        </Badge>
+                      )}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
     </Card>
   );
 }
 
-export function TournamentGroupsView({
+export function TournamentGroupsView<T extends BracketEngineView = TournamentBracketResponseView>({
   bracket,
   leagueId,
+  bracketBaseUrlOverride,
+  searchQuery,
   onSelectMatch,
   onUpdated,
   onAdvanceKnockout,
   isAdvancing
-}: TournamentGroupsViewProps) {
+}: TournamentGroupsViewProps<T>) {
   const t = useTranslations("leagues.bracket");
+  const locale = useLocale();
+  const getToken = useOptionalAuthToken();
+  const [isRegenerating, setIsRegenerating] = useState(false);
+
+  const trimmedSearch = searchQuery?.trim() ?? "";
+  const visibleGroups = trimmedSearch
+    ? bracket.groups.filter(
+        (grp) =>
+          grp.standings.some((row) =>
+            matchesAthleteQuery(
+              trimmedSearch,
+              row.displayName,
+              row.partnerDisplayName
+            )
+          ) ||
+          grp.participants.some((p) =>
+            matchesAthleteQuery(trimmedSearch, p.displayName, p.partnerDisplayName)
+          )
+      )
+    : bracket.groups;
+
+  const hasRecordedGames =
+    bracket.groups.some((grp) =>
+      grp.matches.some(
+        (m) =>
+          m.status === "COMPLETED" ||
+          m.status === "WALKOVER" ||
+          m.status === "IN_PROGRESS" ||
+          m.setScores.length > 0
+      )
+    ) ||
+    (!bracket.isKnockoutProjected &&
+      bracket.knockoutMatches.some(
+        (m) =>
+          m.status === "COMPLETED" ||
+          m.status === "WALKOVER" ||
+          m.status === "IN_PROGRESS" ||
+          m.setScores.length > 0
+      ));
+
+  const handleRegenerateGroups = async () => {
+    if (hasRecordedGames || isRegenerating) return;
+    setIsRegenerating(true);
+    try {
+      const token = await getToken();
+      const bracketRoot =
+        bracketBaseUrlOverride ??
+        `${getApiBaseUrl()}/leagues/${encodeURIComponent(leagueId)}/stages/${encodeURIComponent(bracket.stage?.id ?? bracket.tournament?.id ?? "")}/categories/${encodeURIComponent(bracket.category.id)}/bracket`;
+      const res = await fetch(`${bracketRoot}/generate`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-locale": locale,
+          ...(token ? { Authorization: `Bearer ${token}` } : {})
+        },
+        body: JSON.stringify({ onlyIfNoGamesRecorded: true })
+      });
+      if (res.ok) {
+        onUpdated((await res.json()) as T);
+      }
+    } finally {
+      setIsRegenerating(false);
+    }
+  };
 
   const canAdvance =
     bracket.canManage &&
     bracket.config.format === "GROUPS_AND_KNOCKOUT" &&
     bracket.allGroupMatchesCompleted &&
     !bracket.hasUnresolvedGroupTies &&
-    bracket.knockoutMatches.length === 0;
+    (bracket.knockoutMatches.length === 0 || Boolean(bracket.isKnockoutProjected));
 
   return (
     <div className="space-y-4" data-testid="tournament-groups-section">
@@ -307,35 +485,70 @@ export function TournamentGroupsView({
           {t("groupsTitle")}
         </h3>
 
-        {canAdvance ? (
-          <Button
-            type="button"
-            size="sm"
-            disabled={isAdvancing}
-            onClick={() => void onAdvanceKnockout()}
-            className="gap-1.5"
-            data-testid="advance-knockout-btn"
-          >
-            <span>
-              {isAdvancing ? t("advancingKnockout") : t("advanceKnockoutCta")}
-            </span>
-            <ArrowRight className="h-3.5 w-3.5" />
-          </Button>
-        ) : null}
+        <div className="flex flex-wrap items-center gap-2">
+          {bracket.canManage ? (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={hasRecordedGames || isRegenerating}
+              title={
+                hasRecordedGames ? t("regenerateGroupsDisabledHint") : undefined
+              }
+              onClick={() => void handleRegenerateGroups()}
+              className="gap-1.5"
+              data-testid="regenerate-groups-btn"
+            >
+              <Shuffle className="h-3.5 w-3.5" />
+              <span>
+                {isRegenerating
+                  ? t("regeneratingGroups")
+                  : t("regenerateGroupsCta")}
+              </span>
+            </Button>
+          ) : null}
+
+          {canAdvance ? (
+            <Button
+              type="button"
+              size="sm"
+              disabled={isAdvancing}
+              onClick={() => void onAdvanceKnockout()}
+              className="gap-1.5"
+              data-testid="advance-knockout-btn"
+            >
+              <span>
+                {isAdvancing ? t("advancingKnockout") : t("advanceKnockoutCta")}
+              </span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Button>
+          ) : null}
+        </div>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2">
-        {bracket.groups.map((grp) => (
-          <GroupCard
-            key={grp.id}
-            group={grp}
-            bracket={bracket}
-            leagueId={leagueId}
-            onSelectMatch={onSelectMatch}
-            onUpdated={onUpdated}
-          />
-        ))}
-      </div>
+      {visibleGroups.length === 0 && bracket.groups.length > 0 ? (
+        <Card
+          className="p-6 text-center text-sm text-muted-foreground"
+          data-testid="groups-search-empty"
+        >
+          {t("noGroupsMatchSearch", { query: trimmedSearch })}
+        </Card>
+      ) : (
+        <div className="grid gap-4 md:grid-cols-2">
+          {visibleGroups.map((grp) => (
+            <GroupCard
+              key={grp.id}
+              group={grp}
+              bracket={bracket}
+              leagueId={leagueId}
+              bracketBaseUrlOverride={bracketBaseUrlOverride}
+              searchQuery={trimmedSearch}
+              onSelectMatch={onSelectMatch}
+              onUpdated={onUpdated}
+            />
+          ))}
+        </div>
+      )}
     </div>
   );
 }
