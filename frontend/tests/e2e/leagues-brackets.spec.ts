@@ -21,6 +21,7 @@ test.describe.serial("Leagues & Tournaments Part 3: Automated Tournament Engine"
 
     // 1. Create Managed Bracket Stage (costs 100 coins -> 900 remaining)
     await page.getByTestId("league-tab-organizer").click();
+    await page.getByTestId("toggle-organizer-card-stages").click();
     await page.getByTestId("create-stage-number-input").fill("3");
     await page
       .getByTestId("create-stage-name-input")
@@ -67,15 +68,44 @@ test.describe.serial("Leagues & Tournaments Part 3: Automated Tournament Engine"
       await page.getByTestId("wizard-add-participant-btn").click();
     }
 
-    // 5. Generate Draw -> creates 2 groups of 3 players
+    // 5. Generate Draw -> creates 2 groups of 3 players (matches collapsed by default) + projected knockout
     await page.getByTestId("wizard-generate-draw-btn").click();
     await expect(page.getByTestId("bracket-group-card-1")).toBeVisible();
     await expect(page.getByTestId("bracket-group-card-2")).toBeVisible();
 
-    // 6. Score all 6 group matches (3 matches per group, Best of 3 -> 2-0 quick win)
+    // Check Projected Knockout Bracket right after draw
+    await page.getByTestId("bracket-subtab-knockout").click();
+    await expect(page.getByTestId("tournament-bracket-tree")).toBeVisible();
+    await expect(page.getByTestId("knockout-projected-banner")).toBeVisible();
+    await expect(page.getByTestId("tournament-bracket-tree")).toContainText("1st Group A");
+    await expect(page.getByTestId("tournament-bracket-tree")).toContainText("2nd Group B");
+    await page.getByTestId("bracket-subtab-groups").click();
+
+    // 6. Regenerate groups works while no games are recorded, then set schedule, then score all 6 matches
+    await expect(page.getByTestId("regenerate-groups-btn")).toBeEnabled();
+    await page.getByTestId("regenerate-groups-btn").click();
+    await expect(page.getByTestId("bracket-group-card-1")).toBeVisible();
+
     const groupSection = page.getByTestId("tournament-groups-section");
     const groupMatches = groupSection.locator('[data-testid^="bracket-match-card-"]');
+    await expect(groupMatches).toHaveCount(0);
+
+    const toggleButtons = groupSection.locator('[data-testid^="toggle-group-matches-"]');
+    const toggleCount = await toggleButtons.count();
+    for (let tIdx = 0; tIdx < toggleCount; tIdx += 1) {
+      await toggleButtons.nth(tIdx).click();
+    }
     await expect(groupMatches).toHaveCount(6);
+
+    // Save optional tableNumber & matchTime on first group match
+    await groupMatches.nth(0).click();
+    await expect(page.getByTestId("match-score-modal")).toBeVisible();
+    await page.getByTestId("match-table-number-input").fill("3");
+    await page.getByTestId("match-time-input").fill("14:30");
+    await page.getByTestId("save-match-schedule-btn").click();
+    await expect(page.getByTestId("match-score-modal")).toHaveCount(0);
+    await expect(groupMatches.nth(0)).toContainText("Table 3");
+    await expect(groupMatches.nth(0)).toContainText("14:30");
 
     for (let i = 0; i < 6; i += 1) {
       await groupMatches.nth(i).click();
@@ -85,12 +115,20 @@ test.describe.serial("Leagues & Tournaments Part 3: Automated Tournament Engine"
       await expect(page.getByTestId("match-score-modal")).toHaveCount(0);
     }
 
+    await expect(page.getByTestId("regenerate-groups-btn")).toBeDisabled();
+
+    await expect(page.getByTestId("bracket-group-card-1")).toHaveAttribute("data-completed", "true");
+    await expect(page.getByTestId("bracket-group-card-2")).toHaveAttribute("data-completed", "true");
+    await expect(page.getByTestId("group-completed-badge-1")).toBeVisible();
+    await expect(page.getByTestId("group-completed-badge-2")).toBeVisible();
+
     // 7. Advance Top 2 per group to Crossover Knockout Bracket
     await expect(page.getByTestId("advance-knockout-btn")).toBeVisible();
     await page.getByTestId("advance-knockout-btn").click();
 
     const tree = page.getByTestId("tournament-bracket-tree");
     await expect(tree).toBeVisible();
+    await expect(page.getByTestId("knockout-projected-banner")).toHaveCount(0);
     await expect(page.getByTestId("bracket-third-place-section")).toBeVisible();
 
     const sf1Card = tree.locator('[data-testid^="bracket-match-card-"]').nth(0);

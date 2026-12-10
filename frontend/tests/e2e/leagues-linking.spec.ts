@@ -17,6 +17,7 @@ test.describe.serial("Leagues & Tournaments Part 2 — Profile Linking & Invitat
 
     await page.goto("/en/leagues/liga-nipo-brasileira");
     await page.getByTestId("league-tab-organizer").click();
+    await page.getByTestId("toggle-organizer-merge-card").click();
     await expect(page.getByTestId("canonical-roster-list")).toBeVisible();
 
     // Invite @e2e_player to canonical Rafael Mendes via debounced autocomplete
@@ -76,6 +77,7 @@ test.describe.serial("Leagues & Tournaments Part 2 — Profile Linking & Invitat
     // Link & accept lp_rafael cleanly first
     await page.goto("/en/leagues/liga-nipo-brasileira");
     await page.getByTestId("league-tab-organizer").click();
+    await page.getByTestId("toggle-organizer-merge-card").click();
     await page.getByTestId("roster-invite-lp_rafael-input").fill("e2e_player");
     await page.getByTestId("roster-invite-btn-lp_rafael").click();
     await expect(page.getByTestId("roster-status-badge-lp_rafael")).toContainText(
@@ -91,6 +93,7 @@ test.describe.serial("Leagues & Tournaments Part 2 — Profile Linking & Invitat
     // Back in Setup: inviting already-linked @e2e_player on lp_lucas triggers 409 + Prepare Merge button
     await page.goto("/en/leagues/liga-nipo-brasileira");
     await page.getByTestId("league-tab-organizer").click();
+    await page.getByTestId("toggle-organizer-merge-card").click();
     await page.getByTestId("roster-invite-lp_lucas-input").fill("e2e_player");
     await page.getByTestId("roster-invite-btn-lp_lucas").click();
 
@@ -125,6 +128,7 @@ test.describe.serial("Leagues & Tournaments Part 2 — Profile Linking & Invitat
     await page.goto("/en/leagues/liga-nipo-brasileira");
     await expect(page.getByTestId("standings-row-lp_lucas")).toContainText("Lucas Sato");
     await page.getByTestId("league-tab-organizer").click();
+    await page.getByTestId("toggle-organizer-merge-card").click();
     await expect(page.getByTestId("roster-status-badge-lp_camila")).toContainText(
       "Declined"
     );

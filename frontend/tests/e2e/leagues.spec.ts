@@ -118,6 +118,7 @@ test.describe.serial("Leagues & Tournaments Part 1", () => {
     await page.getByTestId("league-tab-organizer").click();
 
     // 1. Create a new stage (deducts 100 coins -> 900 remaining)
+    await page.getByTestId("toggle-organizer-card-stages").click();
     await page.getByTestId("create-stage-number-input").fill("3");
     await page
       .getByTestId("create-stage-name-input")
@@ -129,6 +130,7 @@ test.describe.serial("Leagues & Tournaments Part 1", () => {
     expect((await balRes.json()).balance).toBe(900);
 
     // 2. Publish manual results on Stage 3 for ELITE_M + verify duplicate player guard
+    await page.getByTestId("toggle-organizer-results-editor").click();
     await page.getByTestId("editor-stage-select").selectOption("stage_101");
     await page.getByTestId("editor-category-select").selectOption("cat_elite");
 
@@ -151,6 +153,7 @@ test.describe.serial("Leagues & Tournaments Part 1", () => {
     await expect(page.getByTestId("editor-feedback-banner")).toBeVisible();
 
     // 3. Merge duplicate player (lp_kenji_dup -> lp_kenji) with conflict preview & KEEP_HIGHER_POINTS
+    await page.getByTestId("toggle-organizer-merge-card").click();
     await page.getByTestId("merge-source-select").selectOption("lp_kenji_dup");
     await page.getByTestId("merge-target-select").selectOption("lp_kenji");
     await page.getByTestId("preview-merge-btn").click();

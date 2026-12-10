@@ -361,6 +361,155 @@ function getLeaguesState() {
   return leaguesState;
 }
 
+let standaloneTournamentsState = null;
+
+function createDefaultStandaloneTournamentsState() {
+  const iso = "2026-07-21T12:00:00.000Z";
+  return {
+    seq: 500,
+    tournaments: [
+      {
+        id: "st_copa_sp",
+        name: "Copa São Paulo Aberta 2026",
+        description: "Open standalone table tennis tournament with groups and knockout stages.",
+        location: "São Paulo, SP",
+        startsAt: "2026-09-12T10:00:00.000Z",
+        status: "DRAFT",
+        mode: "MANAGED_BRACKET",
+        visibility: "PUBLIC",
+        createdById: "user_e2e_1",
+        createdAt: iso,
+        updatedAt: iso,
+        categories: [
+          {
+            id: "st_cat_open",
+            tournamentId: "st_copa_sp",
+            code: "OPEN_A",
+            name: "Absoluto A",
+            matchFormat: "SINGLES",
+            displayOrder: 1,
+            format: "GROUPS_AND_KNOCKOUT",
+            seedingMode: "SEEDED_SNAKE",
+            hasThirdPlaceMatch: true,
+            playersPerGroup: 3,
+            advancingPerGroup: 2,
+            stageSetRules: {
+              defaultBestOf: 5,
+              groupStage: 3,
+              knockout: 5,
+              semifinal: 5,
+              final: 5,
+              thirdPlace: 5
+            },
+            pointSchemeSnapshot: cloneScheme(DEFAULT_LEAGUE_SCHEME),
+            engineStatus: "SETUP",
+            publishedAt: null,
+            updatedAt: iso,
+            participants: [],
+            groups: [],
+            matches: []
+          },
+          {
+            id: "st_cat_doubles",
+            tournamentId: "st_copa_sp",
+            code: "DOUBLES_OPEN",
+            name: "Duplas Mistas",
+            matchFormat: "DOUBLES",
+            displayOrder: 2,
+            format: "SINGLE_ELIMINATION",
+            seedingMode: "SEEDED_SNAKE",
+            hasThirdPlaceMatch: false,
+            playersPerGroup: null,
+            advancingPerGroup: null,
+            stageSetRules: {
+              defaultBestOf: 5,
+              groupStage: 3,
+              knockout: 5,
+              semifinal: 5,
+              final: 5,
+              thirdPlace: 5
+            },
+            pointSchemeSnapshot: cloneScheme(DEFAULT_LEAGUE_SCHEME),
+            engineStatus: "SETUP",
+            publishedAt: null,
+            updatedAt: iso,
+            participants: [],
+            groups: [],
+            matches: []
+          }
+        ]
+      }
+    ]
+  };
+}
+
+function getStandaloneTournamentsState() {
+  if (!standaloneTournamentsState) {
+    standaloneTournamentsState = createDefaultStandaloneTournamentsState();
+  }
+  return standaloneTournamentsState;
+}
+
+function toMockStandaloneSummary(t) {
+  return {
+    id: t.id,
+    name: t.name,
+    description: t.description,
+    location: t.location,
+    startsAt: t.startsAt,
+    status: t.status,
+    mode: t.mode,
+    visibility: t.visibility,
+    createdById: t.createdById,
+    categoriesCount: t.categories.length,
+    createdAt: t.createdAt,
+    updatedAt: t.updatedAt
+  };
+}
+
+function toMockStandaloneCategory(c) {
+  return {
+    id: c.id,
+    tournamentId: c.tournamentId,
+    code: c.code,
+    name: c.name,
+    matchFormat: c.matchFormat,
+    displayOrder: c.displayOrder,
+    format: c.format,
+    engineStatus: c.engineStatus,
+    participantsCount: c.participants.length,
+    publishedAt: c.publishedAt,
+    updatedAt: c.updatedAt
+  };
+}
+
+function toMockStandaloneDetail(t) {
+  return {
+    ...toMockStandaloneSummary(t),
+    canManage: activeE2eSignedIn && (t.createdById === activeE2eUserId || activeE2eRole === "PLATFORM_ADMIN"),
+    categories: t.categories.slice().sort((a, b) => a.displayOrder - b.displayOrder).map(toMockStandaloneCategory)
+  };
+}
+
+function createVirtualLeagueForStandalone(entry) {
+  const players = [];
+  for (const p of entry.participants) {
+    players.push({
+      id: p.leaguePlayerId,
+      displayName: p.displayName,
+      clubName: p.clubName ?? null
+    });
+    if (p.partnerDisplayName && p.partnerPlayerId) {
+      players.push({
+        id: p.partnerPlayerId,
+        displayName: p.partnerDisplayName,
+        clubName: p.partnerClubName ?? null
+      });
+    }
+  }
+  return { players };
+}
+
 function toMockLeagueSummary(l) {
   return {
     id: l.id,
@@ -2391,7 +2540,9 @@ function hydrateMockMatch(league, entry, m) {
     player1Name: formatMockParticipantMatchName(league, p1Part),
     player2Name: formatMockParticipantMatchName(league, p2Part),
     player1ClubName: p1?.clubName ?? null,
-    player2ClubName: p2?.clubName ?? null
+    player2ClubName: p2?.clubName ?? null,
+    tableNumber: m.tableNumber ?? null,
+    matchTime: m.matchTime ?? null
   };
 }
 
@@ -2501,6 +2652,270 @@ function buildMockKnockoutMatches(state, entry, round1Slots) {
     }
   }
   return all;
+}
+
+function buildMockProjectedKnockout(entryId, hydratedGroups, advancingPerGroup, hasThirdPlaceMatch, stageSetRules) {
+  const orderedGroups = hydratedGroups.slice().sort((a, b) => a.displayOrder - b.displayOrder);
+  const totalSlotsNeeded = orderedGroups.reduce(
+    (sum, g) => sum + Math.min(advancingPerGroup, g.participants.length),
+    0
+  );
+  if (totalSlotsNeeded < 2) {
+    return { knockoutMatches: [], thirdPlaceMatch: null };
+  }
+
+  const tokenMap = new Map();
+  const rankings = orderedGroups.map((g, gIdx) => {
+    const qualCount = Math.min(advancingPerGroup, g.participants.length);
+    const isGroupDone =
+      g.matches.length > 0 &&
+      g.matches.every((m) => m.status === "COMPLETED" || m.status === "WALKOVER") &&
+      !g.standings.some((row) => row.hasUnresolvedTie);
+    const tokens = [];
+    for (let rank = 1; rank <= qualCount; rank += 1) {
+      const token = `${gIdx}:${rank}`;
+      tokens.push(token);
+      tokenMap.set(token, {
+        source: {
+          type: "GROUP_RANK",
+          groupName: g.name,
+          groupDisplayOrder: g.displayOrder,
+          rank
+        },
+        resolvedRow: isGroupDone ? (g.standings[rank - 1] ?? null) : null
+      });
+    }
+    return { groupIndex: gIdx, rankedParticipantIds: tokens };
+  });
+
+  let bracketSize = 2;
+  while (bracketSize < totalSlotsNeeded) bracketSize *= 2;
+  const halfSize = bracketSize / 2;
+  let seedOrder = [1, 2];
+  while (seedOrder.length < bracketSize) {
+    const sum = seedOrder.length * 2 + 1;
+    const next = [];
+    for (const s of seedOrder) next.push(s, sum - s);
+    seedOrder = next;
+  }
+  const orderedSeedPositions = Array.from({ length: bracketSize }, (_, i) => i).sort(
+    (a, b) => seedOrder[a] - seedOrder[b]
+  );
+  const assignedBySlot = new Array(bracketSize).fill(null);
+  const winnerHalfByGroup = new Map();
+  for (const g of rankings) {
+    const firstId = g.rankedParticipantIds[0];
+    if (!firstId) continue;
+    const pos = orderedSeedPositions.find((p) => assignedBySlot[p] === null);
+    if (pos !== undefined) {
+      assignedBySlot[pos] = firstId;
+      winnerHalfByGroup.set(g.groupIndex, pos < halfSize ? "TOP" : "BOTTOM");
+    }
+  }
+  for (let rankIdx = 1; rankIdx < advancingPerGroup; rankIdx += 1) {
+    for (const g of rankings) {
+      const id = g.rankedParticipantIds[rankIdx];
+      if (!id) continue;
+      const targetHalf = winnerHalfByGroup.get(g.groupIndex) === "TOP" ? "BOTTOM" : "TOP";
+      const candidates = orderedSeedPositions.filter((pos) => {
+        if (assignedBySlot[pos] !== null) return false;
+        if (rankIdx === 1) return targetHalf === "TOP" ? pos < halfSize : pos >= halfSize;
+        return true;
+      });
+      const fallback = orderedSeedPositions.filter((pos) => assignedBySlot[pos] === null);
+      const pool = candidates.length > 0 ? candidates : fallback;
+      const chosen =
+        pool.find((pos) => {
+          const oppPos = pos % 2 === 0 ? pos + 1 : pos - 1;
+          return !assignedBySlot[oppPos] || assignedBySlot[oppPos] !== g.rankedParticipantIds[0];
+        }) ?? pool[0];
+      if (chosen !== undefined) assignedBySlot[chosen] = id;
+    }
+  }
+
+  const totalRounds = Math.max(1, Math.log2(bracketSize));
+  const rounds = [];
+  for (let r = 1; r <= totalRounds; r += 1) {
+    const count = bracketSize / 2 ** r;
+    const roundMatches = [];
+    const bestOfSets = resolveMockBestOf(stageSetRules, "KNOCKOUT", r, totalRounds);
+    for (let i = 1; i <= count; i += 1) {
+      roundMatches.push({
+        id: `proj_ko_r${r}_m${i}`,
+        tournamentCategoryEntryId: entryId,
+        stageType: "KNOCKOUT",
+        roundNumber: r,
+        matchOrder: i,
+        groupId: null,
+        player1Token: r === 1 ? assignedBySlot[(i - 1) * 2] ?? null : null,
+        player2Token: r === 1 ? assignedBySlot[(i - 1) * 2 + 1] ?? null : null,
+        bestOfSets,
+        status: "PENDING",
+        nextMatchId: null,
+        nextMatchSlot: null,
+        loserNextMatchId: null,
+        loserNextMatchSlot: null
+      });
+    }
+    rounds.push(roundMatches);
+  }
+  const nextFeederMap = new Map();
+  const loserFeederMap = new Map();
+  for (let r = 0; r < rounds.length - 1; r += 1) {
+    for (let i = 0; i < rounds[r].length; i += 1) {
+      const m = rounds[r][i];
+      const next = rounds[r + 1][Math.floor(i / 2)];
+      m.nextMatchId = next.id;
+      m.nextMatchSlot = (i % 2) + 1;
+      nextFeederMap.set(`${next.id}:${m.nextMatchSlot}`, m);
+    }
+  }
+  const allSpecs = rounds.flat();
+  if (hasThirdPlaceMatch && totalRounds >= 2) {
+    const sfMatches = rounds[totalRounds - 2];
+    const thirdSpec = {
+      id: "proj_ko_third_place",
+      tournamentCategoryEntryId: entryId,
+      stageType: "THIRD_PLACE",
+      roundNumber: totalRounds,
+      matchOrder: 2,
+      groupId: null,
+      player1Token: null,
+      player2Token: null,
+      bestOfSets: resolveMockBestOf(stageSetRules, "THIRD_PLACE", totalRounds, totalRounds),
+      status: "PENDING",
+      nextMatchId: null,
+      nextMatchSlot: null,
+      loserNextMatchId: null,
+      loserNextMatchSlot: null
+    };
+    if (sfMatches[0]) {
+      sfMatches[0].loserNextMatchId = thirdSpec.id;
+      sfMatches[0].loserNextMatchSlot = 1;
+      loserFeederMap.set(`${thirdSpec.id}:1`, sfMatches[0]);
+    }
+    if (sfMatches[1]) {
+      sfMatches[1].loserNextMatchId = thirdSpec.id;
+      sfMatches[1].loserNextMatchSlot = 2;
+      loserFeederMap.set(`${thirdSpec.id}:2`, sfMatches[1]);
+    }
+    allSpecs.push(thirdSpec);
+  }
+  const byId = new Map(allSpecs.map((m) => [m.id, m]));
+  for (const m of rounds[0]) {
+    let winnerToken = null;
+    if (m.player1Token && !m.player2Token) {
+      m.status = "BYE";
+      winnerToken = m.player1Token;
+    } else if (!m.player1Token && m.player2Token) {
+      m.status = "BYE";
+      winnerToken = m.player2Token;
+    } else if (!m.player1Token && !m.player2Token) {
+      m.status = "BYE";
+    }
+    if (m.status === "BYE" && winnerToken && m.nextMatchId && byId.has(m.nextMatchId)) {
+      const next = byId.get(m.nextMatchId);
+      if (m.nextMatchSlot === 1) next.player1Token = winnerToken;
+      else next.player2Token = winnerToken;
+    }
+  }
+
+  const resolveSlot = (spec, slotNum, token) => {
+    if (token && tokenMap.has(token)) {
+      const info = tokenMap.get(token);
+      const row = info.resolvedRow;
+      const name = row
+        ? row.partnerDisplayName
+          ? `${row.displayName} / ${row.partnerDisplayName}`
+          : row.displayName
+        : null;
+      return { name, clubName: row?.clubName ?? null, source: info.source };
+    }
+    if (spec.stageType === "KNOCKOUT" && spec.roundNumber > 1) {
+      const feeder = nextFeederMap.get(`${spec.id}:${slotNum}`);
+      if (feeder && feeder.status !== "BYE") {
+        return {
+          name: null,
+          clubName: null,
+          source: { type: "MATCH_WINNER", roundNumber: feeder.roundNumber, matchOrder: feeder.matchOrder }
+        };
+      }
+    } else if (spec.stageType === "THIRD_PLACE") {
+      const feeder = loserFeederMap.get(`${spec.id}:${slotNum}`);
+      if (feeder) {
+        return {
+          name: null,
+          clubName: null,
+          source: { type: "MATCH_LOSER", roundNumber: feeder.roundNumber, matchOrder: feeder.matchOrder }
+        };
+      }
+    }
+    return { name: null, clubName: null, source: null };
+  };
+
+  const hydrated = allSpecs.map((spec) => {
+    const s1 = resolveSlot(spec, 1, spec.player1Token);
+    const s2 = resolveSlot(spec, 2, spec.player2Token);
+    return {
+      id: spec.id,
+      tournamentCategoryEntryId: entryId,
+      stageType: spec.stageType,
+      roundNumber: spec.roundNumber,
+      matchOrder: spec.matchOrder,
+      groupId: null,
+      player1Id: null,
+      player2Id: null,
+      winnerId: null,
+      player1Name: s1.name,
+      player2Name: s2.name,
+      player1ClubName: s1.clubName,
+      player2ClubName: s2.clubName,
+      player1Source: s1.source,
+      player2Source: s2.source,
+      isProjected: true,
+      bestOfSets: spec.bestOfSets,
+      player1SetsWon: 0,
+      player2SetsWon: 0,
+      setScores: [],
+      tableNumber: null,
+      matchTime: null,
+      status: spec.status,
+      nextMatchId: spec.nextMatchId,
+      nextMatchSlot: spec.nextMatchSlot,
+      loserNextMatchId: spec.loserNextMatchId,
+      loserNextMatchSlot: spec.loserNextMatchSlot,
+      scoreboardSessionId: null
+    };
+  });
+
+  return {
+    knockoutMatches: hydrated.filter((m) => m.stageType === "KNOCKOUT"),
+    thirdPlaceMatch: hydrated.find((m) => m.stageType === "THIRD_PLACE") ?? null
+  };
+}
+
+function attachMockProjectedSources(knockoutMatches, thirdPlaceMatch, projected) {
+  const byKey = new Map();
+  for (const pm of projected.knockoutMatches) {
+    byKey.set(`${pm.stageType}:${pm.roundNumber}:${pm.matchOrder}`, pm);
+  }
+  if (projected.thirdPlaceMatch) {
+    const pm = projected.thirdPlaceMatch;
+    byKey.set(`${pm.stageType}:${pm.roundNumber}:${pm.matchOrder}`, pm);
+  }
+  const enrich = (m) => {
+    const pm = byKey.get(`${m.stageType}:${m.roundNumber}:${m.matchOrder}`);
+    return {
+      ...m,
+      player1Source: pm?.player1Source ?? null,
+      player2Source: pm?.player2Source ?? null,
+      isProjected: false
+    };
+  };
+  return {
+    knockoutMatches: knockoutMatches.map(enrich),
+    thirdPlaceMatch: thirdPlaceMatch ? enrich(thirdPlaceMatch) : null
+  };
 }
 
 function collectMockDownstreamMatchIds(matches, rootMatchId) {
@@ -2614,12 +3029,39 @@ function hydrateMockBracketResponse(league, stage, category, entry) {
       };
     });
 
-  const knockoutMatches = entry.matches
+  const persistedKnockoutMatches = entry.matches
     .filter((m) => m.stageType === "KNOCKOUT")
     .sort((a, b) => a.roundNumber - b.roundNumber || a.matchOrder - b.matchOrder)
     .map((m) => hydrateMockMatch(league, entry, m));
   const thirdRaw = entry.matches.find((m) => m.stageType === "THIRD_PLACE") ?? null;
-  const thirdPlaceMatch = thirdRaw ? hydrateMockMatch(league, entry, thirdRaw) : null;
+  const persistedThirdPlaceMatch = thirdRaw ? hydrateMockMatch(league, entry, thirdRaw) : null;
+
+  const isGroupsWithKnockout = entry.format === "GROUPS_AND_KNOCKOUT" && hydratedGroups.length > 0;
+  const isKnockoutProjected = isGroupsWithKnockout && persistedKnockoutMatches.length === 0;
+  const projected = isGroupsWithKnockout
+    ? buildMockProjectedKnockout(
+        entry.entryId,
+        hydratedGroups,
+        entry.advancingPerGroup ?? 2,
+        Boolean(entry.hasThirdPlaceMatch),
+        entry.stageSetRules
+      )
+    : null;
+
+  let knockoutMatches = persistedKnockoutMatches;
+  let thirdPlaceMatch = persistedThirdPlaceMatch;
+  if (isKnockoutProjected && projected) {
+    knockoutMatches = projected.knockoutMatches;
+    thirdPlaceMatch = projected.thirdPlaceMatch;
+  } else if (isGroupsWithKnockout && projected) {
+    const enriched = attachMockProjectedSources(
+      persistedKnockoutMatches,
+      persistedThirdPlaceMatch,
+      projected
+    );
+    knockoutMatches = enriched.knockoutMatches;
+    thirdPlaceMatch = enriched.thirdPlaceMatch;
+  }
 
   const groupMatches = entry.matches.filter((m) => m.stageType === "GROUP");
   const allGroupMatchesCompleted =
@@ -2628,6 +3070,7 @@ function hydrateMockBracketResponse(league, stage, category, entry) {
     rows.some((r) => r.hasUnresolvedTie)
   );
   const allKnockoutDone =
+    !isKnockoutProjected &&
     knockoutMatches.length > 0 &&
     knockoutMatches.every((m) => m.status === "COMPLETED" || m.status === "WALKOVER" || m.status === "BYE") &&
     (!thirdPlaceMatch || thirdPlaceMatch.status === "COMPLETED" || thirdPlaceMatch.status === "WALKOVER");
@@ -2691,6 +3134,7 @@ function hydrateMockBracketResponse(league, stage, category, entry) {
     groups: hydratedGroups,
     knockoutMatches,
     thirdPlaceMatch,
+    isKnockoutProjected,
     allGroupMatchesCompleted,
     hasUnresolvedGroupTies,
     readyToPublish,
@@ -2890,6 +3334,32 @@ function hydrateMockBracketResponse(league, stage, category, entry) {
       return;
     }
 
+    if (req.method === "PATCH" && parts.length === 1) {
+      if (!activeE2eSignedIn) {
+        sendJson(res, 401, { error: { code: "AUTHENTICATION_REQUIRED" } });
+        return;
+      }
+      const body = await readBody(req);
+      if (body.name !== undefined) league.name = String(body.name).trim();
+      if (body.description !== undefined) league.description = body.description;
+      if (body.visibility !== undefined) league.visibility = body.visibility;
+      if (body.logoUrl !== undefined) league.logoUrl = body.logoUrl;
+      league.updatedAt = new Date().toISOString();
+      sendJson(res, 200, toMockLeagueDetail(league));
+      return;
+    }
+
+    if (req.method === "DELETE" && parts.length === 1) {
+      if (!activeE2eSignedIn) {
+        sendJson(res, 401, { error: { code: "AUTHENTICATION_REQUIRED" } });
+        return;
+      }
+      state.leagues = state.leagues.filter((l) => l.id !== league.id);
+      state.invites = state.invites.filter((inv) => inv.leagueId !== league.id);
+      sendJson(res, 200, { deleted: true, id: league.id });
+      return;
+    }
+
     if (req.method === "GET" && parts.length === 2 && parts[1] === "standings") {
       sendJson(
         res,
@@ -2929,6 +3399,35 @@ function hydrateMockBracketResponse(league, stage, category, entry) {
       return;
     }
 
+    if (req.method === "PATCH" && parts.length === 3 && parts[1] === "seasons") {
+      const season = league.seasons.find((s) => s.id === parts[2]);
+      if (!season) {
+        sendJson(res, 404, { error: { code: "LEAGUE_RESOURCE_NOT_FOUND" } });
+        return;
+      }
+      const body = await readBody(req);
+      if (body.name !== undefined) season.name = String(body.name).trim();
+      if (body.isActive === true) {
+        league.seasons.forEach((s) => { s.isActive = s.id === season.id; });
+      } else if (body.isActive === false) {
+        season.isActive = false;
+      }
+      sendJson(res, 200, season);
+      return;
+    }
+
+    if (req.method === "DELETE" && parts.length === 3 && parts[1] === "seasons") {
+      const season = league.seasons.find((s) => s.id === parts[2]);
+      if (!season) {
+        sendJson(res, 404, { error: { code: "LEAGUE_RESOURCE_NOT_FOUND" } });
+        return;
+      }
+      league.seasons = league.seasons.filter((s) => s.id !== season.id);
+      league.stages = league.stages.filter((st) => st.seasonId !== season.id);
+      sendJson(res, 200, { deleted: true, id: season.id });
+      return;
+    }
+
     if (req.method === "POST" && parts.length === 4 && parts[1] === "seasons" && parts[3] === "categories") {
       const season = league.seasons.find((s) => s.id === parts[2]);
       if (!season) {
@@ -2949,6 +3448,36 @@ function hydrateMockBracketResponse(league, stage, category, entry) {
       };
       season.categories.push(cat);
       sendJson(res, 201, cat);
+      return;
+    }
+
+    if (req.method === "PATCH" && parts.length === 5 && parts[1] === "seasons" && parts[3] === "categories") {
+      const season = league.seasons.find((s) => s.id === parts[2]);
+      const cat = season?.categories.find((c) => c.id === parts[4]);
+      if (!cat) {
+        sendJson(res, 404, { error: { code: "LEAGUE_RESOURCE_NOT_FOUND" } });
+        return;
+      }
+      const body = await readBody(req);
+      if (body.code !== undefined) cat.code = String(body.code).toUpperCase();
+      if (body.name !== undefined) cat.name = String(body.name).trim();
+      if (body.description !== undefined) cat.description = body.description;
+      if (body.displayOrder !== undefined) cat.displayOrder = body.displayOrder;
+      if (body.awardsYearEndPrizes !== undefined) cat.awardsYearEndPrizes = body.awardsYearEndPrizes;
+      if (body.matchFormat !== undefined) cat.matchFormat = body.matchFormat;
+      sendJson(res, 200, cat);
+      return;
+    }
+
+    if (req.method === "DELETE" && parts.length === 5 && parts[1] === "seasons" && parts[3] === "categories") {
+      const season = league.seasons.find((s) => s.id === parts[2]);
+      const cat = season?.categories.find((c) => c.id === parts[4]);
+      if (!season || !cat) {
+        sendJson(res, 404, { error: { code: "LEAGUE_RESOURCE_NOT_FOUND" } });
+        return;
+      }
+      season.categories = season.categories.filter((c) => c.id !== cat.id);
+      sendJson(res, 200, { deleted: true, id: cat.id });
       return;
     }
 
@@ -3197,6 +3726,45 @@ function hydrateMockBracketResponse(league, stage, category, entry) {
       return;
     }
 
+    if (req.method === "PATCH" && parts.length === 3 && parts[1] === "players") {
+      const player = league.players.find((p) => p.id === parts[2]);
+      if (!player) {
+        sendJson(res, 404, { error: { code: "LEAGUE_RESOURCE_NOT_FOUND" } });
+        return;
+      }
+      const body = await readBody(req);
+      if (body.displayName !== undefined) {
+        player.displayName = String(body.displayName).trim();
+        player.normalizedName = normalizeLeagueName(player.displayName);
+      }
+      if (body.clubName !== undefined) player.clubName = body.clubName;
+      if (body.affiliation !== undefined) player.affiliation = body.affiliation;
+      if (body.countryCode !== undefined) player.countryCode = body.countryCode;
+      sendJson(res, 200, enrichMockPlayer(state, player));
+      return;
+    }
+
+    if (req.method === "DELETE" && parts.length === 3 && parts[1] === "players") {
+      const player = league.players.find((p) => p.id === parts[2]);
+      if (!player) {
+        sendJson(res, 404, { error: { code: "LEAGUE_RESOURCE_NOT_FOUND" } });
+        return;
+      }
+      if (player.userId || player.linkStatus === "ACCEPTED") {
+        sendJson(res, 409, {
+          error: {
+            code: "LEAGUE_PLAYER_LINKED_DELETE_FORBIDDEN",
+            details: { playerId: player.id }
+          }
+        });
+        return;
+      }
+      league.players = league.players.filter((p) => p.id !== player.id);
+      state.invites = state.invites.filter((inv) => inv.leaguePlayerId !== player.id);
+      sendJson(res, 200, { deleted: true, id: player.id });
+      return;
+    }
+
     if (req.method === "POST" && parts.length === 2 && parts[1] === "stages") {
       if (walletBalance < 100) {
         sendJson(res, 409, { error: { code: "INSUFFICIENT_BALANCE" } });
@@ -3221,6 +3789,45 @@ function hydrateMockBracketResponse(league, stage, category, entry) {
       };
       league.stages.push(stage);
       sendJson(res, 201, { ...stage, categoryEntries: [] });
+      return;
+    }
+
+    if (req.method === "PATCH" && parts.length === 3 && parts[1] === "stages") {
+      const stage = league.stages.find((s) => s.id === parts[2]);
+      if (!stage) {
+        sendJson(res, 404, { error: { code: "LEAGUE_RESOURCE_NOT_FOUND" } });
+        return;
+      }
+      const body = await readBody(req);
+      if (body.name !== undefined) stage.name = String(body.name).trim();
+      if (body.stageNumber !== undefined) stage.stageNumber = body.stageNumber;
+      if (body.location !== undefined) stage.location = body.location;
+      if (body.startsAt !== undefined) stage.startsAt = body.startsAt;
+      if (body.status !== undefined) stage.status = body.status;
+      if (body.mode !== undefined) stage.mode = body.mode;
+      sendJson(res, 200, {
+        ...stage,
+        categoryEntries: Object.values(stage.entries).map((e) => ({
+          id: e.id,
+          tournamentId: e.tournamentId,
+          categoryId: e.categoryId,
+          status: e.status,
+          pointSchemeSnapshot: e.pointSchemeSnapshot,
+          resultsCount: e.results.length,
+          updatedAt: e.updatedAt
+        }))
+      });
+      return;
+    }
+
+    if (req.method === "DELETE" && parts.length === 3 && parts[1] === "stages") {
+      const stage = league.stages.find((s) => s.id === parts[2]);
+      if (!stage) {
+        sendJson(res, 404, { error: { code: "LEAGUE_RESOURCE_NOT_FOUND" } });
+        return;
+      }
+      league.stages = league.stages.filter((s) => s.id !== stage.id);
+      sendJson(res, 200, { deleted: true, id: stage.id });
       return;
     }
 
@@ -3353,9 +3960,28 @@ function hydrateMockBracketResponse(league, stage, category, entry) {
       }
 
       if (req.method === "POST" && parts.length === 7 && parts[6] === "generate") {
+        const body = await readBody(req).catch(() => ({}));
         if (!entry.format || entry.participants.length < 2) {
           sendJson(res, 400, { error: { code: "LEAGUE_VALIDATION_ERROR" } });
           return;
+        }
+        if (body?.onlyIfNoGamesRecorded) {
+          const hasRecordedGames = entry.matches.some(
+            (m) =>
+              m.status === "COMPLETED" ||
+              m.status === "WALKOVER" ||
+              m.status === "IN_PROGRESS" ||
+              (Array.isArray(m.setScores) && m.setScores.length > 0)
+          );
+          if (hasRecordedGames) {
+            sendJson(res, 400, {
+              error: {
+                code: "LEAGUE_VALIDATION_ERROR",
+                details: { message: "Cannot regenerate groups after match results have been recorded." }
+              }
+            });
+            return;
+          }
         }
         entry.groups = [];
         entry.matches = [];
@@ -3390,7 +4016,16 @@ function hydrateMockBracketResponse(league, stage, category, entry) {
           entry.engineStatus = "KNOCKOUT_IN_PROGRESS";
         } else {
           const ppg = entry.playersPerGroup || 3;
-          const groupCount = Math.max(1, Math.ceil(sorted.length / ppg));
+          let groupCount = Math.max(1, Math.ceil(sorted.length / ppg));
+          while (groupCount > 1 && sorted.length / groupCount < 2) {
+            groupCount -= 1;
+          }
+          const baseSize = Math.floor(sorted.length / groupCount);
+          const largerCount = sorted.length % groupCount;
+          const smallerCount = groupCount - largerCount;
+          const targetCapacities = Array.from({ length: groupCount }, (_, idx) =>
+            idx < smallerCount ? baseSize : baseSize + 1
+          );
           const createdGroups = [];
           for (let i = 0; i < groupCount; i += 1) {
             state.seq += 1;
@@ -3401,11 +4036,22 @@ function hydrateMockBracketResponse(league, stage, category, entry) {
               members: []
             });
           }
+          const snakeSlots = [];
+          const slotCounts = new Array(groupCount).fill(0);
+          let cycle = 0;
+          while (snakeSlots.length < sorted.length) {
+            const forward = entry.seedingMode !== "SEEDED_SNAKE" || cycle % 2 === 0;
+            for (let step = 0; step < groupCount; step += 1) {
+              const g = forward ? step : groupCount - 1 - step;
+              if (slotCounts[g] < targetCapacities[g]) {
+                slotCounts[g] += 1;
+                snakeSlots.push(g);
+              }
+            }
+            cycle += 1;
+          }
           sorted.forEach((p, idx) => {
-            const cycle = Math.floor(idx / groupCount);
-            const gIdx = entry.seedingMode === "SEEDED_SNAKE" && cycle % 2 === 1
-              ? groupCount - 1 - (idx % groupCount)
-              : idx % groupCount;
+            const gIdx = snakeSlots[idx];
             p.groupId = createdGroups[gIdx].id;
             createdGroups[gIdx].members.push(p);
           });
@@ -3516,9 +4162,20 @@ function hydrateMockBracketResponse(league, stage, category, entry) {
 
       const applyMockScoreUpdate = (match, updatePayload) => {
         const nextStatus = updatePayload.status;
-        const setScores = Array.isArray(updatePayload.setScores) ? updatePayload.setScores : [];
-        let p1Sets = updatePayload.player1SetsWon ?? 0;
-        let p2Sets = updatePayload.player2SetsWon ?? 0;
+        const setScores =
+          updatePayload.setScores !== undefined
+            ? Array.isArray(updatePayload.setScores)
+              ? updatePayload.setScores
+              : []
+            : nextStatus === "IN_PROGRESS"
+              ? (match.setScores ?? [])
+              : [];
+        let p1Sets =
+          updatePayload.player1SetsWon ??
+          (nextStatus === "IN_PROGRESS" ? (match.player1SetsWon ?? 0) : 0);
+        let p2Sets =
+          updatePayload.player2SetsWon ??
+          (nextStatus === "IN_PROGRESS" ? (match.player2SetsWon ?? 0) : 0);
         if (setScores.length > 0) {
           p1Sets = setScores.filter((s) => s.p1 > s.p2).length;
           p2Sets = setScores.filter((s) => s.p2 > s.p1).length;
@@ -3553,6 +4210,12 @@ function hydrateMockBracketResponse(league, stage, category, entry) {
         match.player1SetsWon = p1Sets;
         match.player2SetsWon = p2Sets;
         match.setScores = setScores;
+        if (updatePayload.tableNumber !== undefined) {
+          match.tableNumber = updatePayload.tableNumber ? String(updatePayload.tableNumber).trim() || null : null;
+        }
+        if (updatePayload.matchTime !== undefined) {
+          match.matchTime = updatePayload.matchTime ? String(updatePayload.matchTime).trim() || null : null;
+        }
         if (match.stageType === "KNOCKOUT") {
           const byId = new Map(entry.matches.map((m) => [m.id, m]));
           if (match.nextMatchId && byId.has(match.nextMatchId)) {
@@ -3690,6 +4353,844 @@ function hydrateMockBracketResponse(league, stage, category, entry) {
         entry.publishedAt = now;
         entry.engineStatus = "COMPLETED";
         sendJson(res, 200, hydrateMockBracketResponse(league, stage, category, entry));
+        return;
+      }
+    }
+  }
+
+  if (req.method === "POST" && url.pathname === "/api/v1/e2e/tournaments/reset") {
+    const body = await readBody(req).catch(() => ({}));
+    standaloneTournamentsState = createDefaultStandaloneTournamentsState();
+    scoreboardFinishedBySession.clear();
+    walletBalance = typeof body.walletBalance === "number" ? body.walletBalance : 1000;
+    activeE2eUserId = "user_e2e_1";
+    activeE2eRole = "USER";
+    activeE2eSignedIn = true;
+    sendJson(res, 200, { ok: true, walletBalance });
+    return;
+  }
+
+  if (url.pathname === "/api/v1/tournaments" || url.pathname.startsWith("/api/v1/tournaments/")) {
+    const stState = getStandaloneTournamentsState();
+    const subPath = url.pathname.replace(/^\/api\/v1\/tournaments\/?/, "");
+
+    if (req.method === "GET" && subPath === "") {
+      const nameQuery = (url.searchParams.get("name") ?? "").trim().toLowerCase();
+      const filtered = stState.tournaments
+        .filter((t) => t.visibility === "PUBLIC")
+        .filter(
+          (t) =>
+            !nameQuery ||
+            t.name.toLowerCase().includes(nameQuery) ||
+            (t.location ?? "").toLowerCase().includes(nameQuery) ||
+            (t.description ?? "").toLowerCase().includes(nameQuery)
+        )
+        .map(toMockStandaloneSummary);
+      sendJson(res, 200, { items: filtered, page: 1, limit: 20, total: filtered.length });
+      return;
+    }
+
+    if (req.method === "GET" && subPath === "mine") {
+      if (!activeE2eSignedIn) {
+        sendJson(res, 401, { error: { code: "AUTHENTICATION_REQUIRED" } });
+        return;
+      }
+      const items = stState.tournaments
+        .filter((t) => t.createdById === activeE2eUserId)
+        .map(toMockStandaloneSummary);
+      sendJson(res, 200, { items });
+      return;
+    }
+
+    if (req.method === "POST" && subPath === "") {
+      if (!activeE2eSignedIn) {
+        sendJson(res, 401, { error: { code: "AUTHENTICATION_REQUIRED" } });
+        return;
+      }
+      const body = await readBody(req);
+      if (walletBalance < 100) {
+        sendJson(res, 402, {
+          error: {
+            code: "INSUFFICIENT_BALANCE",
+            messageKey: "errors.wallet.insufficient_balance",
+            details: { balance: walletBalance, required: 100 }
+          }
+        });
+        return;
+      }
+      walletBalance -= 100;
+      stState.seq += 1;
+      const now = new Date().toISOString();
+      const tid = `st_${stState.seq}`;
+      const catId = `st_cat_${stState.seq}`;
+      const created = {
+        id: tid,
+        name: String(body.name ?? "Tournament").trim(),
+        description: body.description ?? null,
+        location: body.location ?? null,
+        startsAt: body.startsAt ?? now,
+        status: "DRAFT",
+        mode: "MANAGED_BRACKET",
+        visibility: body.visibility ?? "PUBLIC",
+        createdById: activeE2eUserId,
+        createdAt: now,
+        updatedAt: now,
+        categories: [
+          {
+            id: catId,
+            entryId: catId,
+            tournamentId: tid,
+            code: String(body.initialCategoryCode ?? "OPEN").toUpperCase(),
+            name: String(body.initialCategoryName ?? "Open Singles").trim(),
+            matchFormat: body.initialMatchFormat ?? "SINGLES",
+            displayOrder: 0,
+            format: null,
+            seedingMode: "SEEDED_SNAKE",
+            hasThirdPlaceMatch: false,
+            playersPerGroup: 3,
+            advancingPerGroup: 2,
+            stageSetRules: {
+              defaultBestOf: 5,
+              groupStage: 3,
+              knockout: 5,
+              semifinal: 5,
+              final: 5,
+              thirdPlace: 5
+            },
+            pointSchemeSnapshot: cloneScheme(DEFAULT_LEAGUE_SCHEME),
+            engineStatus: "SETUP",
+            publishedAt: null,
+            updatedAt: now,
+            participants: [],
+            groups: [],
+            matches: []
+          }
+        ]
+      };
+      stState.tournaments.unshift(created);
+      sendJson(res, 201, toMockStandaloneDetail(created));
+      return;
+    }
+
+    const parts = subPath.split("/").map(decodeURIComponent);
+    const tournament = stState.tournaments.find((t) => t.id === parts[0]);
+    if (!tournament) {
+      sendJson(res, 404, { error: { code: "TOURNAMENT_NOT_FOUND" } });
+      return;
+    }
+
+    if (req.method === "GET" && parts.length === 1) {
+      sendJson(res, 200, toMockStandaloneDetail(tournament));
+      return;
+    }
+
+    const canManageStandalone =
+      activeE2eSignedIn &&
+      (tournament.createdById === activeE2eUserId || activeE2eRole === "PLATFORM_ADMIN");
+
+    if (req.method === "PATCH" && parts.length === 1) {
+      if (!activeE2eSignedIn) {
+        sendJson(res, 401, { error: { code: "AUTHENTICATION_REQUIRED" } });
+        return;
+      }
+      if (!canManageStandalone) {
+        sendJson(res, 403, { error: { code: "TOURNAMENT_FORBIDDEN" } });
+        return;
+      }
+      const body = await readBody(req);
+      if (body.name !== undefined) tournament.name = String(body.name).trim();
+      if (body.description !== undefined) tournament.description = body.description;
+      if (body.location !== undefined) tournament.location = body.location;
+      if (body.startsAt !== undefined) tournament.startsAt = body.startsAt;
+      if (body.status !== undefined) tournament.status = body.status;
+      if (body.visibility !== undefined) tournament.visibility = body.visibility;
+      tournament.updatedAt = new Date().toISOString();
+      sendJson(res, 200, toMockStandaloneDetail(tournament));
+      return;
+    }
+
+    if (req.method === "DELETE" && parts.length === 1) {
+      if (!activeE2eSignedIn) {
+        sendJson(res, 401, { error: { code: "AUTHENTICATION_REQUIRED" } });
+        return;
+      }
+      if (!canManageStandalone) {
+        sendJson(res, 403, { error: { code: "TOURNAMENT_FORBIDDEN" } });
+        return;
+      }
+      stState.tournaments = stState.tournaments.filter((t) => t.id !== tournament.id);
+      sendJson(res, 200, { deleted: true, id: tournament.id });
+      return;
+    }
+
+    if (req.method === "POST" && parts.length === 2 && parts[1] === "categories") {
+      if (!canManageStandalone) {
+        sendJson(res, activeE2eSignedIn ? 403 : 401, { error: { code: "TOURNAMENT_FORBIDDEN" } });
+        return;
+      }
+      const body = await readBody(req);
+      stState.seq += 1;
+      const now = new Date().toISOString();
+      const catId = `st_cat_${stState.seq}`;
+      const createdCat = {
+        id: catId,
+        entryId: catId,
+        tournamentId: tournament.id,
+        code: String(body.code ?? "OPEN").toUpperCase(),
+        name: String(body.name ?? "Category").trim(),
+        matchFormat: body.matchFormat ?? "SINGLES",
+        displayOrder: body.displayOrder ?? tournament.categories.length,
+        format: null,
+        seedingMode: "SEEDED_SNAKE",
+        hasThirdPlaceMatch: false,
+        playersPerGroup: 3,
+        advancingPerGroup: 2,
+        stageSetRules: {
+          defaultBestOf: 5,
+          groupStage: 3,
+          knockout: 5,
+          semifinal: 5,
+          final: 5,
+          thirdPlace: 5
+        },
+        pointSchemeSnapshot: cloneScheme(DEFAULT_LEAGUE_SCHEME),
+        engineStatus: "SETUP",
+        publishedAt: null,
+        updatedAt: now,
+        participants: [],
+        groups: [],
+        matches: []
+      };
+      tournament.categories.push(createdCat);
+      sendJson(res, 201, toMockStandaloneCategory(createdCat));
+      return;
+    }
+
+    if (req.method === "PATCH" && parts.length === 3 && parts[1] === "categories") {
+      if (!canManageStandalone) {
+        sendJson(res, activeE2eSignedIn ? 403 : 401, { error: { code: "TOURNAMENT_FORBIDDEN" } });
+        return;
+      }
+      const cat = tournament.categories.find((c) => c.id === parts[2]);
+      if (!cat) {
+        sendJson(res, 404, { error: { code: "TOURNAMENT_RESOURCE_NOT_FOUND" } });
+        return;
+      }
+      const body = await readBody(req);
+      if (body.name !== undefined) cat.name = String(body.name).trim();
+      if (body.code !== undefined) cat.code = String(body.code).toUpperCase();
+      if (body.matchFormat !== undefined) cat.matchFormat = body.matchFormat;
+      if (body.displayOrder !== undefined) cat.displayOrder = body.displayOrder;
+      cat.updatedAt = new Date().toISOString();
+      sendJson(res, 200, toMockStandaloneCategory(cat));
+      return;
+    }
+
+    if (req.method === "DELETE" && parts.length === 3 && parts[1] === "categories") {
+      if (!canManageStandalone) {
+        sendJson(res, activeE2eSignedIn ? 403 : 401, { error: { code: "TOURNAMENT_FORBIDDEN" } });
+        return;
+      }
+      if (tournament.categories.length <= 1) {
+        sendJson(res, 409, {
+          error: {
+            code: "TOURNAMENT_LAST_CATEGORY_FORBIDDEN",
+            details: { message: "At least one category is required." }
+          }
+        });
+        return;
+      }
+      tournament.categories = tournament.categories.filter((c) => c.id !== parts[2]);
+      sendJson(res, 200, { deleted: true, id: parts[2] });
+      return;
+    }
+
+    if (parts.length >= 4 && parts[1] === "categories" && parts[3] === "bracket") {
+      const category = tournament.categories.find((c) => c.id === parts[2]);
+      if (!category) {
+        sendJson(res, 404, { error: { code: "TOURNAMENT_RESOURCE_NOT_FOUND" } });
+        return;
+      }
+      category.entryId = category.id;
+      if (req.method !== "GET" && !canManageStandalone) {
+        sendJson(res, activeE2eSignedIn ? 403 : 401, { error: { code: "TOURNAMENT_FORBIDDEN" } });
+        return;
+      }
+
+      const buildStandaloneBracketPayload = () => {
+        const virtualLeague = createVirtualLeagueForStandalone(category);
+        const advancingCount =
+          category.format === "GROUPS_AND_KNOCKOUT" ? (category.advancingPerGroup ?? 2) : 0;
+        const groupStandingsMap = {};
+        const hydratedGroups = category.groups
+          .slice()
+          .sort((a, b) => a.displayOrder - b.displayOrder)
+          .map((g) => {
+            const gParts = category.participants.filter((p) => p.groupId === g.id);
+            const gMatches = category.matches.filter(
+              (m) => m.stageType === "GROUP" && m.groupId === g.id
+            );
+            const standings = computeMockGroupStandings(
+              virtualLeague,
+              category.id,
+              gParts,
+              gMatches,
+              advancingCount
+            );
+            groupStandingsMap[g.id] = standings;
+            return {
+              id: g.id,
+              tournamentCategoryEntryId: category.id,
+              name: g.name,
+              displayOrder: g.displayOrder,
+              participants: gParts.map((p) => hydrateMockParticipant(virtualLeague, category.id, p)),
+              matches: gMatches.map((m) => hydrateMockMatch(virtualLeague, category, m)),
+              standings
+            };
+          });
+        const persistedKnockoutMatches = category.matches
+          .filter((m) => m.stageType === "KNOCKOUT")
+          .sort((a, b) => a.roundNumber - b.roundNumber || a.matchOrder - b.matchOrder)
+          .map((m) => hydrateMockMatch(virtualLeague, category, m));
+        const thirdRaw = category.matches.find((m) => m.stageType === "THIRD_PLACE") ?? null;
+        const persistedThirdPlaceMatch = thirdRaw ? hydrateMockMatch(virtualLeague, category, thirdRaw) : null;
+        const isGroupsWithKnockout = category.format === "GROUPS_AND_KNOCKOUT" && hydratedGroups.length > 0;
+        const isKnockoutProjected = isGroupsWithKnockout && persistedKnockoutMatches.length === 0;
+        const projected = isGroupsWithKnockout
+          ? buildMockProjectedKnockout(
+              category.id,
+              hydratedGroups,
+              category.advancingPerGroup ?? 2,
+              Boolean(category.hasThirdPlaceMatch),
+              category.stageSetRules
+            )
+          : null;
+        let knockoutMatches = persistedKnockoutMatches;
+        let thirdPlaceMatch = persistedThirdPlaceMatch;
+        if (isKnockoutProjected && projected) {
+          knockoutMatches = projected.knockoutMatches;
+          thirdPlaceMatch = projected.thirdPlaceMatch;
+        } else if (isGroupsWithKnockout && projected) {
+          const enriched = attachMockProjectedSources(
+            persistedKnockoutMatches,
+            persistedThirdPlaceMatch,
+            projected
+          );
+          knockoutMatches = enriched.knockoutMatches;
+          thirdPlaceMatch = enriched.thirdPlaceMatch;
+        }
+        const groupMatches = category.matches.filter((m) => m.stageType === "GROUP");
+        const allGroupMatchesCompleted =
+          groupMatches.length > 0 &&
+          groupMatches.every((m) => m.status === "COMPLETED" || m.status === "WALKOVER");
+        const hasUnresolvedGroupTies = Object.values(groupStandingsMap).some((rows) =>
+          rows.some((r) => r.hasUnresolvedTie)
+        );
+        const allKnockoutDone =
+          !isKnockoutProjected &&
+          knockoutMatches.length > 0 &&
+          knockoutMatches.every(
+            (m) => m.status === "COMPLETED" || m.status === "WALKOVER" || m.status === "BYE"
+          ) &&
+          (!thirdPlaceMatch ||
+            thirdPlaceMatch.status === "COMPLETED" ||
+            thirdPlaceMatch.status === "WALKOVER");
+        const readyToPublish =
+          category.format === "ROUND_ROBIN_ONLY"
+            ? allGroupMatchesCompleted && !hasUnresolvedGroupTies
+            : allKnockoutDone && (!thirdPlaceMatch || !hasUnresolvedGroupTies);
+        const placementPreview = computeMockPlacementsAndPreview(
+          virtualLeague,
+          category,
+          groupStandingsMap
+        ).map((item) => ({
+          leaguePlayerId: item.leaguePlayerId,
+          displayName: item.displayName,
+          partnerPlayerId: item.partnerPlayerId,
+          partnerDisplayName: item.partnerDisplayName,
+          placement: item.placement,
+          pointsAwarded: item.pointsAwarded,
+          isWalkover: item.isWalkover
+        }));
+
+        return {
+          tournament: toMockStandaloneSummary(tournament),
+          category: toMockStandaloneCategory(category),
+          canManage: canManageStandalone,
+          config: {
+            entryId: category.id,
+            format: category.format,
+            seedingMode: category.seedingMode,
+            hasThirdPlaceMatch: category.hasThirdPlaceMatch,
+            playersPerGroup: category.playersPerGroup,
+            advancingPerGroup: category.advancingPerGroup,
+            stageSetRules: category.stageSetRules,
+            pointSchemeSnapshot: category.pointSchemeSnapshot,
+            engineStatus: category.engineStatus,
+            publishedAt: category.publishedAt
+          },
+          participants: category.participants.map((p) =>
+            hydrateMockParticipant(virtualLeague, category.id, p)
+          ),
+          groups: hydratedGroups,
+          knockoutMatches,
+          thirdPlaceMatch,
+          isKnockoutProjected,
+          allGroupMatchesCompleted,
+          hasUnresolvedGroupTies,
+          readyToPublish,
+          placementPreview
+        };
+      };
+
+      if (req.method === "GET" && parts.length === 4) {
+        sendJson(res, 200, buildStandaloneBracketPayload());
+        return;
+      }
+
+      if (req.method === "PUT" && parts.length === 5 && parts[4] === "config") {
+        const body = await readBody(req);
+        category.format = body.format ?? category.format;
+        category.seedingMode = body.seedingMode ?? category.seedingMode;
+        category.hasThirdPlaceMatch =
+          body.format === "ROUND_ROBIN_ONLY" ? false : Boolean(body.hasThirdPlaceMatch);
+        category.playersPerGroup =
+          body.format === "SINGLE_ELIMINATION"
+            ? null
+            : (body.playersPerGroup ?? category.playersPerGroup ?? 3);
+        category.advancingPerGroup =
+          body.format === "GROUPS_AND_KNOCKOUT"
+            ? (body.advancingPerGroup ?? category.advancingPerGroup ?? 2)
+            : null;
+        if (body.stageSetRules) {
+          category.stageSetRules = { ...category.stageSetRules, ...body.stageSetRules };
+        }
+        sendJson(res, 200, buildStandaloneBracketPayload());
+        return;
+      }
+
+      if (req.method === "PUT" && parts.length === 5 && parts[4] === "participants") {
+        const body = await readBody(req);
+        category.participants = (body.participants ?? []).map((p) => {
+          stState.seq += 1;
+          const pid = `st_part_${stState.seq}`;
+          return {
+            id: pid,
+            leaguePlayerId: pid,
+            displayName: p.displayName,
+            clubName: p.clubName ?? null,
+            partnerPlayerId: p.partnerDisplayName ? `${pid}_partner` : null,
+            partnerDisplayName: p.partnerDisplayName ?? null,
+            partnerClubName: p.partnerClubName ?? null,
+            seedNumber: p.seedNumber ?? null,
+            groupId: null,
+            manualTiebreakOrder: null,
+            finalPlacement: null
+          };
+        });
+        category.groups = [];
+        category.matches = [];
+        category.engineStatus = "SETUP";
+        category.publishedAt = null;
+        sendJson(res, 200, buildStandaloneBracketPayload());
+        return;
+      }
+
+      if (req.method === "POST" && parts.length === 5 && parts[4] === "generate") {
+        const body = await readBody(req).catch(() => ({}));
+        const unknownKeys = Object.keys(body ?? {}).filter(
+          (k) => k !== "randomSeed" && k !== "onlyIfNoGamesRecorded"
+        );
+        if (unknownKeys.length > 0) {
+          sendJson(res, 400, {
+            error: {
+              code: "VALIDATION_ERROR",
+              details: { message: `Unrecognized key(s): ${unknownKeys.join(", ")}` }
+            }
+          });
+          return;
+        }
+        if (!category.format || category.participants.length < 2) {
+          sendJson(res, 400, { error: { code: "TOURNAMENT_VALIDATION_ERROR" } });
+          return;
+        }
+        if (body?.onlyIfNoGamesRecorded) {
+          const hasRecordedGames = category.matches.some(
+            (m) =>
+              m.status === "COMPLETED" ||
+              m.status === "WALKOVER" ||
+              m.status === "IN_PROGRESS" ||
+              (Array.isArray(m.setScores) && m.setScores.length > 0)
+          );
+          if (hasRecordedGames) {
+            sendJson(res, 400, {
+              error: {
+                code: "TOURNAMENT_VALIDATION_ERROR",
+                details: { message: "Cannot regenerate groups after match results have been recorded." }
+              }
+            });
+            return;
+          }
+        }
+        category.groups = [];
+        category.matches = [];
+        category.publishedAt = null;
+        for (const p of category.participants) {
+          p.groupId = null;
+          p.manualTiebreakOrder = null;
+          p.finalPlacement = null;
+        }
+        const sorted = category.participants
+          .slice()
+          .sort((a, b) => (a.seedNumber ?? 999) - (b.seedNumber ?? 999));
+
+        if (category.format === "SINGLE_ELIMINATION") {
+          let size = 2;
+          while (size < sorted.length) size *= 2;
+          let order = [1, 2];
+          while (order.length < size) {
+            const sum = order.length * 2 + 1;
+            const next = [];
+            for (const s of order) next.push(s, sum - s);
+            order = next;
+          }
+          const slots = order.map((seedIdx) => sorted[seedIdx - 1]?.id ?? null);
+          category.matches = buildMockKnockoutMatches(stState, category, slots);
+          category.engineStatus = "KNOCKOUT_IN_PROGRESS";
+        } else {
+          const ppg = category.playersPerGroup || 3;
+          let groupCount = Math.max(1, Math.ceil(sorted.length / ppg));
+          while (groupCount > 1 && sorted.length / groupCount < 2) {
+            groupCount -= 1;
+          }
+          const baseSize = Math.floor(sorted.length / groupCount);
+          const largerCount = sorted.length % groupCount;
+          const smallerCount = groupCount - largerCount;
+          const targetCapacities = Array.from({ length: groupCount }, (_, idx) =>
+            idx < smallerCount ? baseSize : baseSize + 1
+          );
+          const createdGroups = [];
+          for (let i = 0; i < groupCount; i += 1) {
+            stState.seq += 1;
+            createdGroups.push({
+              id: `st_grp_${stState.seq}`,
+              name: `Group ${String.fromCharCode(65 + i)}`,
+              displayOrder: i + 1,
+              members: []
+            });
+          }
+          const snakeSlots = [];
+          const slotCounts = new Array(groupCount).fill(0);
+          let cycle = 0;
+          while (snakeSlots.length < sorted.length) {
+            const forward = category.seedingMode !== "SEEDED_SNAKE" || cycle % 2 === 0;
+            for (let step = 0; step < groupCount; step += 1) {
+              const g = forward ? step : groupCount - 1 - step;
+              if (slotCounts[g] < targetCapacities[g]) {
+                slotCounts[g] += 1;
+                snakeSlots.push(g);
+              }
+            }
+            cycle += 1;
+          }
+          sorted.forEach((p, idx) => {
+            const gIdx = snakeSlots[idx];
+            p.groupId = createdGroups[gIdx].id;
+            createdGroups[gIdx].members.push(p);
+          });
+          category.groups = createdGroups.map(({ id, name, displayOrder }) => ({
+            id,
+            name,
+            displayOrder
+          }));
+          const groupBestOf = resolveMockBestOf(category.stageSetRules, "GROUP", 1, 1);
+          for (const g of createdGroups) {
+            const ids = g.members.map((m) => m.id);
+            if (ids.length % 2 === 1) ids.push(null);
+            const n = ids.length;
+            let matchOrd = 1;
+            for (let r = 1; r <= n - 1; r += 1) {
+              for (let i = 0; i < n / 2; i += 1) {
+                const a = ids[i];
+                const b = ids[n - 1 - i];
+                if (a && b) {
+                  stState.seq += 1;
+                  category.matches.push({
+                    id: `st_match_${stState.seq}`,
+                    stageType: "GROUP",
+                    roundNumber: r,
+                    matchOrder: matchOrd++,
+                    groupId: g.id,
+                    player1Id: a,
+                    player2Id: b,
+                    winnerId: null,
+                    bestOfSets: groupBestOf,
+                    player1SetsWon: 0,
+                    player2SetsWon: 0,
+                    setScores: [],
+                    status: "PENDING",
+                    nextMatchId: null,
+                    nextMatchSlot: null,
+                    loserNextMatchId: null,
+                    loserNextMatchSlot: null,
+                    scoreboardSessionId: null
+                  });
+                }
+              }
+              const fixed = ids[0];
+              const rest = [ids[n - 1], ...ids.slice(1, n - 1)];
+              ids.splice(0, n, fixed, ...rest);
+            }
+          }
+          category.engineStatus = "GROUPS_IN_PROGRESS";
+        }
+        tournament.status = "IN_PROGRESS";
+        sendJson(res, 200, buildStandaloneBracketPayload());
+        return;
+      }
+
+      if (
+        req.method === "PATCH" &&
+        parts.length === 7 &&
+        parts[4] === "groups" &&
+        parts[6] === "tiebreak"
+      ) {
+        const groupId = parts[5];
+        const body = await readBody(req);
+        (body.orderedParticipantIds ?? []).forEach((pid, idx) => {
+          const part = category.participants.find((p) => p.id === pid && p.groupId === groupId);
+          if (part) part.manualTiebreakOrder = idx + 1;
+        });
+        sendJson(res, 200, buildStandaloneBracketPayload());
+        return;
+      }
+
+      if (req.method === "POST" && parts.length === 5 && parts[4] === "advance-knockout") {
+        const virtualLeague = createVirtualLeagueForStandalone(category);
+        const advPerGroup = category.advancingPerGroup ?? 2;
+        const sortedGroups = category.groups.slice().sort((a, b) => a.displayOrder - b.displayOrder);
+        const perGroupQualifiers = sortedGroups.map((g) => {
+          const gParts = category.participants.filter((p) => p.groupId === g.id);
+          const gMatches = category.matches.filter(
+            (m) => m.stageType === "GROUP" && m.groupId === g.id
+          );
+          return computeMockGroupStandings(
+            virtualLeague,
+            category.id,
+            gParts,
+            gMatches,
+            advPerGroup
+          ).slice(0, advPerGroup);
+        });
+        const pairs = [];
+        if (perGroupQualifiers.length === 1) {
+          const q = perGroupQualifiers[0].map((r) => r.participantId);
+          for (let i = 0; i < Math.floor(q.length / 2); i += 1) {
+            pairs.push(q[i], q[q.length - 1 - i]);
+          }
+        } else {
+          for (let g = 0; g < perGroupQualifiers.length; g += 2) {
+            const gA = perGroupQualifiers[g] ?? [];
+            const gB = perGroupQualifiers[g + 1] ?? [];
+            if (gB.length >= 2 && gA.length >= 2) {
+              pairs.push(gA[0].participantId, gB[1].participantId);
+              pairs.push(gB[0].participantId, gA[1].participantId);
+            } else {
+              for (const r of gA) pairs.push(r.participantId);
+              for (const r of gB) pairs.push(r.participantId);
+            }
+          }
+        }
+        let size = 2;
+        while (size < pairs.length) size *= 2;
+        while (pairs.length < size) pairs.push(null);
+        category.matches = category.matches.filter((m) => m.stageType === "GROUP");
+        category.matches.push(...buildMockKnockoutMatches(stState, category, pairs));
+        category.engineStatus = "KNOCKOUT_IN_PROGRESS";
+        sendJson(res, 200, buildStandaloneBracketPayload());
+        return;
+      }
+
+      const applyStandaloneScoreUpdate = (match, updatePayload) => {
+        const nextStatus = updatePayload.status;
+        const setScores =
+          updatePayload.setScores !== undefined
+            ? Array.isArray(updatePayload.setScores)
+              ? updatePayload.setScores
+              : []
+            : nextStatus === "IN_PROGRESS"
+              ? (match.setScores ?? [])
+              : [];
+        let p1Sets =
+          updatePayload.player1SetsWon ??
+          (nextStatus === "IN_PROGRESS" ? (match.player1SetsWon ?? 0) : 0);
+        let p2Sets =
+          updatePayload.player2SetsWon ??
+          (nextStatus === "IN_PROGRESS" ? (match.player2SetsWon ?? 0) : 0);
+        if (setScores.length > 0) {
+          p1Sets = setScores.filter((s) => s.p1 > s.p2).length;
+          p2Sets = setScores.filter((s) => s.p2 > s.p1).length;
+        }
+        let nextWinnerId = updatePayload.winnerId ?? null;
+        if (nextStatus === "COMPLETED" && !nextWinnerId) {
+          nextWinnerId = p1Sets > p2Sets ? match.player1Id : match.player2Id;
+        }
+        if (match.stageType === "KNOCKOUT" && match.winnerId !== nextWinnerId) {
+          const downstream = collectMockDownstreamMatchIds(category.matches, match.id);
+          if (downstream.startedMatchIds.length > 0 && !updatePayload.resetDownstream) {
+            return { conflictIds: downstream.startedMatchIds };
+          }
+          const byId = new Map(category.matches.map((m) => [m.id, m]));
+          for (const did of downstream.affectedMatchIds) {
+            const dm = byId.get(did);
+            if (!dm) continue;
+            dm.status = "PENDING";
+            dm.winnerId = null;
+            dm.player1SetsWon = 0;
+            dm.player2SetsWon = 0;
+            dm.setScores = [];
+            dm.scoreboardSessionId = null;
+            if (dm.id !== match.nextMatchId && dm.id !== match.loserNextMatchId) {
+              dm.player1Id = null;
+              dm.player2Id = null;
+            }
+          }
+        }
+        match.status = nextStatus;
+        match.winnerId = nextWinnerId;
+        match.player1SetsWon = p1Sets;
+        match.player2SetsWon = p2Sets;
+        match.setScores = setScores;
+        if (updatePayload.tableNumber !== undefined) {
+          match.tableNumber = updatePayload.tableNumber ? String(updatePayload.tableNumber).trim() || null : null;
+        }
+        if (updatePayload.matchTime !== undefined) {
+          match.matchTime = updatePayload.matchTime ? String(updatePayload.matchTime).trim() || null : null;
+        }
+        if (match.stageType === "KNOCKOUT") {
+          const byId = new Map(category.matches.map((m) => [m.id, m]));
+          if (match.nextMatchId && byId.has(match.nextMatchId)) {
+            const nm = byId.get(match.nextMatchId);
+            if (match.nextMatchSlot === 1) nm.player1Id = nextWinnerId;
+            else nm.player2Id = nextWinnerId;
+          }
+          if (match.loserNextMatchId && byId.has(match.loserNextMatchId)) {
+            const lm = byId.get(match.loserNextMatchId);
+            const loserId =
+              nextWinnerId && match.player1Id && match.player2Id
+                ? nextWinnerId === match.player1Id
+                  ? match.player2Id
+                  : match.player1Id
+                : null;
+            if (match.loserNextMatchSlot === 1) lm.player1Id = loserId;
+            else lm.player2Id = loserId;
+          }
+        }
+        const ko = category.matches.filter((m) => m.stageType !== "GROUP");
+        const grp = category.matches.filter((m) => m.stageType === "GROUP");
+        if (
+          (ko.length > 0 &&
+            ko.every((m) => m.status === "COMPLETED" || m.status === "WALKOVER" || m.status === "BYE")) ||
+          (category.format === "ROUND_ROBIN_ONLY" &&
+            grp.length > 0 &&
+            grp.every((m) => m.status === "COMPLETED" || m.status === "WALKOVER"))
+        ) {
+          category.engineStatus = "COMPLETED";
+        }
+        return { conflictIds: null };
+      };
+
+      if (req.method === "PATCH" && parts.length === 6 && parts[4] === "matches") {
+        const match = category.matches.find((m) => m.id === parts[5]);
+        if (!match) {
+          sendJson(res, 404, { error: { code: "TOURNAMENT_RESOURCE_NOT_FOUND" } });
+          return;
+        }
+        const body = await readBody(req);
+        const resUpdate = applyStandaloneScoreUpdate(match, body);
+        if (resUpdate.conflictIds) {
+          sendJson(res, 409, {
+            error: {
+              code: "BRACKET_DOWNSTREAM_MATCH_STARTED",
+              details: { affectedMatchIds: resUpdate.conflictIds }
+            }
+          });
+          return;
+        }
+        sendJson(res, 200, buildStandaloneBracketPayload());
+        return;
+      }
+
+      if (
+        req.method === "POST" &&
+        parts.length === 7 &&
+        parts[4] === "matches" &&
+        parts[6] === "scoreboard"
+      ) {
+        const match = category.matches.find((m) => m.id === parts[5]);
+        if (!match) {
+          sendJson(res, 404, { error: { code: "TOURNAMENT_RESOURCE_NOT_FOUND" } });
+          return;
+        }
+        const body = await readBody(req);
+        match.scoreboardSessionId = body.scoreboardSessionId;
+        if (match.status === "PENDING") match.status = "IN_PROGRESS";
+        sendJson(res, 200, buildStandaloneBracketPayload());
+        return;
+      }
+
+      if (
+        req.method === "POST" &&
+        parts.length === 7 &&
+        parts[4] === "matches" &&
+        parts[6] === "sync-scoreboard"
+      ) {
+        const match = category.matches.find((m) => m.id === parts[5]);
+        if (!match || !match.scoreboardSessionId) {
+          sendJson(res, 404, { error: { code: "TOURNAMENT_RESOURCE_NOT_FOUND" } });
+          return;
+        }
+        const finished = scoreboardFinishedBySession.get(match.scoreboardSessionId);
+        if (!finished || !Array.isArray(finished.games) || finished.games.length === 0) {
+          sendJson(res, 409, { error: { code: "SCOREBOARD_MATCH_NOT_FINISHED" } });
+          return;
+        }
+        const body = await readBody(req).catch(() => ({}));
+        const setScores = finished.games.map((g) => ({
+          p1: g.team1Points ?? g.pointsA ?? 0,
+          p2: g.team2Points ?? g.pointsB ?? 0
+        }));
+        const resUpdate = applyStandaloneScoreUpdate(match, {
+          status: "COMPLETED",
+          setScores,
+          resetDownstream: Boolean(body?.resetDownstream)
+        });
+        if (resUpdate.conflictIds) {
+          sendJson(res, 409, {
+            error: {
+              code: "BRACKET_DOWNSTREAM_MATCH_STARTED",
+              details: { affectedMatchIds: resUpdate.conflictIds }
+            }
+          });
+          return;
+        }
+        sendJson(res, 200, buildStandaloneBracketPayload());
+        return;
+      }
+
+      if (req.method === "POST" && parts.length === 5 && parts[4] === "complete") {
+        const payload = buildStandaloneBracketPayload();
+        const now = new Date().toISOString();
+        category.participants.forEach((p) => {
+          const found = payload.placementPreview.find(
+            (item) => item.leaguePlayerId === p.leaguePlayerId
+          );
+          if (found) p.finalPlacement = found.placement;
+        });
+        category.publishedAt = now;
+        category.engineStatus = "COMPLETED";
+        tournament.status = "COMPLETED";
+        sendJson(res, 200, buildStandaloneBracketPayload());
         return;
       }
     }

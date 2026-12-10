@@ -1,0 +1,279 @@
+import { expect, test } from "@playwright/test";
+
+const MOCK_API_BASE = "http://127.0.0.1:4344/api/v1";
+
+test.describe.serial("Standalone Tournaments Explorer, Full CRUD & Bracket Engine", () => {
+  test.beforeEach(() => {
+    test.setTimeout(120_000);
+  });
+
+  test("creates standalone tournament (100 coins), manages categories, plays groups+knockout+live scoreboard+podium, and deletes with confirmation", async ({
+    page,
+    request
+  }) => {
+    await request.post(`${MOCK_API_BASE}/e2e/tournaments/reset`, {
+      data: { walletBalance: 1000 }
+    });
+    await request.post(`${MOCK_API_BASE}/e2e/scoreboard/reset`);
+
+    // 1. Open /tournaments & verify seeded public tournament
+    await page.goto("/en/tournaments");
+    await expect(
+      page.getByTestId("tournament-card-st_copa_sp")
+    ).toBeVisible();
+
+    // 2. Create standalone tournament (100 coins -> 900 remaining)
+    await page.getByTestId("toggle-create-tournament-btn").click();
+    await page
+      .getByTestId("create-tournament-name-input")
+      .fill("Torneio Verão 2026");
+    await page
+      .getByTestId("create-tournament-cat-name-input")
+      .fill("Aberto Masculino");
+    await page
+      .getByTestId("create-tournament-cat-code-input")
+      .fill("ABERTO_M");
+    await page
+      .getByTestId("create-tournament-cat-format-select")
+      .selectOption("SINGLES");
+    await page.getByTestId("create-tournament-submit-btn").click();
+
+    await expect(page.getByTestId("tournament-created-banner")).toBeVisible();
+    const balRes = await request.get(`${MOCK_API_BASE}/wallet/balance`);
+    expect((await balRes.json()).balance).toBe(900);
+
+    await page.getByTestId("open-created-tournament-link").click();
+    await expect(page.getByTestId("tournament-detail-title")).toContainText(
+      "Torneio Verão 2026",
+      { timeout: 20_000 }
+    );
+
+    const createdUrl = page.url();
+
+    // 3. Test back-to-tournaments link & return
+    await page.getByTestId("back-to-tournaments-link").click();
+    await expect(page).toHaveURL(/\/en\/tournaments$/, { timeout: 20_000 });
+    await page.goto(createdUrl);
+
+    // 4. Inline Edit Tournament
+    await page.getByTestId("edit-tournament-toggle-btn").click();
+    await page
+      .getByTestId("edit-tournament-name-input")
+      .fill("Torneio Verão Atualizado");
+    await page.getByTestId("edit-tournament-save-btn").click();
+    await expect(page.getByTestId("tournament-detail-title")).toContainText(
+      "Torneio Verão Atualizado"
+    );
+
+    // 5. Categories CRUD (Add -> Edit -> Delete with confirmation)
+    await page.getByTestId("new-category-name-input").fill("Feminino");
+    await page.getByTestId("new-category-code-input").fill("FEM");
+    await page.getByTestId("add-category-btn").click();
+
+    const catsPanel = page.getByTestId("tournament-categories-panel");
+    await expect(catsPanel).toContainText("Feminino");
+    const femRow = catsPanel
+      .locator('[data-testid^="standalone-category-row-"]')
+      .filter({ hasText: "Feminino" })
+      .first();
+    const femId = (await femRow.getAttribute("data-testid"))!.replace(
+      "standalone-category-row-",
+      ""
+    );
+
+    await page.getByTestId(`edit-standalone-category-btn-${femId}`).click();
+    await page
+      .getByTestId(`edit-standalone-category-name-input-${femId}`)
+      .fill("Feminino Absoluto");
+    await page.getByTestId(`save-standalone-category-btn-${femId}`).click();
+    await expect(catsPanel).toContainText("Feminino Absoluto");
+
+    await page.getByTestId(`delete-standalone-category-btn-${femId}`).click();
+    await expect(page.getByTestId("confirm-delete-modal")).toBeVisible();
+    await page.getByTestId("confirm-delete-confirm-btn").click();
+    await expect(
+      page.getByTestId(`standalone-category-row-${femId}`)
+    ).toHaveCount(0);
+
+    // 6. Configure Groups + Knockout on primary category & add 6 ad-hoc guest players
+    await expect(page.getByTestId("standalone-setup-wizard")).toBeVisible();
+    await page
+      .getByTestId("standalone-format-select")
+      .selectOption("GROUPS_AND_KNOCKOUT");
+    await page.getByTestId("standalone-players-per-group-input").fill("3");
+    await page.getByTestId("standalone-advancing-per-group-input").fill("2");
+    await page.getByTestId("standalone-third-place-checkbox").check();
+
+    const guests = [
+      { name: "Alice", seed: "1" },
+      { name: "Bruno", seed: "2" },
+      { name: "Carla", seed: "" },
+      { name: "Diego", seed: "" },
+      { name: "Eduardo", seed: "" },
+      { name: "Fernanda", seed: "" }
+    ];
+    for (const g of guests) {
+      await page.getByTestId("standalone-add-name-input").fill(g.name);
+      await page.getByTestId("standalone-add-seed-input").fill(g.seed);
+      await page.getByTestId("standalone-add-participant-btn").click();
+    }
+
+    await expect(page.getByTestId("tournament-category-select")).toBeVisible();
+    await expect(page.getByTestId("tournament-athlete-search-input")).toBeVisible();
+
+    await page.getByTestId("standalone-generate-draw-btn").click();
+    await expect(page.getByTestId("tournament-groups-section")).toBeVisible();
+
+    // Projected Knockout Bracket is immediately visible with 1st/2nd Group placeholders
+    await page.getByTestId("bracket-subtab-knockout").click();
+    await expect(page.getByTestId("tournament-bracket-tree")).toBeVisible();
+    await expect(page.getByTestId("knockout-projected-banner")).toBeVisible();
+    await expect(page.getByTestId("tournament-bracket-tree")).toContainText("1st Group A");
+    await expect(page.getByTestId("tournament-bracket-tree")).toContainText("2nd Group B");
+    await page.getByTestId("bracket-subtab-groups").click();
+
+    // Group matches start collapsed by default
+    const groupCards = page
+      .getByTestId("tournament-groups-section")
+      .locator('[data-testid^="bracket-match-card-"]');
+    await expect(groupCards).toHaveCount(0);
+
+    // Check Competitors tab + Athlete Search
+    await page.getByTestId("bracket-subtab-competitors").click();
+    await expect(page.getByTestId("tournament-competitors-section")).toBeVisible();
+    await page.getByTestId("tournament-athlete-search-input").fill("Alice");
+    await expect(page.getByTestId("competitors-count-badge")).toContainText("Showing 1 of 6");
+    await page.getByTestId("tournament-athlete-search-input").fill("");
+    await expect(page.getByTestId("competitors-count-badge")).toContainText("6 competitors");
+    await page.getByTestId("bracket-subtab-groups").click();
+
+    // Regenerate groups works while no games are recorded
+    await expect(page.getByTestId("regenerate-groups-btn")).toBeEnabled();
+    await page.getByTestId("regenerate-groups-btn").click();
+    await expect(page.getByTestId("tournament-groups-section")).toBeVisible();
+
+    // Expand collapsible group matches
+    const toggleButtons = page
+      .getByTestId("tournament-groups-section")
+      .locator('[data-testid^="toggle-group-matches-"]');
+    const toggleCount = await toggleButtons.count();
+    for (let tIdx = 0; tIdx < toggleCount; tIdx += 1) {
+      await toggleButtons.nth(tIdx).click();
+    }
+
+    // 7. Set optional tableNumber & matchTime on first match, then score all 6 group matches
+    expect(await groupCards.count()).toBe(6);
+
+    await groupCards.nth(0).click();
+    await expect(page.getByTestId("match-score-modal")).toBeVisible();
+    await page.getByTestId("match-table-number-input").fill("3");
+    await page.getByTestId("match-time-input").fill("14:30");
+    await page.getByTestId("save-match-schedule-btn").click();
+    await expect(page.getByTestId("match-score-modal")).toHaveCount(0);
+    await expect(groupCards.nth(0)).toContainText("Table 3");
+    await expect(groupCards.nth(0)).toContainText("14:30");
+
+    for (let i = 0; i < 6; i += 1) {
+      await groupCards.nth(i).click();
+      await expect(page.getByTestId("match-score-modal")).toBeVisible();
+      await page.getByTestId("quick-win-p1-btn").click();
+      await page.getByTestId("save-match-score-btn").click();
+      await expect(page.getByTestId("match-score-modal")).toHaveCount(0);
+    }
+
+    await expect(page.getByTestId("regenerate-groups-btn")).toBeDisabled();
+
+    const groupContainers = page
+      .getByTestId("tournament-groups-section")
+      .locator('[data-testid^="bracket-group-card-"]');
+    const groupContainerCount = await groupContainers.count();
+    for (let gIdx = 0; gIdx < groupContainerCount; gIdx += 1) {
+      await expect(groupContainers.nth(gIdx)).toHaveAttribute("data-completed", "true");
+    }
+
+    // 8. Advance to Knockout Crossover + 3rd Place
+    await expect(page.getByTestId("advance-knockout-btn")).toBeVisible();
+    await page.getByTestId("advance-knockout-btn").click();
+    await expect(page.getByTestId("tournament-bracket-tree")).toBeVisible();
+    await expect(page.getByTestId("knockout-projected-banner")).toHaveCount(0);
+    await expect(page.getByTestId("bracket-third-place-section")).toBeVisible();
+
+    const koSection = page.getByTestId("tournament-bracket-tree");
+    const sf1Card = koSection
+      .locator('[data-testid^="bracket-match-card-"]')
+      .nth(0);
+    const sf2Card = koSection
+      .locator('[data-testid^="bracket-match-card-"]')
+      .nth(1);
+    const finalCard = koSection
+      .locator('[data-testid^="bracket-match-card-"]')
+      .nth(2);
+    const thirdPlaceCard = page
+      .getByTestId("bracket-third-place-section")
+      .locator('[data-testid^="bracket-match-card-"]')
+      .first();
+
+    // 9. Live Scoreboard launch + finish + sync on SF2
+    await sf2Card.click();
+    await page.getByTestId("launch-scoreboard-btn").click();
+    await expect(page.getByTestId("open-live-scoreboard-link")).toBeVisible();
+    const liveHref = await page
+      .getByTestId("open-live-scoreboard-link")
+      .getAttribute("href");
+    const sessionId = decodeURIComponent(liveHref!.split("/").pop()!);
+
+    for (let pt = 0; pt < 33; pt += 1) {
+      await request.post(
+        `${MOCK_API_BASE}/scoreboard/sessions/${encodeURIComponent(sessionId)}/points`,
+        { data: { scoringSide: "A", pointsDelta: 1 } }
+      );
+    }
+    await request.post(
+      `${MOCK_API_BASE}/scoreboard/sessions/${encodeURIComponent(sessionId)}/finish`,
+      { data: {} }
+    );
+
+    await page.getByTestId("sync-scoreboard-btn").click();
+    await expect(page.getByTestId("match-score-modal")).toHaveCount(0);
+
+    // 10. Complete SF1, Final, 3rd place, then test downstream 409 guard & reset
+    for (const card of [sf1Card, finalCard, thirdPlaceCard]) {
+      await card.click();
+      await page.getByTestId("quick-win-p1-btn").click();
+      await page.getByTestId("save-match-score-btn").click();
+      await expect(page.getByTestId("match-score-modal")).toHaveCount(0);
+    }
+
+    await sf1Card.click();
+    await page.getByTestId("quick-win-p2-btn").click();
+    await page.getByTestId("save-match-score-btn").click();
+    await expect(page.getByTestId("downstream-guard-alert")).toBeVisible();
+    await page.getByTestId("confirm-reset-downstream-btn").click();
+    await expect(page.getByTestId("match-score-modal")).toHaveCount(0);
+
+    for (const card of [finalCard, thirdPlaceCard]) {
+      await card.click();
+      await page.getByTestId("quick-win-p1-btn").click();
+      await page.getByTestId("save-match-score-btn").click();
+      await expect(page.getByTestId("match-score-modal")).toHaveCount(0);
+    }
+
+    // 11. Complete Tournament & verify Podium
+    await expect(page.getByTestId("complete-standalone-banner")).toBeVisible();
+    await page.getByTestId("complete-standalone-btn").click();
+    await expect(page.getByTestId("standalone-completed-badge")).toBeVisible();
+    await expect(page.getByTestId("standalone-podium-section")).toBeVisible();
+    await expect(page.getByTestId("standalone-podium-row-1")).toBeVisible();
+    await expect(page.getByTestId("standalone-podium-row-2")).toBeVisible();
+    await expect(page.getByTestId("standalone-podium-row-3")).toBeVisible();
+
+    // 12. Delete Standalone Tournament with confirmation modal
+    await page.getByTestId("delete-tournament-btn").click();
+    await expect(page.getByTestId("confirm-delete-modal")).toBeVisible();
+    await expect(page.getByTestId("confirm-delete-target-name")).toContainText(
+      "Torneio Verão Atualizado"
+    );
+    await page.getByTestId("confirm-delete-confirm-btn").click();
+    await expect(page).toHaveURL(/\/en\/tournaments$/, { timeout: 20_000 });
+  });
+});
