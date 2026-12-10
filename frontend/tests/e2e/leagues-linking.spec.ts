@@ -37,14 +37,17 @@ test.describe.serial("Leagues & Tournaments Part 2 — Profile Linking & Invitat
       page.getByTestId("roster-linked-username-lp_rafael")
     ).toContainText("@e2e_player");
 
-    // Invited user opens /app dashboard -> sees banner and accepts
+    // Invited user opens /app dashboard -> sees unread badge on notification bell, opens popover and accepts
     await page.goto("/en/app");
-    const banner = page.getByTestId("league-invites-banner");
-    await expect(banner).toBeVisible();
-    await expect(banner).toContainText("Rafael Mendes");
+    await expect(page.getByTestId("notification-unread-badge")).toHaveText("1");
+    await page.getByTestId("notification-bell-trigger").click();
+    const popover = page.getByTestId("notification-popover");
+    await expect(popover).toBeVisible();
+    await expect(popover).toContainText("Rafael Mendes");
 
-    await banner.locator('[data-testid^="accept-invite-btn-"]').first().click();
-    await expect(page.getByTestId("league-invite-feedback")).toBeVisible();
+    await popover.locator('[data-testid^="notification-accept-"]').first().click();
+    await expect(popover.getByTestId("notification-feedback")).toBeVisible();
+    await expect(page.getByTestId("notification-unread-badge")).toHaveCount(0);
 
     // Visit /profiles/e2e_player -> Verified Leagues & Rankings section shows singles + doubles cards & podiums
     await page.goto("/en/profiles/e2e_player");
@@ -85,10 +88,12 @@ test.describe.serial("Leagues & Tournaments Part 2 — Profile Linking & Invitat
     );
 
     await page.goto("/en/profiles/me");
-    const meBanner = page.getByTestId("league-invites-banner");
-    await expect(meBanner).toBeVisible();
-    await meBanner.locator('[data-testid^="accept-invite-btn-"]').first().click();
-    await expect(page.getByTestId("league-invite-feedback")).toBeVisible();
+    await expect(page.getByTestId("notification-unread-badge")).toHaveText("1");
+    await page.getByTestId("notification-bell-trigger").click();
+    const mePopover = page.getByTestId("notification-popover");
+    await expect(mePopover).toBeVisible();
+    await mePopover.locator('[data-testid^="notification-accept-"]').first().click();
+    await expect(mePopover.getByTestId("notification-feedback")).toBeVisible();
 
     // Back in Setup: inviting already-linked @e2e_player on lp_lucas triggers 409 + Prepare Merge button
     await page.goto("/en/leagues/liga-nipo-brasileira");
@@ -118,12 +123,12 @@ test.describe.serial("Leagues & Tournaments Part 2 — Profile Linking & Invitat
       "Invite Pending"
     );
 
-    // Decline invite on /app -> disappears cleanly without erasing standings
-    await page.goto("/en/app");
-    const declineBanner = page.getByTestId("league-invites-banner");
-    await expect(declineBanner).toContainText("Camila Ferreira");
-    await declineBanner.locator('[data-testid^="decline-invite-btn-"]').first().click();
-    await expect(page.getByTestId("league-invite-feedback")).toBeVisible();
+    // Decline invite via /notifications inbox -> disappears cleanly without erasing standings
+    await page.goto("/en/notifications");
+    const inbox = page.getByTestId("notifications-inbox");
+    await expect(inbox).toContainText("Camila Ferreira");
+    await inbox.locator('[data-testid^="notification-decline-"]').first().click();
+    await expect(inbox.getByTestId("notification-feedback")).toBeVisible();
 
     await page.goto("/en/leagues/liga-nipo-brasileira");
     await expect(page.getByTestId("standings-row-lp_lucas")).toContainText("Lucas Sato");

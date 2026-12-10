@@ -1060,6 +1060,89 @@ const createDefaultMockEvents = () => {
 eventsList.push(...createDefaultMockEvents());
 const supportTickets = [];
 const adminAuditLogs = [];
+const notificationsList = [];
+let notificationSeq = 0;
+
+const buildMockNotificationActor = (actorUserId) => {
+  if (!actorUserId) return null;
+  for (const profile of profiles.values()) {
+    if (profile.userId === actorUserId) {
+      return {
+        id: actorUserId,
+        fullName: profile.fullName ?? null,
+        username: profile.username ?? null,
+        avatarUrl: profile.avatarUrl ?? null
+      };
+    }
+  }
+  return {
+    id: actorUserId,
+    fullName: "Club Player",
+    username: null,
+    avatarUrl: null
+  };
+};
+
+const emitMockNotification = (input) => {
+  if (!input.userId || (input.actorUserId && input.actorUserId === input.userId)) {
+    return null;
+  }
+  const now = new Date().toISOString();
+  if (input.dedupeKey) {
+    const existing = notificationsList.find(
+      (n) => n.userId === input.userId && n.dedupeKey === input.dedupeKey
+    );
+    if (existing) {
+      existing.actorUserId = input.actorUserId ?? null;
+      existing.actor = buildMockNotificationActor(input.actorUserId ?? null);
+      existing.type = input.type;
+      existing.actionStatus = input.actionStatus ?? "NONE";
+      existing.entityType = input.entityType ?? null;
+      existing.entityId = input.entityId ?? null;
+      existing.payload = input.payload ?? {};
+      existing.readAt = null;
+      existing.actedAt = null;
+      existing.updatedAt = now;
+      return existing;
+    }
+  }
+  notificationSeq += 1;
+  const created = {
+    id: `notif_e2e_${notificationSeq}`,
+    userId: input.userId,
+    actorUserId: input.actorUserId ?? null,
+    actor: buildMockNotificationActor(input.actorUserId ?? null),
+    type: input.type,
+    actionStatus: input.actionStatus ?? "NONE",
+    entityType: input.entityType ?? null,
+    entityId: input.entityId ?? null,
+    dedupeKey: input.dedupeKey ?? null,
+    payload: input.payload ?? {},
+    readAt: null,
+    actedAt: null,
+    createdAt: now,
+    updatedAt: now
+  };
+  notificationsList.unshift(created);
+  return created;
+};
+
+const resolveMockNotificationsByEntity = (entityType, entityId, actionStatus, userId = null) => {
+  const now = new Date().toISOString();
+  for (const n of notificationsList) {
+    if (
+      n.entityType === entityType &&
+      n.entityId === entityId &&
+      n.actionStatus === "PENDING" &&
+      (!userId || n.userId === userId)
+    ) {
+      n.actionStatus = actionStatus;
+      n.actedAt = now;
+      n.readAt = n.readAt ?? now;
+      n.updatedAt = now;
+    }
+  }
+};
 const scoreboardRooms = new Map();
 const scoreboardHistory = [];
 const scoreboardFinishedBySession = new Map();
@@ -1445,24 +1528,58 @@ const server = http.createServer(async (req, res) => {
     }
     const existing = club.members.find((m) => m.userId === activeE2eUserId);
     const now = new Date().toISOString();
+    let requestedMember;
     if (existing) {
       existing.status = "REQUESTED";
       existing.updatedAt = now;
-      sendJson(res, 200, existing);
-      return;
+      requestedMember = existing;
+    } else {
+      requestedMember = {
+        id: `member_${club.members.length + 1}`,
+        clubId,
+        userId: activeE2eUserId,
+        role: "MEMBER",
+        status: "REQUESTED",
+        joinedAt: null,
+        createdAt: now,
+        updatedAt: now
+      };
+      club.members.push(requestedMember);
     }
-    const member = {
-      id: `member_${club.members.length + 1}`,
-      clubId,
-      userId: activeE2eUserId,
-      role: "MEMBER",
-      status: "REQUESTED",
-      joinedAt: null,
-      createdAt: now,
-      updatedAt: now
-    };
-    club.members.push(member);
-    sendJson(res, 200, member);
+
+    const reqProfile = Array.from(profiles.values()).find(
+      (p) => p.userId === activeE2eUserId
+    );
+    const managerIds = Array.from(
+      new Set([
+        club.ownerId,
+        ...club.members
+          .filter((m) => m.status === "ACTIVE" && (m.role === "OWNER" || m.role === "ADMIN"))
+          .map((m) => m.userId)
+      ])
+    ).filter((id) => id !== activeE2eUserId);
+
+    for (const managerId of managerIds) {
+      emitMockNotification({
+        userId: managerId,
+        actorUserId: activeE2eUserId,
+        type: "CLUB_JOIN_REQUEST",
+        actionStatus: "PENDING",
+        entityType: "CLUB_MEMBER",
+        entityId: `${club.id}:${activeE2eUserId}`,
+        dedupeKey: `club_join_req:${club.id}:${activeE2eUserId}`,
+        payload: {
+          clubId: club.id,
+          clubSlug: club.slug,
+          clubName: club.name,
+          requesterUserId: activeE2eUserId,
+          requesterName: reqProfile?.fullName ?? reqProfile?.username ?? activeE2eUserId,
+          requesterUsername: reqProfile?.username ?? null
+        }
+      });
+    }
+
+    sendJson(res, 200, requestedMember);
     return;
   }
 
@@ -1484,6 +1601,7 @@ const server = http.createServer(async (req, res) => {
       sendJson(res, 404, { error: { code: "CLUB_MEMBER_NOT_FOUND" } });
       return;
     }
+    const wasRequested = member.status === "REQUESTED";
     const body = await readBody(req);
     const now = new Date().toISOString();
     if (body.action === "ACCEPT") {
@@ -1495,6 +1613,28 @@ const server = http.createServer(async (req, res) => {
     if (body.role) member.role = body.role;
     if (body.status) member.status = body.status;
     member.updatedAt = now;
+
+    if (wasRequested && (member.status === "ACTIVE" || member.status === "REMOVED")) {
+      resolveMockNotificationsByEntity(
+        "CLUB_MEMBER",
+        `${club.id}:${targetUserId}`,
+        member.status === "ACTIVE" ? "ACCEPTED" : "DECLINED"
+      );
+      emitMockNotification({
+        userId: targetUserId,
+        actorUserId: activeE2eUserId,
+        type: member.status === "ACTIVE" ? "CLUB_JOIN_APPROVED" : "CLUB_JOIN_REJECTED",
+        actionStatus: "NONE",
+        entityType: "CLUB",
+        entityId: club.id,
+        payload: {
+          clubId: club.id,
+          clubSlug: club.slug,
+          clubName: club.name
+        }
+      });
+    }
+
     sendJson(res, 200, member);
     return;
   }
@@ -2177,6 +2317,7 @@ const server = http.createServer(async (req, res) => {
     activeE2eSignedIn = true;
     supportTickets.length = 0;
     adminAuditLogs.length = 0;
+    notificationsList.length = 0;
     const modClub = clubsList.find((club) => club.id === "club_mod_e2e_1");
     if (modClub) {
       modClub.status = "ACTIVE";
@@ -3142,9 +3283,145 @@ function hydrateMockBracketResponse(league, stage, category, entry) {
   };
 }
 
+  if (req.method === "POST" && url.pathname === "/api/v1/e2e/notifications/reset") {
+    const body = await readBody(req).catch(() => ({}));
+    notificationsList.length = 0;
+    notificationSeq = 0;
+    activeE2eUserId = typeof body.userId === "string" ? body.userId : "user_e2e_1";
+    activeE2eRole = "USER";
+    activeE2eSignedIn = true;
+    sendJson(res, 200, { reset: true });
+    return;
+  }
+
+  if (req.method === "POST" && url.pathname === "/api/v1/e2e/notifications/seed") {
+    const body = await readBody(req).catch(() => ({}));
+    const items = Array.isArray(body.items) ? body.items : [body];
+    const created = [];
+    for (const item of items) {
+      if (item && item.type === "CLUB_JOIN_REQUEST" && item.payload?.clubId && item.payload?.requesterUserId) {
+        const club = clubsList.find((c) => c.id === item.payload.clubId);
+        if (club) {
+          const reqUserId = String(item.payload.requesterUserId);
+          const existingMember = club.members.find((m) => m.userId === reqUserId);
+          const now = new Date().toISOString();
+          if (existingMember) {
+            existingMember.status = "REQUESTED";
+            existingMember.updatedAt = now;
+          } else {
+            club.members.push({
+              id: `member_${club.members.length + 1}`,
+              clubId: club.id,
+              userId: reqUserId,
+              role: "MEMBER",
+              status: "REQUESTED",
+              joinedAt: null,
+              createdAt: now,
+              updatedAt: now
+            });
+          }
+        }
+      }
+      const n = emitMockNotification({
+        userId: item.userId ?? activeE2eUserId,
+        actorUserId: item.actorUserId ?? null,
+        type: item.type ?? "NEW_FOLLOWER",
+        actionStatus: item.actionStatus ?? "NONE",
+        entityType: item.entityType ?? null,
+        entityId: item.entityId ?? null,
+        dedupeKey: item.dedupeKey ?? null,
+        payload: item.payload ?? {}
+      });
+      if (n) created.push(n);
+    }
+    sendJson(res, 201, { items: created });
+    return;
+  }
+
+  if (url.pathname === "/api/v1/notifications" || url.pathname.startsWith("/api/v1/notifications/")) {
+    if (!activeE2eSignedIn) {
+      sendJson(res, 401, { error: { code: "AUTHENTICATION_REQUIRED" } });
+      return;
+    }
+    const subPath = url.pathname.replace(/^\/api\/v1\/notifications\/?/, "");
+
+    if (req.method === "GET" && subPath === "") {
+      const unreadOnly = url.searchParams.get("unreadOnly") === "true";
+      const page = Math.max(1, Number(url.searchParams.get("page") ?? "1") || 1);
+      const limit = Math.min(50, Math.max(1, Number(url.searchParams.get("limit") ?? "20") || 20));
+      const userItems = notificationsList
+        .filter((n) => n.userId === activeE2eUserId)
+        .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+      const unreadCount = userItems.filter((n) => n.readAt === null).length;
+      const filtered = unreadOnly ? userItems.filter((n) => n.readAt === null) : userItems;
+      const start = (page - 1) * limit;
+      sendJson(res, 200, {
+        items: filtered.slice(start, start + limit),
+        unreadCount,
+        page,
+        limit,
+        total: filtered.length
+      });
+      return;
+    }
+
+    if (req.method === "GET" && subPath === "unread-count") {
+      const unreadCount = notificationsList.filter(
+        (n) => n.userId === activeE2eUserId && n.readAt === null
+      ).length;
+      sendJson(res, 200, { unreadCount });
+      return;
+    }
+
+    if (req.method === "POST" && subPath === "read-all") {
+      const now = new Date().toISOString();
+      let updatedCount = 0;
+      for (const n of notificationsList) {
+        if (n.userId === activeE2eUserId && n.readAt === null) {
+          n.readAt = now;
+          n.updatedAt = now;
+          updatedCount += 1;
+        }
+      }
+      sendJson(res, 200, { updatedCount });
+      return;
+    }
+
+    const readMatch = subPath.match(/^([^/]+)\/read$/);
+    if (req.method === "PATCH" && readMatch) {
+      const id = decodeURIComponent(readMatch[1]);
+      const item = notificationsList.find((n) => n.id === id && n.userId === activeE2eUserId);
+      if (!item) {
+        sendJson(res, 404, { error: { code: "NOTIFICATION_NOT_FOUND" } });
+        return;
+      }
+      if (!item.readAt) {
+        const now = new Date().toISOString();
+        item.readAt = now;
+        item.updatedAt = now;
+      }
+      sendJson(res, 200, item);
+      return;
+    }
+
+    if (req.method === "DELETE" && subPath && !subPath.includes("/")) {
+      const id = decodeURIComponent(subPath);
+      const idx = notificationsList.findIndex((n) => n.id === id && n.userId === activeE2eUserId);
+      if (idx < 0) {
+        sendJson(res, 404, { error: { code: "NOTIFICATION_NOT_FOUND" } });
+        return;
+      }
+      notificationsList.splice(idx, 1);
+      sendJson(res, 200, { deleted: true });
+      return;
+    }
+  }
+
   if (req.method === "POST" && url.pathname === "/api/v1/e2e/leagues/reset") {
     const body = await readBody(req).catch(() => ({}));
     leaguesState = createDefaultLeaguesState();
+    notificationsList.length = 0;
+    notificationSeq = 0;
     scoreboardFinishedBySession.clear();
     walletBalance = typeof body.walletBalance === "number" ? body.walletBalance : 1000;
     activeE2eUserId = "user_e2e_1";
@@ -3258,6 +3535,13 @@ function hydrateMockBracketResponse(league, stage, category, entry) {
         playerObj.userId = null;
         playerObj.linkStatus = "DECLINED";
       }
+
+      resolveMockNotificationsByEntity(
+        "LEAGUE_PLAYER_INVITE",
+        inviteId,
+        action === "ACCEPT" ? "ACCEPTED" : "DECLINED",
+        activeE2eUserId
+      );
 
       sendJson(res, 200, {
         invite: hydrateMockInvite(state, inv),
@@ -3550,6 +3834,24 @@ function hydrateMockBracketResponse(league, stage, category, entry) {
           createdAt: now,
           updatedAt: now
         });
+        emitMockNotification({
+          userId: targetProf.userId,
+          actorUserId: activeE2eUserId,
+          type: "LEAGUE_PLAYER_INVITE",
+          actionStatus: "PENDING",
+          entityType: "LEAGUE_PLAYER_INVITE",
+          entityId: `lpi_${state.seq}`,
+          dedupeKey: `league_invite:lpi_${state.seq}`,
+          payload: {
+            inviteId: `lpi_${state.seq}`,
+            leagueId: league.id,
+            leagueSlug: league.slug,
+            leagueName: league.name,
+            leaguePlayerId: player.id,
+            playerName: player.displayName,
+            clubName: player.clubName
+          }
+        });
       }
 
       sendJson(res, 201, enrichMockPlayer(state, player));
@@ -3590,6 +3892,7 @@ function hydrateMockBracketResponse(league, stage, category, entry) {
         if (inv.leaguePlayerId === player.id && inv.status === "PENDING") {
           inv.status = "CANCELLED";
           inv.updatedAt = now;
+          resolveMockNotificationsByEntity("LEAGUE_PLAYER_INVITE", inv.id, "EXPIRED");
         }
       }
       state.seq += 1;
@@ -3607,6 +3910,24 @@ function hydrateMockBracketResponse(league, stage, category, entry) {
       state.invites.push(invite);
       player.userId = targetProf.userId;
       player.linkStatus = "PENDING";
+      emitMockNotification({
+        userId: targetProf.userId,
+        actorUserId: activeE2eUserId,
+        type: "LEAGUE_PLAYER_INVITE",
+        actionStatus: "PENDING",
+        entityType: "LEAGUE_PLAYER_INVITE",
+        entityId: invite.id,
+        dedupeKey: `league_invite:${invite.id}`,
+        payload: {
+          inviteId: invite.id,
+          leagueId: league.id,
+          leagueSlug: league.slug,
+          leagueName: league.name,
+          leaguePlayerId: player.id,
+          playerName: player.displayName,
+          clubName: player.clubName
+        }
+      });
       sendJson(res, 201, {
         player: enrichMockPlayer(state, player),
         invite: hydrateMockInvite(state, invite)
@@ -3625,6 +3946,7 @@ function hydrateMockBracketResponse(league, stage, category, entry) {
         if (inv.leaguePlayerId === player.id && inv.status === "PENDING") {
           inv.status = "CANCELLED";
           inv.updatedAt = now;
+          resolveMockNotificationsByEntity("LEAGUE_PLAYER_INVITE", inv.id, "EXPIRED");
         }
       }
       player.userId = null;
