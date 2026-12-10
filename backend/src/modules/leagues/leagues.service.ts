@@ -13,6 +13,7 @@ import {
   LEAGUE_MONTHLY_COIN_COST,
   LeagueNotFoundError,
   LeaguePlayerAlreadyLinkedError,
+  LeaguePlayerLinkedDeleteError,
   LeagueResourceNotFoundError,
   LeagueValidationError,
   TOURNAMENT_CREATE_COIN_COST,
@@ -719,6 +720,7 @@ export class LeaguesService {
       location?: string | null | undefined;
       startsAt?: string | undefined;
       status?: TournamentStatus | undefined;
+      mode?: TournamentMode | undefined;
       eventId?: string | null | undefined;
     }
   ): Promise<TournamentStageView> {
@@ -744,6 +746,7 @@ export class LeaguesService {
           ? { startsAt: new Date(input.startsAt) }
           : {}),
         ...(input.status !== undefined ? { status: input.status } : {}),
+        ...(input.mode !== undefined ? { mode: input.mode } : {}),
         ...(input.eventId !== undefined ? { eventId: input.eventId } : {})
       }
     );
@@ -753,6 +756,76 @@ export class LeaguesService {
     }
 
     return updated;
+  }
+
+  public async deleteLeague(
+    leagueId: string,
+    requester: LeagueRequester
+  ): Promise<{ deleted: true; id: string }> {
+    const league = await this.requireOwner(leagueId, requester);
+    const deleted = await this.leaguesRepository.deleteLeague(league.id);
+    if (!deleted) {
+      throw new LeagueResourceNotFoundError("league", leagueId);
+    }
+    return { deleted: true, id: league.id };
+  }
+
+  public async deleteSeason(
+    leagueId: string,
+    seasonId: string,
+    requester: LeagueRequester
+  ): Promise<{ deleted: true; id: string }> {
+    const league = await this.requireManager(leagueId, requester);
+    const deleted = await this.leaguesRepository.deleteSeason(
+      league.id,
+      seasonId
+    );
+    if (!deleted) {
+      throw new LeagueResourceNotFoundError("season", seasonId);
+    }
+    return { deleted: true, id: seasonId };
+  }
+
+  public async deleteStage(
+    leagueId: string,
+    tournamentId: string,
+    requester: LeagueRequester
+  ): Promise<{ deleted: true; id: string }> {
+    const league = await this.requireManager(leagueId, requester);
+    const deleted = await this.leaguesRepository.deleteStage(
+      league.id,
+      tournamentId
+    );
+    if (!deleted) {
+      throw new LeagueResourceNotFoundError("stage", tournamentId);
+    }
+    return { deleted: true, id: tournamentId };
+  }
+
+  public async deletePlayer(
+    leagueId: string,
+    playerId: string,
+    requester: LeagueRequester
+  ): Promise<{ deleted: true; id: string }> {
+    const league = await this.requireManager(leagueId, requester);
+    const player = await this.leaguesRepository.findPlayerById(
+      league.id,
+      playerId
+    );
+    if (!player) {
+      throw new LeagueResourceNotFoundError("player", playerId);
+    }
+    if (player.userId !== null || player.linkStatus === "ACCEPTED") {
+      throw new LeaguePlayerLinkedDeleteError(player.id);
+    }
+    const deleted = await this.leaguesRepository.deletePlayer(
+      league.id,
+      player.id
+    );
+    if (!deleted) {
+      throw new LeagueResourceNotFoundError("player", playerId);
+    }
+    return { deleted: true, id: player.id };
   }
 
   public async getStageCategoryResults(

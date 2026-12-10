@@ -1780,6 +1780,358 @@ async function seed() {
     ]
   });
 
+  // 9. Standalone Tournament (not linked to any league) with 2 categories
+  await prisma.tournament.upsert({
+    where: { id: "seed_standalone_copa_sp" },
+    update: {
+      leagueId: null,
+      seasonId: null,
+      name: "Copa Aberta São Paulo — Torneio Avulso",
+      description:
+        "Torneio aberto independente com fase de grupos, cruzamento olímpico e disputa de 3º lugar.",
+      location: "Ginásio do Ibirapuera, São Paulo, SP",
+      startsAt: daysFromNow(14),
+      status: TournamentStatus.IN_PROGRESS,
+      mode: TournamentMode.MANAGED_BRACKET,
+      visibility: LeagueVisibility.PUBLIC
+    },
+    create: {
+      id: "seed_standalone_copa_sp",
+      leagueId: null,
+      seasonId: null,
+      createdById: "seed_user_rafael",
+      name: "Copa Aberta São Paulo — Torneio Avulso",
+      description:
+        "Torneio aberto independente com fase de grupos, cruzamento olímpico e disputa de 3º lugar.",
+      location: "Ginásio do Ibirapuera, São Paulo, SP",
+      startsAt: daysFromNow(14),
+      status: TournamentStatus.IN_PROGRESS,
+      mode: TournamentMode.MANAGED_BRACKET,
+      visibility: LeagueVisibility.PUBLIC
+    }
+  });
+
+  await prisma.tournamentCategoryEntry.upsert({
+    where: { id: "seed_standalone_entry_singles" },
+    update: {
+      customCategoryName: "Absoluto Individual",
+      customCategoryCode: "ABS_IND",
+      matchFormat: MatchFormat.SINGLES,
+      displayOrder: 1,
+      status: TournamentCategoryEntryStatus.ACTIVE,
+      pointSchemeSnapshot: defaultLeagueRules,
+      format: TournamentFormat.GROUPS_AND_KNOCKOUT,
+      seedingMode: TournamentSeedingMode.SEEDED_SNAKE,
+      hasThirdPlaceMatch: true,
+      playersPerGroup: 3,
+      advancingPerGroup: 2,
+      stageSetRules: {
+        defaultBestOf: 5,
+        groupStage: 3,
+        knockout: 5,
+        final: 5,
+        thirdPlace: 3
+      },
+      engineStatus: TournamentEngineStatus.KNOCKOUT_IN_PROGRESS
+    },
+    create: {
+      id: "seed_standalone_entry_singles",
+      tournamentId: "seed_standalone_copa_sp",
+      categoryId: null,
+      customCategoryName: "Absoluto Individual",
+      customCategoryCode: "ABS_IND",
+      matchFormat: MatchFormat.SINGLES,
+      displayOrder: 1,
+      status: TournamentCategoryEntryStatus.ACTIVE,
+      pointSchemeSnapshot: defaultLeagueRules,
+      format: TournamentFormat.GROUPS_AND_KNOCKOUT,
+      seedingMode: TournamentSeedingMode.SEEDED_SNAKE,
+      hasThirdPlaceMatch: true,
+      playersPerGroup: 3,
+      advancingPerGroup: 2,
+      stageSetRules: {
+        defaultBestOf: 5,
+        groupStage: 3,
+        knockout: 5,
+        final: 5,
+        thirdPlace: 3
+      },
+      engineStatus: TournamentEngineStatus.KNOCKOUT_IN_PROGRESS
+    }
+  });
+
+  await prisma.tournamentCategoryEntry.upsert({
+    where: { id: "seed_standalone_entry_doubles" },
+    update: {
+      customCategoryName: "Duplas Mistas",
+      customCategoryCode: "DUP_MIS",
+      matchFormat: MatchFormat.DOUBLES,
+      displayOrder: 2,
+      status: TournamentCategoryEntryStatus.ACTIVE,
+      pointSchemeSnapshot: defaultLeagueRules,
+      format: TournamentFormat.SINGLE_ELIMINATION,
+      seedingMode: TournamentSeedingMode.SEEDED_SNAKE,
+      hasThirdPlaceMatch: false,
+      stageSetRules: {
+        defaultBestOf: 5,
+        knockout: 5,
+        final: 5
+      },
+      engineStatus: TournamentEngineStatus.SETUP
+    },
+    create: {
+      id: "seed_standalone_entry_doubles",
+      tournamentId: "seed_standalone_copa_sp",
+      categoryId: null,
+      customCategoryName: "Duplas Mistas",
+      customCategoryCode: "DUP_MIS",
+      matchFormat: MatchFormat.DOUBLES,
+      displayOrder: 2,
+      status: TournamentCategoryEntryStatus.ACTIVE,
+      pointSchemeSnapshot: defaultLeagueRules,
+      format: TournamentFormat.SINGLE_ELIMINATION,
+      seedingMode: TournamentSeedingMode.SEEDED_SNAKE,
+      hasThirdPlaceMatch: false,
+      stageSetRules: {
+        defaultBestOf: 5,
+        knockout: 5,
+        final: 5
+      },
+      engineStatus: TournamentEngineStatus.SETUP
+    }
+  });
+
+  await prisma.tournamentMatch.deleteMany({
+    where: { tournamentCategoryEntryId: "seed_standalone_entry_singles" }
+  });
+  await prisma.tournamentParticipant.deleteMany({
+    where: { tournamentCategoryEntryId: "seed_standalone_entry_singles" }
+  });
+  await prisma.tournamentGroup.deleteMany({
+    where: { tournamentCategoryEntryId: "seed_standalone_entry_singles" }
+  });
+
+  await prisma.tournamentGroup.createMany({
+    data: [
+      {
+        id: "seed_st_grp_a",
+        tournamentCategoryEntryId: "seed_standalone_entry_singles",
+        name: "Group A",
+        displayOrder: 1
+      },
+      {
+        id: "seed_st_grp_b",
+        tournamentCategoryEntryId: "seed_standalone_entry_singles",
+        name: "Group B",
+        displayOrder: 2
+      }
+    ]
+  });
+
+  await prisma.tournamentParticipant.createMany({
+    data: [
+      {
+        id: "seed_st_p1",
+        tournamentCategoryEntryId: "seed_standalone_entry_singles",
+        guestDisplayName: "Hugo Silva",
+        guestClubName: "São Caetano TM",
+        seedNumber: 1,
+        groupId: "seed_st_grp_a"
+      },
+      {
+        id: "seed_st_p2",
+        tournamentCategoryEntryId: "seed_standalone_entry_singles",
+        guestDisplayName: "Bruna Almeida",
+        guestClubName: "Itaim Keiko",
+        seedNumber: 4,
+        groupId: "seed_st_grp_a"
+      },
+      {
+        id: "seed_st_p3",
+        tournamentCategoryEntryId: "seed_standalone_entry_singles",
+        guestDisplayName: "Felipe Rocha",
+        guestClubName: "Osasco TT",
+        groupId: "seed_st_grp_a"
+      },
+      {
+        id: "seed_st_p4",
+        tournamentCategoryEntryId: "seed_standalone_entry_singles",
+        guestDisplayName: "Vitor Santos",
+        guestClubName: "Bauru Tênis de Mesa",
+        seedNumber: 2,
+        groupId: "seed_st_grp_b"
+      },
+      {
+        id: "seed_st_p5",
+        tournamentCategoryEntryId: "seed_standalone_entry_singles",
+        guestDisplayName: "Daniela Ribeiro",
+        guestClubName: "Santo André TM",
+        seedNumber: 3,
+        groupId: "seed_st_grp_b"
+      },
+      {
+        id: "seed_st_p6",
+        tournamentCategoryEntryId: "seed_standalone_entry_singles",
+        guestDisplayName: "Caio Nogueira",
+        guestClubName: "Pinheiros",
+        groupId: "seed_st_grp_b"
+      }
+    ]
+  });
+
+  await prisma.tournamentMatch.create({
+    data: {
+      id: "seed_st_m_final",
+      tournamentCategoryEntryId: "seed_standalone_entry_singles",
+      stageType: TournamentMatchStageType.KNOCKOUT,
+      roundNumber: 2,
+      matchOrder: 1,
+      bestOfSets: 5,
+      status: TournamentMatchStatus.PENDING
+    }
+  });
+  await prisma.tournamentMatch.create({
+    data: {
+      id: "seed_st_m_third",
+      tournamentCategoryEntryId: "seed_standalone_entry_singles",
+      stageType: TournamentMatchStageType.THIRD_PLACE,
+      roundNumber: 2,
+      matchOrder: 2,
+      bestOfSets: 3,
+      status: TournamentMatchStatus.PENDING
+    }
+  });
+  await prisma.tournamentMatch.createMany({
+    data: [
+      {
+        id: "seed_st_ga_1",
+        tournamentCategoryEntryId: "seed_standalone_entry_singles",
+        stageType: TournamentMatchStageType.GROUP,
+        roundNumber: 1,
+        matchOrder: 1,
+        groupId: "seed_st_grp_a",
+        player1Id: "seed_st_p1",
+        player2Id: "seed_st_p2",
+        winnerId: "seed_st_p1",
+        bestOfSets: 3,
+        player1SetsWon: 2,
+        player2SetsWon: 0,
+        setScores: [{ p1: 11, p2: 6 }, { p1: 11, p2: 8 }],
+        status: TournamentMatchStatus.COMPLETED
+      },
+      {
+        id: "seed_st_ga_2",
+        tournamentCategoryEntryId: "seed_standalone_entry_singles",
+        stageType: TournamentMatchStageType.GROUP,
+        roundNumber: 2,
+        matchOrder: 2,
+        groupId: "seed_st_grp_a",
+        player1Id: "seed_st_p1",
+        player2Id: "seed_st_p3",
+        winnerId: "seed_st_p1",
+        bestOfSets: 3,
+        player1SetsWon: 2,
+        player2SetsWon: 0,
+        setScores: [{ p1: 11, p2: 5 }, { p1: 11, p2: 4 }],
+        status: TournamentMatchStatus.COMPLETED
+      },
+      {
+        id: "seed_st_ga_3",
+        tournamentCategoryEntryId: "seed_standalone_entry_singles",
+        stageType: TournamentMatchStageType.GROUP,
+        roundNumber: 3,
+        matchOrder: 3,
+        groupId: "seed_st_grp_a",
+        player1Id: "seed_st_p2",
+        player2Id: "seed_st_p3",
+        winnerId: "seed_st_p2",
+        bestOfSets: 3,
+        player1SetsWon: 2,
+        player2SetsWon: 1,
+        setScores: [{ p1: 11, p2: 9 }, { p1: 8, p2: 11 }, { p1: 11, p2: 7 }],
+        status: TournamentMatchStatus.COMPLETED
+      },
+      {
+        id: "seed_st_gb_1",
+        tournamentCategoryEntryId: "seed_standalone_entry_singles",
+        stageType: TournamentMatchStageType.GROUP,
+        roundNumber: 1,
+        matchOrder: 1,
+        groupId: "seed_st_grp_b",
+        player1Id: "seed_st_p4",
+        player2Id: "seed_st_p5",
+        winnerId: "seed_st_p4",
+        bestOfSets: 3,
+        player1SetsWon: 2,
+        player2SetsWon: 0,
+        setScores: [{ p1: 11, p2: 7 }, { p1: 11, p2: 9 }],
+        status: TournamentMatchStatus.COMPLETED
+      },
+      {
+        id: "seed_st_gb_2",
+        tournamentCategoryEntryId: "seed_standalone_entry_singles",
+        stageType: TournamentMatchStageType.GROUP,
+        roundNumber: 2,
+        matchOrder: 2,
+        groupId: "seed_st_grp_b",
+        player1Id: "seed_st_p4",
+        player2Id: "seed_st_p6",
+        winnerId: "seed_st_p4",
+        bestOfSets: 3,
+        player1SetsWon: 2,
+        player2SetsWon: 0,
+        setScores: [{ p1: 11, p2: 4 }, { p1: 11, p2: 5 }],
+        status: TournamentMatchStatus.COMPLETED
+      },
+      {
+        id: "seed_st_gb_3",
+        tournamentCategoryEntryId: "seed_standalone_entry_singles",
+        stageType: TournamentMatchStageType.GROUP,
+        roundNumber: 3,
+        matchOrder: 3,
+        groupId: "seed_st_grp_b",
+        player1Id: "seed_st_p5",
+        player2Id: "seed_st_p6",
+        winnerId: "seed_st_p5",
+        bestOfSets: 3,
+        player1SetsWon: 2,
+        player2SetsWon: 0,
+        setScores: [{ p1: 11, p2: 6 }, { p1: 11, p2: 8 }],
+        status: TournamentMatchStatus.COMPLETED
+      },
+      {
+        id: "seed_st_sf_1",
+        tournamentCategoryEntryId: "seed_standalone_entry_singles",
+        stageType: TournamentMatchStageType.KNOCKOUT,
+        roundNumber: 1,
+        matchOrder: 1,
+        player1Id: "seed_st_p1",
+        player2Id: "seed_st_p5",
+        bestOfSets: 5,
+        status: TournamentMatchStatus.PENDING,
+        nextMatchId: "seed_st_m_final",
+        nextMatchSlot: 1,
+        loserNextMatchId: "seed_st_m_third",
+        loserNextMatchSlot: 1
+      },
+      {
+        id: "seed_st_sf_2",
+        tournamentCategoryEntryId: "seed_standalone_entry_singles",
+        stageType: TournamentMatchStageType.KNOCKOUT,
+        roundNumber: 1,
+        matchOrder: 2,
+        player1Id: "seed_st_p4",
+        player2Id: "seed_st_p2",
+        bestOfSets: 5,
+        status: TournamentMatchStatus.PENDING,
+        nextMatchId: "seed_st_m_final",
+        nextMatchSlot: 2,
+        loserNextMatchId: "seed_st_m_third",
+        loserNextMatchSlot: 2
+      }
+    ]
+  });
+
   const [
     totalUsers,
     totalProfiles,

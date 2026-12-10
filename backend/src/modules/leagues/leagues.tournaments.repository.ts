@@ -79,15 +79,17 @@ const parseSetScores = (raw: Prisma.JsonValue | null): SetScoreItem[] => {
 
 const formatDisplayPair = (
   p: {
-    leaguePlayer: { displayName: string; clubName: string | null };
+    leaguePlayer: { displayName: string; clubName: string | null } | null;
     partnerPlayer: { displayName: string; clubName: string | null } | null;
   } | null
 ): { name: string | null; club: string | null } => {
   if (!p) return { name: null, club: null };
+  const primaryName = p.leaguePlayer?.displayName ?? "Unknown";
   const name = p.partnerPlayer
-    ? `${p.leaguePlayer.displayName} / ${p.partnerPlayer.displayName}`
-    : p.leaguePlayer.displayName;
-  const club = p.leaguePlayer.clubName ?? p.partnerPlayer?.clubName ?? null;
+    ? `${primaryName} / ${p.partnerPlayer.displayName}`
+    : primaryName;
+  const club =
+    p.leaguePlayer?.clubName ?? p.partnerPlayer?.clubName ?? null;
   return { name, club };
 };
 
@@ -166,6 +168,8 @@ const entrySelect = {
       player1SetsWon: true,
       player2SetsWon: true,
       setScores: true,
+      tableNumber: true,
+      matchTime: true,
       status: true,
       nextMatchId: true,
       nextMatchSlot: true,
@@ -195,9 +199,9 @@ const toBracketEntryRecord = (
     (p) => ({
       id: p.id,
       tournamentCategoryEntryId: p.tournamentCategoryEntryId,
-      leaguePlayerId: p.leaguePlayerId,
-      displayName: p.leaguePlayer.displayName,
-      clubName: p.leaguePlayer.clubName,
+      leaguePlayerId: p.leaguePlayerId ?? "",
+      displayName: p.leaguePlayer?.displayName ?? "Unknown",
+      clubName: p.leaguePlayer?.clubName ?? null,
       partnerPlayerId: p.partnerPlayerId,
       partnerDisplayName: p.partnerPlayer?.displayName ?? null,
       partnerClubName: p.partnerPlayer?.clubName ?? null,
@@ -229,6 +233,8 @@ const toBracketEntryRecord = (
       player1SetsWon: m.player1SetsWon,
       player2SetsWon: m.player2SetsWon,
       setScores: parseSetScores(m.setScores),
+      tableNumber: m.tableNumber ?? null,
+      matchTime: m.matchTime ?? null,
       status: m.status as TournamentMatchStatus,
       nextMatchId: m.nextMatchId,
       nextMatchSlot: m.nextMatchSlot,
@@ -241,7 +247,7 @@ const toBracketEntryRecord = (
   return {
     entryId: raw.id,
     tournamentId: raw.tournamentId,
-    categoryId: raw.categoryId,
+    categoryId: raw.categoryId ?? "",
     leagueId: raw.tournament.leagueId ?? "",
     pointSchemeSnapshot: parseRules(raw.pointSchemeSnapshot),
     format: (raw.format as TournamentFormat | null) ?? null,
@@ -640,7 +646,13 @@ export class PrismaLeaguesTournamentsRepository
             winnerId: params.update.winnerId,
             player1SetsWon: params.update.player1SetsWon,
             player2SetsWon: params.update.player2SetsWon,
-            setScores: params.update.setScores as unknown as Prisma.InputJsonValue
+            setScores: params.update.setScores as unknown as Prisma.InputJsonValue,
+            ...(params.update.tableNumber !== undefined
+              ? { tableNumber: params.update.tableNumber }
+              : {}),
+            ...(params.update.matchTime !== undefined
+              ? { matchTime: params.update.matchTime }
+              : {})
           }
         });
 

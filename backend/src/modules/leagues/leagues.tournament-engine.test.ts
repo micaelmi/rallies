@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_POINT_SCHEME_RULES } from "./leagues.types.js";
 import {
+  attachProjectedSourcesToPersistedMatches,
   buildKnockoutBracket,
   buildKnockoutSlotsFromGroups,
+  buildProjectedKnockoutBracket,
   collectDownstreamKnockoutMatchIds,
   computeFinalPlacements,
   computeGroupStandings,
@@ -67,6 +69,8 @@ const makeMatch = (
     player1SetsWon: p1Sets,
     player2SetsWon: p2Sets,
     setScores,
+    tableNumber: null,
+    matchTime: null,
     status: winnerId ? "COMPLETED" : "PENDING",
     nextMatchId: null,
     nextMatchSlot: null,
@@ -106,6 +110,71 @@ describe("leagues.tournament-engine", () => {
     // Unseeded tp_5 ("Nipo") avoids Group A which already has Seed 1 ("Nipo")
     expect(groups[1]!.participantIds).toContain("tp_5");
     expect(groups[0]!.participantIds).toContain("tp_6");
+  });
+
+  it("places fewer players in the first groups when participant count is uneven (10, 11, 12, 5 players)", () => {
+    const makeList = (count: number, seededCount = 4) =>
+      Array.from({ length: count }, (_, i) =>
+        makeParticipant(i + 1, {
+          seedNumber: i < seededCount ? i + 1 : null,
+          clubName: `Club ${i + 1}`
+        })
+      );
+
+    // 11 players, 3 per group -> Group A: 2, Group B/C/D: 3
+    const groups11Snake = generateGroupAssignments({
+      participants: makeList(11),
+      playersPerGroup: 3,
+      advancingPerGroup: 2,
+      format: "GROUPS_AND_KNOCKOUT",
+      seedingMode: "SEEDED_SNAKE",
+      randomSeed: 42
+    });
+    expect(groups11Snake.map((g) => g.participantIds.length)).toEqual([2, 3, 3, 3]);
+    expect(groups11Snake[0]!.participantIds).toContain("tp_1");
+
+    const groups11Random = generateGroupAssignments({
+      participants: makeList(11, 0),
+      playersPerGroup: 3,
+      advancingPerGroup: 2,
+      format: "GROUPS_AND_KNOCKOUT",
+      seedingMode: "RANDOM",
+      randomSeed: 42
+    });
+    expect(groups11Random.map((g) => g.participantIds.length)).toEqual([2, 3, 3, 3]);
+
+    // 10 players, 3 per group -> Groups A & B: 2, Groups C & D: 3
+    const groups10 = generateGroupAssignments({
+      participants: makeList(10),
+      playersPerGroup: 3,
+      advancingPerGroup: 2,
+      format: "GROUPS_AND_KNOCKOUT",
+      seedingMode: "SEEDED_SNAKE",
+      randomSeed: 42
+    });
+    expect(groups10.map((g) => g.participantIds.length)).toEqual([2, 2, 3, 3]);
+
+    // 12 players, 3 per group -> all 4 groups have 3
+    const groups12 = generateGroupAssignments({
+      participants: makeList(12),
+      playersPerGroup: 3,
+      advancingPerGroup: 2,
+      format: "GROUPS_AND_KNOCKOUT",
+      seedingMode: "SEEDED_SNAKE",
+      randomSeed: 42
+    });
+    expect(groups12.map((g) => g.participantIds.length)).toEqual([3, 3, 3, 3]);
+
+    // 5 players, 3 per group -> Group A: 2, Group B: 3
+    const groups5 = generateGroupAssignments({
+      participants: makeList(5, 2),
+      playersPerGroup: 3,
+      advancingPerGroup: 2,
+      format: "GROUPS_AND_KNOCKOUT",
+      seedingMode: "SEEDED_SNAKE",
+      randomSeed: 42
+    });
+    expect(groups5.map((g) => g.participantIds.length)).toEqual([2, 3]);
   });
 
   it("generates complete round-robin pairings without duplicate matchups", () => {
@@ -258,6 +327,145 @@ describe("leagues.tournament-engine", () => {
     const r2 = bracket6.filter((m) => m.roundNumber === 2);
     expect(r2.some((m) => m.player1ParticipantId === "tp_1")).toBe(true);
     expect(r2.some((m) => m.player1ParticipantId === "tp_2")).toBe(true);
+  });
+
+  it("projects knockout bracket with GROUP_RANK placeholders, BYEs, and progressive group resolution", () => {
+    const makeGroup = (
+      idx: number,
+      letter: string,
+      playerNames: string[],
+      completed: boolean
+    ) => {
+      const gid = `grp_${letter}`;
+      const participants = playerNames.map((name, pIdx) =>
+        makeParticipant(idx * 10 + pIdx + 1, {
+          id: `tp_${letter}_${pIdx + 1}`,
+          leaguePlayerId: `lp_${letter}_${pIdx + 1}`,
+          displayName: name,
+          groupId: gid,
+          seedNumber: pIdx + 1
+        })
+      );
+      const matches = completed
+        ? [
+            makeMatch(
+              `gm_${letter}_1`,
+              participants[0]!.id,
+              participants[1]!.id,
+              participants[0]!.id,
+              [
+                { p1: 11, p2: 5 },
+                { p1: 11, p2: 6 }
+              ],
+              { groupId: gid }
+            )
+          ]
+        : [
+            makeMatch(`gm_${letter}_1`, participants[0]!.id, participants[1]!.id, null, [], {
+              groupId: gid,
+              status: "PENDING"
+            })
+          ];
+      const standings = computeGroupStandings({
+        participants,
+        matches,
+        advancingCount: 2
+      });
+      return {
+        id: gid,
+        tournamentCategoryEntryId: "entry_1",
+        name: `Group ${letter}`,
+        displayOrder: idx,
+        participants,
+        matches,
+        standings
+      };
+    };
+
+    // 4 groups x 2 qualifiers -> 4 QF + 2 SF + 1 Final + 1 Third Place
+    const fourGroups = [
+      makeGroup(0, "A", ["Ana", "Bia"], false),
+      makeGroup(1, "B", ["Caio", "Davi"], false),
+      makeGroup(2, "C", ["Eva", "Fabi"], false),
+      makeGroup(3, "D", ["Guto", "Hugo"], false)
+    ];
+    const proj4 = buildProjectedKnockoutBracket({
+      entryId: "entry_1",
+      groups: fourGroups,
+      advancingPerGroup: 2,
+      hasThirdPlaceMatch: true,
+      setRules: DEFAULT_STAGE_SET_RULES
+    });
+    expect(proj4.knockoutMatches).toHaveLength(7);
+    expect(proj4.thirdPlaceMatch).not.toBeNull();
+    expect(proj4.knockoutMatches.every((m) => m.isProjected)).toBe(true);
+    const qfs = proj4.knockoutMatches.filter((m) => m.roundNumber === 1);
+    expect(qfs).toHaveLength(4);
+    expect(qfs[0]!.player1Source).toEqual({
+      type: "GROUP_RANK",
+      groupName: "Group A",
+      groupDisplayOrder: 0,
+      rank: 1
+    });
+    expect(qfs[0]!.player1Name).toBeNull();
+    const sfs = proj4.knockoutMatches.filter((m) => m.roundNumber === 2);
+    expect(sfs[0]!.player1Source).toEqual({
+      type: "MATCH_WINNER",
+      roundNumber: 1,
+      matchOrder: 1
+    });
+    expect(proj4.thirdPlaceMatch!.player1Source).toEqual({
+      type: "MATCH_LOSER",
+      roundNumber: 2,
+      matchOrder: 1
+    });
+
+    // 3 groups x 2 qualifiers -> 8-slot bracket with 2 Round-1 BYEs auto-propagating Group A #1 and Group B #1 to SF
+    // Plus partial completion: Group A is done, Groups B & C are still pending
+    const threeGroups = [
+      makeGroup(0, "A", ["Ana", "Bia"], true),
+      makeGroup(1, "B", ["Caio", "Davi"], false),
+      makeGroup(2, "C", ["Eva", "Fabi"], false)
+    ];
+    const proj3 = buildProjectedKnockoutBracket({
+      entryId: "entry_1",
+      groups: threeGroups,
+      advancingPerGroup: 2,
+      hasThirdPlaceMatch: false,
+      setRules: DEFAULT_STAGE_SET_RULES
+    });
+    const r1Byes3 = proj3.knockoutMatches.filter(
+      (m) => m.roundNumber === 1 && m.status === "BYE"
+    );
+    expect(r1Byes3).toHaveLength(2);
+    const sfMatches3 = proj3.knockoutMatches.filter((m) => m.roundNumber === 2);
+    // Group A #1 ("Ana") resolved in SF1 slot 1 because Group A finished
+    expect(sfMatches3.some((m) => m.player1Name === "Ana")).toBe(true);
+    // Group B #1 has source GROUP_RANK Group B rank 1, player1Name still null because Group B is pending
+    expect(
+      sfMatches3.some(
+        (m) =>
+          m.player1Source?.type === "GROUP_RANK" &&
+          m.player1Source.groupName === "Group B" &&
+          m.player1Source.rank === 1 &&
+          m.player1Name === null
+      )
+    ).toBe(true);
+
+    // attachProjectedSourcesToPersistedMatches preserves GROUP_RANK sources onto persisted matches
+    const attached = attachProjectedSourcesToPersistedMatches({
+      knockoutMatches: proj3.knockoutMatches.map((m) => ({
+        ...m,
+        id: m.id.replace("proj_", "real_")
+      })),
+      thirdPlaceMatch: null,
+      projectedKnockoutMatches: proj3.knockoutMatches,
+      projectedThirdPlaceMatch: null
+    });
+    expect(attached.knockoutMatches[0]!.isProjected).toBe(false);
+    expect(attached.knockoutMatches[0]!.player1Source).toEqual(
+      proj3.knockoutMatches[0]!.player1Source
+    );
   });
 
   it("validates table tennis set scores, downstream guard detection, and computes final placements/points", () => {

@@ -207,6 +207,10 @@ const createMockRepo = (
     listInvitesForUser: vi.fn(async () => []),
     respondToInvite: vi.fn(),
     listAcceptedPlayerLeaguesForUser: vi.fn(async () => []),
+    deleteLeague: vi.fn(async () => true),
+    deleteSeason: vi.fn(async () => true),
+    deleteStage: vi.fn(async () => true),
+    deletePlayer: vi.fn(async () => true),
     ...overrides
   }) as unknown as LeaguesRepository;
 

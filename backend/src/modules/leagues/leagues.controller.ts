@@ -406,6 +406,57 @@ export class LeaguesController {
     return reply.status(200).send(stage);
   };
 
+  public deleteLeague = async (
+    request: FastifyRequest<{ Params: { id: string } }>,
+    reply: FastifyReply
+  ) => {
+    getAuthenticatedUserId(request);
+    const result = await this.leaguesService.deleteLeague(
+      request.params.id,
+      getRequester(request)
+    );
+    return reply.status(200).send(result);
+  };
+
+  public deleteSeason = async (
+    request: FastifyRequest<{ Params: { id: string; seasonId: string } }>,
+    reply: FastifyReply
+  ) => {
+    getAuthenticatedUserId(request);
+    const result = await this.leaguesService.deleteSeason(
+      request.params.id,
+      request.params.seasonId,
+      getRequester(request)
+    );
+    return reply.status(200).send(result);
+  };
+
+  public deleteStage = async (
+    request: FastifyRequest<{ Params: { id: string; tournamentId: string } }>,
+    reply: FastifyReply
+  ) => {
+    getAuthenticatedUserId(request);
+    const result = await this.leaguesService.deleteStage(
+      request.params.id,
+      request.params.tournamentId,
+      getRequester(request)
+    );
+    return reply.status(200).send(result);
+  };
+
+  public deletePlayer = async (
+    request: FastifyRequest<{ Params: { id: string; playerId: string } }>,
+    reply: FastifyReply
+  ) => {
+    getAuthenticatedUserId(request);
+    const result = await this.leaguesService.deletePlayer(
+      request.params.id,
+      request.params.playerId,
+      getRequester(request)
+    );
+    return reply.status(200).send(result);
+  };
+
   public getStageCategoryResults = async (
     request: FastifyRequest<{
       Params: { id: string; tournamentId: string; categoryId: string };

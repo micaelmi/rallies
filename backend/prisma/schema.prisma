@@ -814,10 +814,12 @@ model Tournament {
   createdById String           @db.VarChar(191)
   stageNumber Int?
   name        String           @db.VarChar(160)
+  description String?          @db.VarChar(2000)
   location    String?          @db.VarChar(160)
   startsAt    DateTime         @db.Timestamp(3)
   status      TournamentStatus @default(DRAFT)
   mode        TournamentMode   @default(MANUAL_RESULTS)
+  visibility  LeagueVisibility @default(PUBLIC)
   createdAt   DateTime         @default(now()) @db.Timestamp(3)
   updatedAt   DateTime         @updatedAt @db.Timestamp(3)
 
@@ -828,6 +830,7 @@ model Tournament {
   categoryEntries TournamentCategoryEntry[]
 
   @@index([leagueId, seasonId, stageNumber])
+  @@index([leagueId, visibility, startsAt])
   @@index([createdById])
   @@index([eventId])
 }
@@ -835,7 +838,11 @@ model Tournament {
 model TournamentCategoryEntry {
   id                  String                        @id @default(cuid()) @db.VarChar(191)
   tournamentId        String                        @db.VarChar(191)
-  categoryId          String                        @db.VarChar(191)
+  categoryId          String?                       @db.VarChar(191)
+  customCategoryName  String?                       @db.VarChar(120)
+  customCategoryCode  String?                       @db.VarChar(40)
+  matchFormat         MatchFormat                   @default(SINGLES)
+  displayOrder        Int                           @default(0)
   status              TournamentCategoryEntryStatus @default(ACTIVE)
   pointSchemeSnapshot Json
   format              TournamentFormat?
@@ -850,7 +857,7 @@ model TournamentCategoryEntry {
   updatedAt           DateTime                      @updatedAt @db.Timestamp(3)
 
   tournament   Tournament              @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
-  category     LeagueCategory          @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  category     LeagueCategory?         @relation(fields: [categoryId], references: [id], onDelete: Cascade)
   results      TournamentResult[]
   groups       TournamentGroup[]
   participants TournamentParticipant[]
@@ -879,8 +886,14 @@ model TournamentGroup {
 model TournamentParticipant {
   id                        String   @id @default(cuid()) @db.VarChar(191)
   tournamentCategoryEntryId String   @db.VarChar(191)
-  leaguePlayerId            String   @db.VarChar(191)
+  leaguePlayerId            String?  @db.VarChar(191)
   partnerPlayerId           String?  @db.VarChar(191)
+  guestDisplayName          String?  @db.VarChar(120)
+  guestClubName             String?  @db.VarChar(120)
+  userId                    String?  @db.VarChar(191)
+  partnerGuestDisplayName   String?  @db.VarChar(120)
+  partnerGuestClubName      String?  @db.VarChar(120)
+  partnerUserId             String?  @db.VarChar(191)
   seedNumber                Int?
   groupId                   String?  @db.VarChar(191)
   manualTiebreakOrder       Int?
@@ -889,7 +902,7 @@ model TournamentParticipant {
   updatedAt                 DateTime @updatedAt @db.Timestamp(3)
 
   tournamentCategoryEntry TournamentCategoryEntry @relation(fields: [tournamentCategoryEntryId], references: [id], onDelete: Cascade)
-  leaguePlayer            LeaguePlayer            @relation("TournamentParticipantPlayer", fields: [leaguePlayerId], references: [id], onDelete: Cascade)
+  leaguePlayer            LeaguePlayer?           @relation("TournamentParticipantPlayer", fields: [leaguePlayerId], references: [id], onDelete: Cascade)
   partnerPlayer           LeaguePlayer?           @relation("TournamentParticipantPartner", fields: [partnerPlayerId], references: [id], onDelete: SetNull)
   group                   TournamentGroup?        @relation(fields: [groupId], references: [id], onDelete: SetNull)
   matchesAsPlayer1        TournamentMatch[]       @relation("TournamentMatchPlayer1")
@@ -916,6 +929,8 @@ model TournamentMatch {
   player1SetsWon            Int                      @default(0)
   player2SetsWon            Int                      @default(0)
   setScores                 Json?
+  tableNumber               String?                  @db.VarChar(32)
+  matchTime                 String?                  @db.VarChar(40)
   status                    TournamentMatchStatus    @default(PENDING)
   nextMatchId               String?                  @db.VarChar(191)
   nextMatchSlot             Int?

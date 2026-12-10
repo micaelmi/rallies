@@ -471,17 +471,17 @@ const toStageView = (
   startsAt: record.startsAt,
   status: record.status as TournamentStatus,
   mode: record.mode as TournamentMode,
-  categoryEntries: record.categoryEntries.map(
-    (entry): TournamentCategoryEntrySummary => ({
-      id: entry.id,
-      tournamentId: entry.tournamentId,
-      categoryId: entry.categoryId,
-      status: entry.status as TournamentCategoryEntryStatus,
-      pointSchemeSnapshot: parseRules(entry.pointSchemeSnapshot),
-      resultsCount: entry._count.results,
-      updatedAt: entry.updatedAt
-    })
-  ),
+    categoryEntries: record.categoryEntries.map(
+      (entry): TournamentCategoryEntrySummary => ({
+        id: entry.id,
+        tournamentId: entry.tournamentId,
+        categoryId: entry.categoryId ?? "",
+        status: entry.status as TournamentCategoryEntryStatus,
+        pointSchemeSnapshot: parseRules(entry.pointSchemeSnapshot),
+        resultsCount: entry._count.results,
+        updatedAt: entry.updatedAt
+      })
+    ),
   createdAt: record.createdAt,
   updatedAt: record.updatedAt
 });
@@ -1186,8 +1186,8 @@ export class PrismaLeaguesRepository implements LeaguesRepository {
         tournamentId: src.tournamentCategoryEntry.tournament.id,
         tournamentName: src.tournamentCategoryEntry.tournament.name,
         stageNumber: src.tournamentCategoryEntry.tournament.stageNumber,
-        categoryId: src.tournamentCategoryEntry.category.id,
-        categoryName: src.tournamentCategoryEntry.category.name,
+        categoryId: src.tournamentCategoryEntry.category?.id ?? "",
+        categoryName: src.tournamentCategoryEntry.category?.name ?? "",
         sourcePlacement: src.placement,
         sourcePoints: src.pointsAwarded,
         targetPlacement: tgt.placement,
@@ -1441,6 +1441,9 @@ export class PrismaLeaguesRepository implements LeaguesRepository {
         ...(data.status !== undefined
           ? { status: data.status as PrismaTournamentStatus }
           : {}),
+        ...(data.mode !== undefined
+          ? { mode: data.mode as PrismaTournamentMode }
+          : {}),
         ...(data.eventId !== undefined ? { eventId: data.eventId } : {})
       },
       select: stageSelect
@@ -1478,7 +1481,7 @@ export class PrismaLeaguesRepository implements LeaguesRepository {
     return {
       id: entry.id,
       tournamentId: entry.tournamentId,
-      categoryId: entry.categoryId,
+      categoryId: entry.categoryId ?? "",
       status: entry.status as TournamentCategoryEntryStatus,
       pointSchemeSnapshot: parseRules(entry.pointSchemeSnapshot),
       results: entry.results.map(toResultView)
@@ -1559,7 +1562,7 @@ export class PrismaLeaguesRepository implements LeaguesRepository {
       return {
         id: hydrated.id,
         tournamentId: hydrated.tournamentId,
-        categoryId: hydrated.categoryId,
+        categoryId: hydrated.categoryId ?? params.categoryId,
         status: hydrated.status as TournamentCategoryEntryStatus,
         pointSchemeSnapshot: parseRules(hydrated.pointSchemeSnapshot),
         results: hydrated.results.map(toResultView)
@@ -1970,6 +1973,7 @@ export class PrismaLeaguesRepository implements LeaguesRepository {
           });
 
           for (const entry of rawEntries) {
+            if (!entry.categoryId) continue;
             const list = entriesByCategory[entry.categoryId] ?? [];
             list.push({
               tournamentId: entry.tournamentId,
@@ -2011,5 +2015,44 @@ export class PrismaLeaguesRepository implements LeaguesRepository {
     }
 
     return records;
+  }
+
+  public async deleteLeague(leagueId: string): Promise<boolean> {
+    const result = await this.prisma.league.deleteMany({
+      where: { id: leagueId }
+    });
+    return result.count > 0;
+  }
+
+  public async deleteSeason(leagueId: string, seasonId: string): Promise<boolean> {
+    return this.prisma.$transaction(async (tx) => {
+      await tx.tournament.deleteMany({
+        where: { leagueId, seasonId }
+      });
+      const result = await tx.leagueSeason.deleteMany({
+        where: { id: seasonId, leagueId }
+      });
+      return result.count > 0;
+    });
+  }
+
+  public async deleteStage(
+    leagueId: string,
+    tournamentId: string
+  ): Promise<boolean> {
+    const result = await this.prisma.tournament.deleteMany({
+      where: { id: tournamentId, leagueId }
+    });
+    return result.count > 0;
+  }
+
+  public async deletePlayer(
+    leagueId: string,
+    playerId: string
+  ): Promise<boolean> {
+    const result = await this.prisma.leaguePlayer.deleteMany({
+      where: { id: playerId, leagueId }
+    });
+    return result.count > 0;
   }
 }

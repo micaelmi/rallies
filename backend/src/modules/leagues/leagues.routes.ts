@@ -15,6 +15,10 @@ import {
   createSeasonRouteSchema,
   createStageRouteSchema,
   deleteCategoryRouteSchema,
+  deleteLeagueRouteSchema,
+  deletePlayerRouteSchema,
+  deleteSeasonRouteSchema,
+  deleteStageRouteSchema,
   getLeagueRouteSchema,
   getLeagueStandingsRouteSchema,
   getProfileLeagueRankingsRouteSchema,
@@ -196,6 +200,12 @@ export const registerLeaguesRoutes = async (
       controller.updateLeague
     );
 
+    protectedApp.delete(
+      "/:id",
+      { schema: deleteLeagueRouteSchema },
+      controller.deleteLeague
+    );
+
     protectedApp.post(
       "/:id/members",
       { schema: addLeagueMemberRouteSchema },
@@ -218,6 +228,12 @@ export const registerLeaguesRoutes = async (
       "/:id/seasons/:seasonId",
       { schema: updateSeasonRouteSchema },
       controller.updateSeason
+    );
+
+    protectedApp.delete(
+      "/:id/seasons/:seasonId",
+      { schema: deleteSeasonRouteSchema },
+      controller.deleteSeason
     );
 
     protectedApp.post(
@@ -268,6 +284,12 @@ export const registerLeaguesRoutes = async (
       controller.updatePlayer
     );
 
+    protectedApp.delete(
+      "/:id/players/:playerId",
+      { schema: deletePlayerRouteSchema },
+      controller.deletePlayer
+    );
+
     protectedApp.post(
       "/:id/players/:playerId/invite",
       { schema: inviteLeaguePlayerRouteSchema },
@@ -302,6 +324,12 @@ export const registerLeaguesRoutes = async (
       "/:id/stages/:tournamentId",
       { schema: updateStageRouteSchema },
       controller.updateStage
+    );
+
+    protectedApp.delete(
+      "/:id/stages/:tournamentId",
+      { schema: deleteStageRouteSchema },
+      controller.deleteStage
     );
 
     protectedApp.get(

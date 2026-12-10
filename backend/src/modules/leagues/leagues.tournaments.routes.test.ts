@@ -256,6 +256,8 @@ const createInMemoryTournamentsPrisma = () => {
     player1SetsWon: number;
     player2SetsWon: number;
     setScores: SetScoreItem[];
+    tableNumber: string | null;
+    matchTime: string | null;
     status: TournamentMatchStatus;
     nextMatchId: string | null;
     nextMatchSlot: number | null;
@@ -702,6 +704,8 @@ const createInMemoryTournamentsPrisma = () => {
           player1SetsWon: (data.player1SetsWon as number) ?? 0,
           player2SetsWon: (data.player2SetsWon as number) ?? 0,
           setScores: (data.setScores as SetScoreItem[]) ?? [],
+          tableNumber: (data.tableNumber as string | null) ?? null,
+          matchTime: (data.matchTime as string | null) ?? null,
           status: (data.status as TournamentMatchStatus) ?? "PENDING",
           nextMatchId: (data.nextMatchId as string | null) ?? null,
           nextMatchSlot: (data.nextMatchSlot as number | null) ?? null,
@@ -914,11 +918,53 @@ describe("Leagues & Tournaments Part 3 Bracket API routes", () => {
     expect(genRes.statusCode).toBe(200);
     let bracket = genRes.json();
     expect(bracket.groups).toHaveLength(2);
+    expect(bracket.isKnockoutProjected).toBe(true);
+    expect(bracket.knockoutMatches).toHaveLength(3);
+    expect(bracket.thirdPlaceMatch).toBeTruthy();
+    expect(bracket.readyToPublish).toBe(false);
+    const projectedSf1 = bracket.knockoutMatches.find(
+      (m: { roundNumber: number; matchOrder: number }) =>
+        m.roundNumber === 1 && m.matchOrder === 1
+    );
+    expect(projectedSf1.player1Id).toBeNull();
+    expect(projectedSf1.player2Id).toBeNull();
+    expect(projectedSf1.player1Source?.type).toBe("GROUP_RANK");
+    expect(projectedSf1.player2Source?.type).toBe("GROUP_RANK");
 
     const groupMatches = bracket.groups.flatMap((g: { matches: Array<{ id: string }> }) => g.matches);
     expect(groupMatches).toHaveLength(6);
 
-    for (const gm of groupMatches) {
+    // Regenerate groups succeeds before any match is scored
+    const regenBeforeRes = await app.inject({
+      method: "POST",
+      url: `/api/v1/leagues/${league.id}/stages/${stage.id}/categories/${category.id}/bracket/generate`,
+      headers: { authorization: "Bearer token-owner" },
+      payload: { randomSeed: 13, onlyIfNoGamesRecorded: true }
+    });
+    expect(regenBeforeRes.statusCode).toBe(200);
+    bracket = regenBeforeRes.json();
+
+    const refreshedGroupMatches = bracket.groups.flatMap(
+      (g: { matches: Array<{ id: string }> }) => g.matches
+    );
+    expect(refreshedGroupMatches).toHaveLength(6);
+
+    // Schedule tableNumber and matchTime on first group match while still PENDING
+    const schedRes = await app.inject({
+      method: "PATCH",
+      url: `/api/v1/leagues/${league.id}/stages/${stage.id}/categories/${category.id}/bracket/matches/${refreshedGroupMatches[0]!.id}`,
+      headers: { authorization: "Bearer token-owner" },
+      payload: { status: "PENDING", tableNumber: "3", matchTime: "14:30" }
+    });
+    expect(schedRes.statusCode).toBe(200);
+    const schedBracket = schedRes.json();
+    const schedMatch = schedBracket.groups
+      .flatMap((g: { matches: Array<{ id: string; tableNumber: string | null; matchTime: string | null }> }) => g.matches)
+      .find((m: { id: string }) => m.id === refreshedGroupMatches[0]!.id);
+    expect(schedMatch?.tableNumber).toBe("3");
+    expect(schedMatch?.matchTime).toBe("14:30");
+
+    for (const gm of refreshedGroupMatches) {
       const mRes = await app.inject({
         method: "PATCH",
         url: `/api/v1/leagues/${league.id}/stages/${stage.id}/categories/${category.id}/bracket/matches/${gm.id}`,
@@ -936,6 +982,15 @@ describe("Leagues & Tournaments Part 3 Bracket API routes", () => {
     }
     expect(bracket.allGroupMatchesCompleted).toBe(true);
 
+    // Regenerate groups is blocked once a game has been recorded
+    const regenAfterRes = await app.inject({
+      method: "POST",
+      url: `/api/v1/leagues/${league.id}/stages/${stage.id}/categories/${category.id}/bracket/generate`,
+      headers: { authorization: "Bearer token-owner" },
+      payload: { onlyIfNoGamesRecorded: true }
+    });
+    expect(regenAfterRes.statusCode).toBe(400);
+
     // 4. Advance to crossover knockout -> 2 SF + 1 Final + 1 Third Place
     const advRes = await app.inject({
       method: "POST",
@@ -944,6 +999,7 @@ describe("Leagues & Tournaments Part 3 Bracket API routes", () => {
     });
     expect(advRes.statusCode).toBe(200);
     bracket = advRes.json();
+    expect(bracket.isKnockoutProjected).toBe(false);
     expect(bracket.knockoutMatches).toHaveLength(3);
     expect(bracket.thirdPlaceMatch).toBeTruthy();
 
@@ -951,6 +1007,8 @@ describe("Leagues & Tournaments Part 3 Bracket API routes", () => {
       (m: { roundNumber: number; matchOrder: number }) =>
         m.roundNumber === 1 && m.matchOrder === 1
     );
+    expect(sf1.player1Id).toBeTruthy();
+    expect(sf1.player1Source?.type).toBe("GROUP_RANK");
     const sf2 = bracket.knockoutMatches.find(
       (m: { roundNumber: number; matchOrder: number }) =>
         m.roundNumber === 1 && m.matchOrder === 2

@@ -98,7 +98,8 @@ export class LeaguesTournamentsController {
       request.params.tournamentId,
       request.params.categoryId,
       getRequester(request),
-      request.body?.randomSeed
+      request.body?.randomSeed,
+      request.body?.onlyIfNoGamesRecorded
     );
     return reply.status(200).send(result);
   };

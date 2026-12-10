@@ -1,7 +1,9 @@
 import type { LeagueRequester } from "./leagues.service.js";
 import {
+  attachProjectedSourcesToPersistedMatches,
   buildKnockoutBracket,
   buildKnockoutSlotsFromGroups,
+  buildProjectedKnockoutBracket,
   collectDownstreamKnockoutMatchIds,
   computeFinalPlacements,
   computeGroupStandings,
@@ -113,10 +115,10 @@ export class LeaguesTournamentsService {
     entry: TournamentBracketEntryRecord
   ): TournamentBracketResponse {
     const groupMatches = entry.matches.filter((m) => m.stageType === "GROUP");
-    const knockoutMatches = entry.matches.filter(
+    const persistedKnockoutMatches = entry.matches.filter(
       (m) => m.stageType === "KNOCKOUT"
     );
-    const thirdPlaceMatch =
+    const persistedThirdPlaceMatch =
       entry.matches.find((m) => m.stageType === "THIRD_PLACE") ?? null;
 
     const advancingCount =
@@ -147,6 +149,38 @@ export class LeaguesTournamentsService {
       };
     });
 
+    const isGroupsWithKnockout =
+      entry.format === "GROUPS_AND_KNOCKOUT" && groups.length > 0;
+    const isKnockoutProjected =
+      isGroupsWithKnockout && persistedKnockoutMatches.length === 0;
+
+    const projected = isGroupsWithKnockout
+      ? buildProjectedKnockoutBracket({
+          entryId: entry.entryId,
+          groups,
+          advancingPerGroup: entry.advancingPerGroup ?? 2,
+          hasThirdPlaceMatch: entry.hasThirdPlaceMatch,
+          setRules: entry.stageSetRules
+        })
+      : null;
+
+    let knockoutMatches = persistedKnockoutMatches;
+    let thirdPlaceMatch = persistedThirdPlaceMatch;
+
+    if (isKnockoutProjected && projected) {
+      knockoutMatches = projected.knockoutMatches;
+      thirdPlaceMatch = projected.thirdPlaceMatch;
+    } else if (isGroupsWithKnockout && projected) {
+      const enriched = attachProjectedSourcesToPersistedMatches({
+        knockoutMatches: persistedKnockoutMatches,
+        thirdPlaceMatch: persistedThirdPlaceMatch,
+        projectedKnockoutMatches: projected.knockoutMatches,
+        projectedThirdPlaceMatch: projected.thirdPlaceMatch
+      });
+      knockoutMatches = enriched.knockoutMatches;
+      thirdPlaceMatch = enriched.thirdPlaceMatch;
+    }
+
     const allGroupMatchesCompleted =
       groupMatches.length > 0 &&
       groupMatches.every(
@@ -173,7 +207,8 @@ export class LeaguesTournamentsService {
       entry.format === "GROUPS_AND_KNOCKOUT"
     ) {
       const finalDone = Boolean(
-        finalMatch &&
+        !isKnockoutProjected &&
+          finalMatch &&
           (finalMatch.status === "COMPLETED" ||
             finalMatch.status === "WALKOVER") &&
           finalMatch.winnerId
@@ -222,6 +257,7 @@ export class LeaguesTournamentsService {
       groups,
       knockoutMatches,
       thirdPlaceMatch,
+      isKnockoutProjected,
       allGroupMatchesCompleted,
       hasUnresolvedGroupTies,
       readyToPublish,
@@ -441,7 +477,8 @@ export class LeaguesTournamentsService {
     tournamentId: string,
     categoryId: string,
     requester: LeagueRequester,
-    randomSeed?: number
+    randomSeed?: number,
+    onlyIfNoGamesRecorded?: boolean
   ): Promise<TournamentBracketResponse> {
     const { league, stage, category, canManage } = await this.resolveContext(
       leagueId,
@@ -460,6 +497,21 @@ export class LeaguesTournamentsService {
       throw new LeagueValidationError(
         "Configure the tournament format before generating groups or brackets."
       );
+    }
+
+    if (onlyIfNoGamesRecorded) {
+      const hasRecordedGames = entry.matches.some(
+        (m) =>
+          m.status === "COMPLETED" ||
+          m.status === "WALKOVER" ||
+          m.status === "IN_PROGRESS" ||
+          m.setScores.length > 0
+      );
+      if (hasRecordedGames) {
+        throw new LeagueValidationError(
+          "Cannot regenerate groups after match results have been recorded."
+        );
+      }
     }
 
     if (entry.participants.length < 2) {
@@ -672,6 +724,8 @@ export class LeaguesTournamentsService {
       player1SetsWon?: number | undefined;
       player2SetsWon?: number | undefined;
       setScores?: SetScoreItem[] | undefined;
+      tableNumber?: string | null | undefined;
+      matchTime?: string | null | undefined;
       resetDownstream: boolean;
     }
   ): Promise<TournamentBracketResponse> {
@@ -706,10 +760,25 @@ export class LeaguesTournamentsService {
       player1Id: match.player1Id,
       player2Id: match.player2Id,
       winnerId: input.winnerId,
-      player1SetsWon: input.player1SetsWon,
-      player2SetsWon: input.player2SetsWon,
-      setScores: input.setScores
+      player1SetsWon:
+        input.player1SetsWon ??
+        (input.status === "IN_PROGRESS" ? match.player1SetsWon : undefined),
+      player2SetsWon:
+        input.player2SetsWon ??
+        (input.status === "IN_PROGRESS" ? match.player2SetsWon : undefined),
+      setScores:
+        input.setScores ??
+        (input.status === "IN_PROGRESS" ? match.setScores : undefined)
     });
+
+    const nextTableNumber =
+      input.tableNumber === undefined
+        ? undefined
+        : input.tableNumber?.trim() || null;
+    const nextMatchTime =
+      input.matchTime === undefined
+        ? undefined
+        : input.matchTime?.trim() || null;
 
     let clearedDownstreamMatchIds: string[] = [];
     const downstreamSlotUpdates: Array<{
@@ -774,6 +843,8 @@ export class LeaguesTournamentsService {
         player1SetsWon: normalized.player1SetsWon,
         player2SetsWon: normalized.player2SetsWon,
         setScores: normalized.setScores,
+        tableNumber: nextTableNumber,
+        matchTime: nextMatchTime,
         resetDownstream: input.resetDownstream
       },
       clearedDownstreamMatchIds,

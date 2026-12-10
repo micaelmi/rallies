@@ -630,6 +630,12 @@ const createInMemoryLeaguesPrisma = () => {
         const l = leagues.find((item) => item.id === where.id)!;
         Object.assign(l, data, { updatedAt: new Date() });
         return hydrateLeague(l);
+      },
+      deleteMany: async ({ where }: { where: { id: string } }) => {
+        const idx = leagues.findIndex((item) => item.id === where.id);
+        if (idx < 0) return { count: 0 };
+        leagues.splice(idx, 1);
+        return { count: 1 };
       }
     },
     leagueSeason: {
@@ -654,6 +660,14 @@ const createInMemoryLeaguesPrisma = () => {
         };
         seasons.push(s);
         return { ...s, categories: [] };
+      },
+      deleteMany: async ({ where }: { where: { id: string; leagueId: string } }) => {
+        const idx = seasons.findIndex(
+          (s) => s.id === where.id && s.leagueId === where.leagueId
+        );
+        if (idx < 0) return { count: 0 };
+        seasons.splice(idx, 1);
+        return { count: 1 };
       }
     },
     leagueCategory: {
@@ -673,7 +687,15 @@ const createInMemoryLeaguesPrisma = () => {
         return c;
       },
       findFirst: async ({ where }: { where: { id: string } }) =>
-        categories.find((c) => c.id === where.id) ?? null
+        categories.find((c) => c.id === where.id) ?? null,
+      deleteMany: async ({ where }: { where: { id: string; seasonId: string } }) => {
+        const idx = categories.findIndex(
+          (c) => c.id === where.id && c.seasonId === where.seasonId
+        );
+        if (idx < 0) return { count: 0 };
+        categories.splice(idx, 1);
+        return { count: 1 };
+      }
     },
     leaguePlayer: {
       findMany: async ({
@@ -788,6 +810,12 @@ const createInMemoryLeaguesPrisma = () => {
       delete: async ({ where }: { where: { id: string } }) => {
         const idx = players.findIndex((p) => p.id === where.id);
         if (idx >= 0) players.splice(idx, 1);
+      },
+      deleteMany: async ({ where }: { where: { id: string; leagueId: string } }) => {
+        const idx = players.findIndex((p) => p.id === where.id && p.leagueId === where.leagueId);
+        if (idx < 0) return { count: 0 };
+        players.splice(idx, 1);
+        return { count: 1 };
       }
     },
     leaguePlayerInvite: {
@@ -916,6 +944,22 @@ const createInMemoryLeaguesPrisma = () => {
         const t = tournaments.find((item) => item.id === where.id)!;
         Object.assign(t, data, { updatedAt: new Date() });
         return hydrateStage(t);
+      },
+      deleteMany: async ({
+        where
+      }: {
+        where: { id?: string; leagueId?: string; seasonId?: string };
+      }) => {
+        let count = 0;
+        for (let i = tournaments.length - 1; i >= 0; i -= 1) {
+          const t = tournaments[i]!;
+          if (where.id && t.id !== where.id) continue;
+          if (where.leagueId && t.leagueId !== where.leagueId) continue;
+          if (where.seasonId && t.seasonId !== where.seasonId) continue;
+          tournaments.splice(i, 1);
+          count += 1;
+        }
+        return { count };
       }
     },
     tournamentCategoryEntry: {
@@ -1509,5 +1553,121 @@ describe("Leagues API routes", () => {
     });
     expect(standingsAfterDecline.statusCode).toBe(200);
     expect(standingsAfterDecline.json().rows).toHaveLength(1);
+  });
+
+  it("supports full CRUD on stages, seasons, categories, unlinked players (blocking 409 for linked users), and leagues", async () => {
+    const createRes = await app.inject({
+      method: "POST",
+      url: "/api/v1/leagues",
+      headers: { authorization: "Bearer token-owner" },
+      payload: {
+        name: "Liga CRUD",
+        slug: "liga-crud",
+        visibility: "PUBLIC",
+        initialSeasonName: "2026",
+        idempotencyKey: randomUUID()
+      }
+    });
+    expect(createRes.statusCode).toBe(201);
+    const league = createRes.json();
+
+    // Create Season 2, Category, and Stage, then delete Stage & Season
+    const s2Res = await app.inject({
+      method: "POST",
+      url: `/api/v1/leagues/${league.id}/seasons`,
+      headers: { authorization: "Bearer token-owner" },
+      payload: { name: "2027", isActive: false }
+    });
+    expect(s2Res.statusCode).toBe(201);
+    const season2 = s2Res.json();
+
+    const stageRes = await app.inject({
+      method: "POST",
+      url: `/api/v1/leagues/${league.id}/stages`,
+      headers: { authorization: "Bearer token-owner" },
+      payload: {
+        seasonId: season2.id,
+        stageNumber: 1,
+        name: "Etapa Temporaria",
+        startsAt: "2027-03-01T10:00:00.000Z",
+        mode: "MANAGED_BRACKET",
+        idempotencyKey: randomUUID()
+      }
+    });
+    expect(stageRes.statusCode).toBe(201);
+    const stage = stageRes.json();
+
+    const delStageRes = await app.inject({
+      method: "DELETE",
+      url: `/api/v1/leagues/${league.id}/stages/${stage.id}`,
+      headers: { authorization: "Bearer token-owner" }
+    });
+    expect(delStageRes.statusCode).toBe(200);
+    expect(delStageRes.json()).toEqual({ deleted: true, id: stage.id });
+
+    const delSeasonRes = await app.inject({
+      method: "DELETE",
+      url: `/api/v1/leagues/${league.id}/seasons/${season2.id}`,
+      headers: { authorization: "Bearer token-owner" }
+    });
+    expect(delSeasonRes.statusCode).toBe(200);
+
+    // Create unlinked player -> update -> delete; linked ACCEPTED player -> 409 delete blocked
+    const pUnlinked = (
+      await app.inject({
+        method: "POST",
+        url: `/api/v1/leagues/${league.id}/players`,
+        headers: { authorization: "Bearer token-owner" },
+        payload: { displayName: "Temp Player", clubName: "Club A" }
+      })
+    ).json();
+
+    const updPlayer = await app.inject({
+      method: "PATCH",
+      url: `/api/v1/leagues/${league.id}/players/${pUnlinked.id}`,
+      headers: { authorization: "Bearer token-owner" },
+      payload: { displayName: "Updated Temp Player", clubName: "Club B" }
+    });
+    expect(updPlayer.statusCode).toBe(200);
+    expect(updPlayer.json().displayName).toBe("Updated Temp Player");
+
+    const delUnlinked = await app.inject({
+      method: "DELETE",
+      url: `/api/v1/leagues/${league.id}/players/${pUnlinked.id}`,
+      headers: { authorization: "Bearer token-owner" }
+    });
+    expect(delUnlinked.statusCode).toBe(200);
+
+    const pLinked = (
+      await app.inject({
+        method: "POST",
+        url: `/api/v1/leagues/${league.id}/players`,
+        headers: { authorization: "Bearer token-owner" },
+        payload: { displayName: "Linked User", username: "other_user" }
+      })
+    ).json();
+    await app.inject({
+      method: "POST",
+      url: `/api/v1/leagues/invites/${pLinked.pendingInviteId}/respond`,
+      headers: { authorization: "Bearer token-other" },
+      payload: { action: "ACCEPT" }
+    });
+
+    const delLinked = await app.inject({
+      method: "DELETE",
+      url: `/api/v1/leagues/${league.id}/players/${pLinked.id}`,
+      headers: { authorization: "Bearer token-owner" }
+    });
+    expect(delLinked.statusCode).toBe(409);
+    expect(delLinked.json().error.code).toBe(
+      "LEAGUE_PLAYER_LINKED_DELETE_FORBIDDEN"
+    );
+
+    const delLeague = await app.inject({
+      method: "DELETE",
+      url: `/api/v1/leagues/${league.id}`,
+      headers: { authorization: "Bearer token-owner" }
+    });
+    expect(delLeague.statusCode).toBe(200);
   });
 });

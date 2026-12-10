@@ -11,6 +11,7 @@ import { registerLeaguesRoutes } from "../modules/leagues/leagues.routes.js";
 import { registerProfilesRoutes } from "../modules/profiles/profiles.routes.js";
 import { registerScoreboardRoutes } from "../modules/scoreboard/scoreboard.routes.js";
 import { registerSupportRoutes } from "../modules/support/support.routes.js";
+import { registerTournamentsRoutes } from "../modules/tournaments/tournaments.routes.js";
 import { registerUploadsRoutes } from "../modules/uploads/uploads.routes.js";
 import { registerWalletRoutes } from "../modules/wallet/wallet.routes.js";
 import { registerClerkWebhookRoutes } from "../modules/webhooks/clerk.routes.js";
@@ -23,6 +24,7 @@ export const registerRoutes = async (app: FastifyInstance): Promise<void> => {
   await app.register(registerClubsRoutes, { prefix: "/api/v1/clubs" });
   await app.register(registerEventsRoutes, { prefix: "/api/v1/events" });
   await app.register(registerLeaguesRoutes, { prefix: "/api/v1/leagues" });
+  await app.register(registerTournamentsRoutes, { prefix: "/api/v1/tournaments" });
   await app.register(registerScoreboardRoutes, { prefix: "/api/v1/scoreboard" });
   await app.register(registerSupportRoutes, { prefix: "/api/v1/support" });
   await app.register(registerUploadsRoutes, { prefix: "/api/v1/uploads" });

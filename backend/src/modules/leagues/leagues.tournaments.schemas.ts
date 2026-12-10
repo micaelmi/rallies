@@ -99,7 +99,8 @@ export const replaceBracketParticipantsBodySchema = z
 
 export const generateBracketBodySchema = z
   .object({
-    randomSeed: z.number().int().min(1).optional()
+    randomSeed: z.number().int().min(1).optional(),
+    onlyIfNoGamesRecorded: z.boolean().optional()
   })
   .strict()
   .default({});
@@ -117,6 +118,8 @@ export const updateBracketMatchBodySchema = z
     player1SetsWon: z.number().int().min(0).max(7).optional(),
     player2SetsWon: z.number().int().min(0).max(7).optional(),
     setScores: z.array(setScoreItemSchema).max(7).optional(),
+    tableNumber: z.string().trim().max(32).nullable().optional(),
+    matchTime: z.string().trim().max(40).nullable().optional(),
     resetDownstream: z.boolean().default(false)
   })
   .strict();
@@ -182,6 +185,25 @@ export const tournamentGroupStandingRowSchema = z.object({
     .nullable()
 });
 
+export const knockoutSlotSourceSchema = z.discriminatedUnion("type", [
+  z.object({
+    type: z.literal("GROUP_RANK"),
+    groupName: z.string(),
+    groupDisplayOrder: z.number().int(),
+    rank: z.number().int().min(1)
+  }),
+  z.object({
+    type: z.literal("MATCH_WINNER"),
+    roundNumber: z.number().int().min(1),
+    matchOrder: z.number().int().min(1)
+  }),
+  z.object({
+    type: z.literal("MATCH_LOSER"),
+    roundNumber: z.number().int().min(1),
+    matchOrder: z.number().int().min(1)
+  })
+]);
+
 export const tournamentMatchViewSchema = z.object({
   id: z.string(),
   tournamentCategoryEntryId: z.string(),
@@ -196,10 +218,15 @@ export const tournamentMatchViewSchema = z.object({
   player2Name: z.string().nullable(),
   player1ClubName: z.string().nullable(),
   player2ClubName: z.string().nullable(),
+  player1Source: knockoutSlotSourceSchema.nullable().optional(),
+  player2Source: knockoutSlotSourceSchema.nullable().optional(),
+  isProjected: z.boolean().optional(),
   bestOfSets: z.number().int(),
   player1SetsWon: z.number().int(),
   player2SetsWon: z.number().int(),
   setScores: z.array(setScoreItemSchema),
+  tableNumber: z.string().nullable(),
+  matchTime: z.string().nullable(),
   status: TournamentMatchStatusEnum,
   nextMatchId: z.string().nullable(),
   nextMatchSlot: z.number().int().nullable(),
@@ -250,6 +277,7 @@ export const tournamentBracketResponseSchema = z.object({
   groups: z.array(tournamentGroupViewSchema),
   knockoutMatches: z.array(tournamentMatchViewSchema),
   thirdPlaceMatch: tournamentMatchViewSchema.nullable(),
+  isKnockoutProjected: z.boolean(),
   allGroupMatchesCompleted: z.boolean(),
   hasUnresolvedGroupTies: z.boolean(),
   readyToPublish: z.boolean(),

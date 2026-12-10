@@ -70,6 +70,7 @@ describe("OpenAPI & Swagger contract verification", () => {
     expect(declaredTags.has("clubs")).toBe(true);
     expect(declaredTags.has("events")).toBe(true);
     expect(declaredTags.has("leagues")).toBe(true);
+    expect(declaredTags.has("tournaments")).toBe(true);
     expect(declaredTags.has("scoreboard")).toBe(true);
     expect(declaredTags.has("support")).toBe(true);
     expect(declaredTags.has("Admin")).toBe(true);
@@ -297,6 +298,14 @@ describe("OpenAPI & Swagger contract verification", () => {
     );
     expect(jsonBody.paths).toHaveProperty(
       "/api/v1/leagues/{id}/stages/{tournamentId}/categories/{categoryId}/bracket/publish"
+    );
+    expect(jsonBody.paths).toHaveProperty("/api/v1/tournaments/mine");
+    expect(jsonBody.paths).toHaveProperty("/api/v1/tournaments/{id}");
+    expect(jsonBody.paths).toHaveProperty(
+      "/api/v1/tournaments/{id}/categories/{entryId}/bracket"
+    );
+    expect(jsonBody.paths).toHaveProperty(
+      "/api/v1/tournaments/{id}/categories/{entryId}/bracket/complete"
     );
 
     const uiRes = await app.inject({

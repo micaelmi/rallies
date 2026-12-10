@@ -123,6 +123,24 @@ export type TournamentGroupView = {
   standings: TournamentGroupStandingRow[];
 };
 
+export type KnockoutSlotSource =
+  | {
+      type: "GROUP_RANK";
+      groupName: string;
+      groupDisplayOrder: number;
+      rank: number;
+    }
+  | {
+      type: "MATCH_WINNER";
+      roundNumber: number;
+      matchOrder: number;
+    }
+  | {
+      type: "MATCH_LOSER";
+      roundNumber: number;
+      matchOrder: number;
+    };
+
 export type TournamentMatchView = {
   id: string;
   tournamentCategoryEntryId: string;
@@ -137,10 +155,15 @@ export type TournamentMatchView = {
   player2Name: string | null;
   player1ClubName: string | null;
   player2ClubName: string | null;
+  player1Source?: KnockoutSlotSource | null | undefined;
+  player2Source?: KnockoutSlotSource | null | undefined;
+  isProjected?: boolean | undefined;
   bestOfSets: number;
   player1SetsWon: number;
   player2SetsWon: number;
   setScores: SetScoreItem[];
+  tableNumber: string | null;
+  matchTime: string | null;
   status: TournamentMatchStatus;
   nextMatchId: string | null;
   nextMatchSlot: number | null;
@@ -205,6 +228,7 @@ export type TournamentBracketResponse = {
   groups: TournamentGroupView[];
   knockoutMatches: TournamentMatchView[];
   thirdPlaceMatch: TournamentMatchView | null;
+  isKnockoutProjected: boolean;
   allGroupMatchesCompleted: boolean;
   hasUnresolvedGroupTies: boolean;
   readyToPublish: boolean;
@@ -233,6 +257,8 @@ export type UpdateMatchScorePersistenceInput = {
   player1SetsWon: number;
   player2SetsWon: number;
   setScores: SetScoreItem[];
+  tableNumber?: string | null | undefined;
+  matchTime?: string | null | undefined;
   resetDownstream: boolean;
 };
 

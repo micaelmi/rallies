@@ -6,12 +6,14 @@ import {
   type BestOfValue,
   type GroupDraftCreateSpec,
   type GroupTiebreakMethod,
+  type KnockoutSlotSource,
   type MatchDraftCreateSpec,
   type PlacementPreviewItem,
   type SetScoreItem,
   type StageSetRules,
   type TournamentFormat,
   type TournamentGroupStandingRow,
+  type TournamentGroupView,
   type TournamentMatchStageType,
   type TournamentMatchView,
   type TournamentParticipantView,
@@ -129,10 +131,11 @@ export const generateGroupAssignments = (params: {
     );
   }
 
+  const effectivePpg = Math.max(2, playersPerGroup);
   let numGroups =
-    format === "ROUND_ROBIN_ONLY" && participants.length <= playersPerGroup + 1
+    format === "ROUND_ROBIN_ONLY" && participants.length <= effectivePpg + 1
       ? 1
-      : Math.max(1, Math.round(participants.length / Math.max(2, playersPerGroup)));
+      : Math.max(1, Math.ceil(participants.length / effectivePpg));
 
   // Ensure every group can hold at least 2 participants
   while (numGroups > 1 && participants.length / numGroups < 2) {
@@ -145,6 +148,31 @@ export const generateGroupAssignments = (params: {
         "At least 3 participants are required for Groups + Knockout."
       );
     }
+  }
+
+  // When participant count does not divide evenly, smaller groups come FIRST
+  // (e.g., 11 players in groups of 3 -> [2, 3, 3, 3]; 10 players -> [2, 2, 3, 3])
+  // so top tournament heads (Group A, B...) get the clearer path.
+  const baseSize = Math.floor(participants.length / numGroups);
+  const largerGroupCount = participants.length % numGroups;
+  const smallerGroupCount = numGroups - largerGroupCount;
+  const targetCapacities: number[] = Array.from({ length: numGroups }, (_, idx) =>
+    idx < smallerGroupCount ? baseSize : baseSize + 1
+  );
+
+  const snakeSlots: number[] = [];
+  const snakeSlotCounts = new Array<number>(numGroups).fill(0);
+  let cycle = 0;
+  while (snakeSlots.length < participants.length) {
+    const forward = cycle % 2 === 0;
+    for (let step = 0; step < numGroups; step += 1) {
+      const g = forward ? step : numGroups - 1 - step;
+      if (snakeSlotCounts[g]! < targetCapacities[g]!) {
+        snakeSlotCounts[g]! += 1;
+        snakeSlots.push(g);
+      }
+    }
+    cycle += 1;
   }
 
   const groupBuckets: TournamentParticipantView[][] = Array.from(
@@ -162,20 +190,17 @@ export const generateGroupAssignments = (params: {
   const unseeded = participants.filter((p) => p.seedNumber === null);
 
   if (seedingMode === "SEEDED_SNAKE") {
-    // Snake order across groups: 0, 1, ..., G-1, G-1, ..., 0
     for (let i = 0; i < seeded.length; i += 1) {
-      const cycle = Math.floor(i / numGroups);
-      const offset = i % numGroups;
-      const targetIdx =
-        cycle % 2 === 0 ? offset : numGroups - 1 - offset;
+      const targetIdx = snakeSlots[i]!;
       groupBuckets[targetIdx]!.push(seeded[i]!);
     }
 
     const remaining = seededShuffle(unseeded, randomSeed);
     for (const candidate of remaining) {
-      let bestIdx = 0;
+      let bestIdx = -1;
       let bestScore = Number.MAX_SAFE_INTEGER;
       for (let g = 0; g < numGroups; g += 1) {
+        if (groupBuckets[g]!.length >= targetCapacities[g]!) continue;
         const sizeScore = groupBuckets[g]!.length * 100;
         const clubPenalty = countClubClashes(groupBuckets[g]!, candidate);
         const total = sizeScore + clubPenalty;
@@ -189,9 +214,10 @@ export const generateGroupAssignments = (params: {
   } else {
     const allShuffled = seededShuffle(participants, randomSeed);
     for (const candidate of allShuffled) {
-      let bestIdx = 0;
+      let bestIdx = -1;
       let bestScore = Number.MAX_SAFE_INTEGER;
       for (let g = 0; g < numGroups; g += 1) {
+        if (groupBuckets[g]!.length >= targetCapacities[g]!) continue;
         const sizeScore = groupBuckets[g]!.length * 100;
         const clubPenalty = countClubClashes(groupBuckets[g]!, candidate);
         const total = sizeScore + clubPenalty;
@@ -938,6 +964,227 @@ export const buildKnockoutSlotsFromGroups = (params: {
     params.advancingPerGroup
   );
   return raw.map((id) => (id ? id : null));
+};
+
+export const buildProjectedKnockoutBracket = (params: {
+  entryId: string;
+  groups: TournamentGroupView[];
+  advancingPerGroup: number;
+  hasThirdPlaceMatch: boolean;
+  setRules: StageSetRules;
+}): {
+  knockoutMatches: TournamentMatchView[];
+  thirdPlaceMatch: TournamentMatchView | null;
+} => {
+  const orderedGroups = params.groups
+    .slice()
+    .sort((a, b) => a.displayOrder - b.displayOrder);
+
+  const totalQualifiers = orderedGroups.reduce(
+    (sum, g) => sum + Math.min(params.advancingPerGroup, g.participants.length),
+    0
+  );
+  if (totalQualifiers < 2) {
+    return { knockoutMatches: [], thirdPlaceMatch: null };
+  }
+
+  const tokenMap = new Map<
+    string,
+    {
+      source: KnockoutSlotSource;
+      resolvedRow: TournamentGroupStandingRow | null;
+    }
+  >();
+
+  const rankings = orderedGroups.map((g, gIdx) => {
+    const qualCount = Math.min(params.advancingPerGroup, g.participants.length);
+    const isGroupDone =
+      g.matches.length > 0 &&
+      g.matches.every(
+        (m) => m.status === "COMPLETED" || m.status === "WALKOVER"
+      ) &&
+      !g.standings.some((row) => row.hasUnresolvedTie);
+
+    const tokens: string[] = [];
+    for (let rank = 1; rank <= qualCount; rank += 1) {
+      const token = `${gIdx}:${rank}`;
+      tokens.push(token);
+      tokenMap.set(token, {
+        source: {
+          type: "GROUP_RANK",
+          groupName: g.name,
+          groupDisplayOrder: g.displayOrder,
+          rank
+        },
+        resolvedRow: isGroupDone ? (g.standings[rank - 1] ?? null) : null
+      });
+    }
+
+    return {
+      groupIndex: gIdx,
+      rankedParticipantIds: tokens
+    };
+  });
+
+  const rawSlots = orderQualifiersWithOppositeHalfCrossover(
+    rankings,
+    params.advancingPerGroup
+  );
+  const draftSpecs = buildKnockoutBracket({
+    orderedSlots: rawSlots.map((t) => (t ? t : null)),
+    hasThirdPlaceMatch: params.hasThirdPlaceMatch,
+    setRules: params.setRules
+  });
+
+  const nextFeederMap = new Map<string, MatchDraftCreateSpec>();
+  const loserFeederMap = new Map<string, MatchDraftCreateSpec>();
+  for (const spec of draftSpecs) {
+    if (spec.nextMatchTempId && spec.nextMatchSlot) {
+      nextFeederMap.set(`${spec.nextMatchTempId}:${spec.nextMatchSlot}`, spec);
+    }
+    if (spec.loserNextMatchTempId && spec.loserNextMatchSlot) {
+      loserFeederMap.set(
+        `${spec.loserNextMatchTempId}:${spec.loserNextMatchSlot}`,
+        spec
+      );
+    }
+  }
+
+  const resolveSlotInfo = (
+    spec: MatchDraftCreateSpec,
+    slotNum: 1 | 2,
+    participantToken: string | null
+  ): {
+    name: string | null;
+    clubName: string | null;
+    source: KnockoutSlotSource | null;
+  } => {
+    if (participantToken) {
+      const info = tokenMap.get(participantToken);
+      if (info) {
+        const row = info.resolvedRow;
+        const name = row
+          ? row.partnerDisplayName
+            ? `${row.displayName} / ${row.partnerDisplayName}`
+            : row.displayName
+          : null;
+        return {
+          name,
+          clubName: row?.clubName ?? null,
+          source: info.source
+        };
+      }
+    }
+
+    if (spec.stageType === "KNOCKOUT" && spec.roundNumber > 1) {
+      const feeder = nextFeederMap.get(`${spec.tempId}:${slotNum}`);
+      if (feeder && feeder.status !== "BYE") {
+        return {
+          name: null,
+          clubName: null,
+          source: {
+            type: "MATCH_WINNER",
+            roundNumber: feeder.roundNumber,
+            matchOrder: feeder.matchOrder
+          }
+        };
+      }
+    } else if (spec.stageType === "THIRD_PLACE") {
+      const feeder = loserFeederMap.get(`${spec.tempId}:${slotNum}`);
+      if (feeder) {
+        return {
+          name: null,
+          clubName: null,
+          source: {
+            type: "MATCH_LOSER",
+            roundNumber: feeder.roundNumber,
+            matchOrder: feeder.matchOrder
+          }
+        };
+      }
+    }
+
+    return { name: null, clubName: null, source: null };
+  };
+
+  const projectedMatches: TournamentMatchView[] = draftSpecs.map((spec) => {
+    const slot1 = resolveSlotInfo(spec, 1, spec.player1ParticipantId);
+    const slot2 = resolveSlotInfo(spec, 2, spec.player2ParticipantId);
+    return {
+      id: `proj_${spec.tempId}`,
+      tournamentCategoryEntryId: params.entryId,
+      stageType: spec.stageType,
+      roundNumber: spec.roundNumber,
+      matchOrder: spec.matchOrder,
+      groupId: null,
+      player1Id: null,
+      player2Id: null,
+      winnerId: null,
+      player1Name: slot1.name,
+      player2Name: slot2.name,
+      player1ClubName: slot1.clubName,
+      player2ClubName: slot2.clubName,
+      player1Source: slot1.source,
+      player2Source: slot2.source,
+      isProjected: true,
+      bestOfSets: spec.bestOfSets,
+      player1SetsWon: 0,
+      player2SetsWon: 0,
+      setScores: [],
+      tableNumber: null,
+      matchTime: null,
+      status: spec.status,
+      nextMatchId: spec.nextMatchTempId ? `proj_${spec.nextMatchTempId}` : null,
+      nextMatchSlot: spec.nextMatchSlot,
+      loserNextMatchId: spec.loserNextMatchTempId
+        ? `proj_${spec.loserNextMatchTempId}`
+        : null,
+      loserNextMatchSlot: spec.loserNextMatchSlot,
+      scoreboardSessionId: null
+    };
+  });
+
+  return {
+    knockoutMatches: projectedMatches.filter((m) => m.stageType === "KNOCKOUT"),
+    thirdPlaceMatch:
+      projectedMatches.find((m) => m.stageType === "THIRD_PLACE") ?? null
+  };
+};
+
+export const attachProjectedSourcesToPersistedMatches = (params: {
+  knockoutMatches: TournamentMatchView[];
+  thirdPlaceMatch: TournamentMatchView | null;
+  projectedKnockoutMatches: TournamentMatchView[];
+  projectedThirdPlaceMatch: TournamentMatchView | null;
+}): {
+  knockoutMatches: TournamentMatchView[];
+  thirdPlaceMatch: TournamentMatchView | null;
+} => {
+  const byKey = new Map<string, TournamentMatchView>();
+  for (const pm of params.projectedKnockoutMatches) {
+    byKey.set(`${pm.stageType}:${pm.roundNumber}:${pm.matchOrder}`, pm);
+  }
+  if (params.projectedThirdPlaceMatch) {
+    const pm = params.projectedThirdPlaceMatch;
+    byKey.set(`${pm.stageType}:${pm.roundNumber}:${pm.matchOrder}`, pm);
+  }
+
+  const enrich = (m: TournamentMatchView): TournamentMatchView => {
+    const pm = byKey.get(`${m.stageType}:${m.roundNumber}:${m.matchOrder}`);
+    return {
+      ...m,
+      player1Source: pm?.player1Source ?? null,
+      player2Source: pm?.player2Source ?? null,
+      isProjected: false
+    };
+  };
+
+  return {
+    knockoutMatches: params.knockoutMatches.map(enrich),
+    thirdPlaceMatch: params.thirdPlaceMatch
+      ? enrich(params.thirdPlaceMatch)
+      : null
+  };
 };
 
 export const validateAndNormalizeMatchScore = (params: {

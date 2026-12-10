@@ -528,6 +528,7 @@ export type UpdateStagePersistenceInput = {
   location?: string | null | undefined;
   startsAt?: Date | undefined;
   status?: TournamentStatus | undefined;
+  mode?: TournamentMode | undefined;
   eventId?: string | null | undefined;
 };
 
@@ -723,6 +724,22 @@ export interface LeaguesRepository {
   listAcceptedPlayerLeaguesForUser(
     userId: string
   ): Promise<AcceptedPlayerLeagueRecord[]>;
+  deleteLeague(leagueId: string): Promise<boolean>;
+  deleteSeason(leagueId: string, seasonId: string): Promise<boolean>;
+  deleteStage(leagueId: string, tournamentId: string): Promise<boolean>;
+  deletePlayer(leagueId: string, playerId: string): Promise<boolean>;
+}
+
+export class LeaguePlayerLinkedDeleteError extends AppError {
+  public constructor(playerId: string) {
+    super({
+      code: "LEAGUE_PLAYER_LINKED_DELETE_FORBIDDEN",
+      messageKey: "errors.leagues.player_linked_delete_forbidden",
+      statusCode: 409,
+      details: { playerId }
+    });
+    this.name = "LeaguePlayerLinkedDeleteError";
+  }
 }
 
 export class LeaguePlayerAlreadyLinkedError extends AppError {

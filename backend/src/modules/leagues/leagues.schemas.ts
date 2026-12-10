@@ -320,6 +320,7 @@ export const updateStageBodySchema = z
     location: z.string().trim().max(160).nullable().optional(),
     startsAt: z.iso.datetime().optional(),
     status: TournamentStatusEnum.optional(),
+    mode: TournamentModeEnum.optional(),
     eventId: z.string().trim().min(1).max(191).nullable().optional()
   })
   .strict()
@@ -1064,6 +1065,59 @@ export const respondLeagueInviteRouteSchema = {
       invite: leaguePlayerInviteSchema,
       player: leaguePlayerSchema
     }),
+    ...standardErrorResponses
+  }
+};
+
+export const deleteEntityResponseSchema = z.object({
+  deleted: z.literal(true),
+  id: z.string()
+});
+
+export const deleteLeagueRouteSchema = {
+  tags: ["leagues"],
+  summary: "Delete a league and all its seasons, categories, stages, and unlinked data",
+  security: [{ bearerAuth: [] }],
+  headers: leagueAuthenticatedHeadersSchema,
+  params: leagueIdParamSchema,
+  response: {
+    200: deleteEntityResponseSchema,
+    ...standardErrorResponses
+  }
+};
+
+export const deleteSeasonRouteSchema = {
+  tags: ["leagues"],
+  summary: "Delete a league season and its stages/categories",
+  security: [{ bearerAuth: [] }],
+  headers: leagueAuthenticatedHeadersSchema,
+  params: leagueSeasonParamsSchema,
+  response: {
+    200: deleteEntityResponseSchema,
+    ...standardErrorResponses
+  }
+};
+
+export const deleteStageRouteSchema = {
+  tags: ["leagues"],
+  summary: "Delete a tournament stage from a league",
+  security: [{ bearerAuth: [] }],
+  headers: leagueAuthenticatedHeadersSchema,
+  params: leagueStageParamsSchema,
+  response: {
+    200: deleteEntityResponseSchema,
+    ...standardErrorResponses
+  }
+};
+
+export const deletePlayerRouteSchema = {
+  tags: ["leagues"],
+  summary: "Delete an unlinked player from the league roster",
+  security: [{ bearerAuth: [] }],
+  headers: leagueAuthenticatedHeadersSchema,
+  params: leaguePlayerParamsSchema,
+  response: {
+    200: deleteEntityResponseSchema,
     ...standardErrorResponses
   }
 };
