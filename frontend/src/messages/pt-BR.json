@@ -24,7 +24,8 @@
     "signUp": "Criar conta",
     "signOut": "Sair",
     "myProfile": "Meu Perfil",
-    "wallet": "Carteira"
+    "wallet": "Carteira",
+    "notifications": "Notificações"
   },
   "landing": {
     "eyebrow": "Tênis de mesa conectado",
@@ -1260,6 +1261,81 @@
       "IN_PROGRESS": "Em Andamento",
       "COMPLETED": "Concluído",
       "CANCELLED": "Cancelado"
+    }
+  },
+  "notifications": {
+    "title": "Notificações",
+    "subtitle": "Acompanhe convites de ligas, pedidos de clubes e atualizações.",
+    "bellLabel": "Abrir notificações",
+    "unreadCount": "{count} não lidas",
+    "markAllRead": "Marcar todas como lidas",
+    "markRead": "Marcar como lida",
+    "dismiss": "Dispensar",
+    "viewAll": "Ver todas",
+    "filterAll": "Todas",
+    "filterUnread": "Não lidas",
+    "emptyTitle": "Nenhuma notificação ainda",
+    "emptySubtitle": "Convites, novidades dos clubes e atividades aparecerão aqui.",
+    "emptyUnreadTitle": "Tudo em dia",
+    "emptyUnreadSubtitle": "Você não tem notificações não lidas no momento.",
+    "loading": "Carregando notificações...",
+    "loadMore": "Carregar mais",
+    "justNow": "Agora",
+    "accept": "Aceitar",
+    "decline": "Recusar",
+    "approve": "Aprovar",
+    "reject": "Recusar",
+    "processing": "Salvando...",
+    "statusAccepted": "Aceito",
+    "statusDeclined": "Recusado",
+    "statusExpired": "Expirado",
+    "actionError": "Não foi possível atualizar esta notificação. Tente novamente.",
+    "leagueInviteAccepted": "Perfil vinculado à liga {leagueName}.",
+    "leagueInviteDeclined": "Convite de {leagueName} recusado.",
+    "clubRequestApproved": "{requesterName} foi aprovado para entrar em {clubName}.",
+    "clubRequestRejected": "Pedido de entrada de {requesterName} recusado.",
+    "someone": "Alguém",
+    "types": {
+      "LEAGUE_PLAYER_INVITE": {
+        "title": "Convite para vincular perfil em liga",
+        "description": "{leagueName} convidou você para vincular o atleta \"{playerName}\" ao seu perfil."
+      },
+      "TOURNAMENT_PLAYER_INVITE": {
+        "title": "Convite para vincular atleta em torneio",
+        "description": "{tournamentName} convidou você para vincular o atleta \"{playerName}\" ao seu perfil."
+      },
+      "TOURNAMENT_RESULT_LINKED": {
+        "title": "Novo resultado de torneio vinculado",
+        "description": "Seu resultado em {tournamentName} está disponível."
+      },
+      "CLUB_INVITE": {
+        "title": "Convite para clube",
+        "description": "Você foi convidado para participar de {clubName}."
+      },
+      "CLUB_JOIN_REQUEST": {
+        "title": "Novo pedido de entrada no clube",
+        "description": "{requesterName} pediu para entrar em {clubName}."
+      },
+      "CLUB_JOIN_APPROVED": {
+        "title": "Entrada no clube aprovada",
+        "description": "Seu pedido para entrar em {clubName} foi aprovado."
+      },
+      "CLUB_JOIN_REJECTED": {
+        "title": "Entrada no clube recusada",
+        "description": "Seu pedido para entrar em {clubName} foi recusado."
+      },
+      "CLUB_ANNOUNCEMENT": {
+        "title": "Comunicado de {clubName}",
+        "description": "{announcementTitle}"
+      },
+      "NEW_FOLLOWER": {
+        "title": "Novo seguidor",
+        "description": "{actorName} começou a seguir você."
+      },
+      "GENERIC": {
+        "title": "Notificação",
+        "description": "Você tem uma nova atualização."
+      }
     }
   }
 }

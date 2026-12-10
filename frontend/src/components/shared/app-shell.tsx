@@ -28,6 +28,7 @@ import type { AppLocale } from "@/i18n/routing";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { getApiBaseUrl } from "@/lib/api/config";
 import { cn } from "@/lib/utils";
+import { NotificationBell } from "@/components/notifications/notification-bell";
 import { ModeToggle } from "./mode-toggle";
 import { LocaleSwitcher } from "./site-locale-switcher";
 
@@ -350,8 +351,9 @@ export function AppShell({ locale, hasClerk, authSlot, children }: AppShellProps
               </Link>
             </div>
 
-            {/* Right side: Coins + Clerk profile icon (+ mobile burger trigger on mobile only) */}
+            {/* Right side: Notifications + Coins + Clerk profile icon (+ mobile burger trigger on mobile only) */}
             <div className="flex items-center gap-2">
+              <NotificationBell hasClerk={hasClerk} />
               <div data-testid="navbar-auth-slot">{authSlot}</div>
 
               <Button

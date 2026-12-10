@@ -24,7 +24,8 @@
     "signUp": "Sign up",
     "signOut": "Sign out",
     "myProfile": "My Profile",
-    "wallet": "Wallet"
+    "wallet": "Wallet",
+    "notifications": "Notifications"
   },
   "landing": {
     "eyebrow": "Table tennis, connected",
@@ -1260,6 +1261,81 @@
       "IN_PROGRESS": "In Progress",
       "COMPLETED": "Completed",
       "CANCELLED": "Cancelled"
+    }
+  },
+  "notifications": {
+    "title": "Notifications",
+    "subtitle": "Stay up to date with league invites, club requests, and updates.",
+    "bellLabel": "Open notifications",
+    "unreadCount": "{count} unread",
+    "markAllRead": "Mark all read",
+    "markRead": "Mark read",
+    "dismiss": "Dismiss",
+    "viewAll": "View all",
+    "filterAll": "All",
+    "filterUnread": "Unread",
+    "emptyTitle": "No notifications yet",
+    "emptySubtitle": "Invites, club updates, and activity will appear here.",
+    "emptyUnreadTitle": "All caught up",
+    "emptyUnreadSubtitle": "You have no unread notifications right now.",
+    "loading": "Loading notifications...",
+    "loadMore": "Load more",
+    "justNow": "Just now",
+    "accept": "Accept",
+    "decline": "Decline",
+    "approve": "Approve",
+    "reject": "Decline",
+    "processing": "Saving...",
+    "statusAccepted": "Accepted",
+    "statusDeclined": "Declined",
+    "statusExpired": "Expired",
+    "actionError": "Could not update this notification. Please try again.",
+    "leagueInviteAccepted": "Profile linked to {leagueName}.",
+    "leagueInviteDeclined": "Invitation from {leagueName} declined.",
+    "clubRequestApproved": "{requesterName} was approved to join {clubName}.",
+    "clubRequestRejected": "Join request from {requesterName} was declined.",
+    "someone": "Someone",
+    "types": {
+      "LEAGUE_PLAYER_INVITE": {
+        "title": "League profile link invitation",
+        "description": "{leagueName} invited you to link player \"{playerName}\" to your profile."
+      },
+      "TOURNAMENT_PLAYER_INVITE": {
+        "title": "Tournament player link invitation",
+        "description": "{tournamentName} invited you to link player \"{playerName}\" to your profile."
+      },
+      "TOURNAMENT_RESULT_LINKED": {
+        "title": "New tournament result linked",
+        "description": "Your result in {tournamentName} is ready."
+      },
+      "CLUB_INVITE": {
+        "title": "Club invitation",
+        "description": "You were invited to join {clubName}."
+      },
+      "CLUB_JOIN_REQUEST": {
+        "title": "New club join request",
+        "description": "{requesterName} requested to join {clubName}."
+      },
+      "CLUB_JOIN_APPROVED": {
+        "title": "Club membership approved",
+        "description": "Your request to join {clubName} was approved."
+      },
+      "CLUB_JOIN_REJECTED": {
+        "title": "Club membership declined",
+        "description": "Your request to join {clubName} was declined."
+      },
+      "CLUB_ANNOUNCEMENT": {
+        "title": "Club announcement from {clubName}",
+        "description": "{announcementTitle}"
+      },
+      "NEW_FOLLOWER": {
+        "title": "New follower",
+        "description": "{actorName} started following you."
+      },
+      "GENERIC": {
+        "title": "Notification",
+        "description": "You have a new update."
+      }
     }
   }
 }

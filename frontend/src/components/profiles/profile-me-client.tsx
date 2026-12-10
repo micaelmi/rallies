@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { LeagueInvitesBanner } from "@/components/leagues/league-invites-banner";
 import { MyCreationsSection } from "./my-creations-section";
 import { ProfileEditForm } from "./profile-edit-form";
 import { ProfileMeHeader } from "./profile-me-header";
@@ -26,8 +25,6 @@ export function ProfileMeClient({
         initialClerkAvatarUrl={initialClerkAvatarUrl}
         coinsAwardedJustNow={coinsAwardedJustNow}
       />
-
-      <LeagueInvitesBanner />
 
       <ProfileEditForm
         mode="self"

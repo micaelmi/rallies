@@ -5,7 +5,6 @@ import { ArrowRight, Calendar, MapPin, Sparkles, Trophy, Users, X } from "lucide
 import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import type { LandingClubItem, LandingEventItem } from "@/components/landing/landing-page-view";
-import { LeagueInvitesBanner } from "@/components/leagues/league-invites-banner";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -155,8 +154,6 @@ export function AppDashboardClient({
           </div>
         </div>
       </Card>
-
-      <LeagueInvitesBanner />
 
       {/* Preferred Area / Location Filter (Browser-persisted) */}
       <Card className="p-4 sm:p-5" data-testid="app-location-filter-card">
