@@ -12,7 +12,7 @@ test.describe.serial("Leagues & Tournaments Part 2 — Profile Linking & Invitat
     request
   }) => {
     await request.post(`${MOCK_API_BASE}/e2e/leagues/reset`, {
-      data: { walletBalance: 1000 }
+      data: { walletBalance: 1000, autoImportTournamentResults: false }
     });
 
     await page.goto("/en/leagues/liga-nipo-brasileira");
@@ -74,7 +74,7 @@ test.describe.serial("Leagues & Tournaments Part 2 — Profile Linking & Invitat
     request
   }) => {
     await request.post(`${MOCK_API_BASE}/e2e/leagues/reset`, {
-      data: { walletBalance: 1000 }
+      data: { walletBalance: 1000, autoImportTournamentResults: false }
     });
 
     // Link & accept lp_rafael cleanly first

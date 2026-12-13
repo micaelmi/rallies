@@ -25,6 +25,8 @@ const profiles = new Map([
       playStyle: "OFFENSIVE",
       category: "Absoluto",
       hasNoRating: false,
+      autoImportTournamentResults: true,
+      showClubsOnProfile: true,
       ratings: [{ system: "CBTM", customSystemName: null, points: 1450 }],
       bestResults: [],
       isPlayerCardComplete: true,
@@ -54,6 +56,8 @@ const profiles = new Map([
       playStyle: "OFFENSIVE",
       category: "Elite",
       hasNoRating: false,
+      autoImportTournamentResults: true,
+      showClubsOnProfile: true,
       ratings: [{ system: "ITTF", customSystemName: null, points: 2800 }],
       bestResults: [],
       isPlayerCardComplete: true,
@@ -83,6 +87,8 @@ const profiles = new Map([
       playStyle: null,
       category: null,
       hasNoRating: true,
+      autoImportTournamentResults: true,
+      showClubsOnProfile: true,
       ratings: [],
       bestResults: [],
       isPlayerCardComplete: false,
@@ -112,6 +118,8 @@ const profiles = new Map([
       playStyle: null,
       category: null,
       hasNoRating: true,
+      autoImportTournamentResults: true,
+      showClubsOnProfile: true,
       ratings: [],
       bestResults: [],
       isPlayerCardComplete: false,
@@ -158,6 +166,8 @@ const checkoutSessions = new Map();
 const syncedSessionIds = new Set();
 const clubsList = [];
 const eventsList = [];
+const clubAnnouncementsList = [];
+let clubAnnouncementSeq = 0;
 
 const normalizeLeagueName = (value = "") =>
   String(value)
@@ -497,13 +507,19 @@ function createVirtualLeagueForStandalone(entry) {
     players.push({
       id: p.leaguePlayerId,
       displayName: p.displayName,
-      clubName: p.clubName ?? null
+      clubName: p.clubName ?? null,
+      userId: p.userId ?? null,
+      linkedUsername: p.linkedUsername ?? null,
+      linkStatus: p.linkStatus ?? "UNLINKED"
     });
     if (p.partnerDisplayName && p.partnerPlayerId) {
       players.push({
         id: p.partnerPlayerId,
         displayName: p.partnerDisplayName,
-        clubName: p.partnerClubName ?? null
+        clubName: p.partnerClubName ?? null,
+        userId: p.partnerUserId ?? null,
+        linkedUsername: p.partnerLinkedUsername ?? null,
+        linkStatus: p.partnerLinkStatus ?? "UNLINKED"
       });
     }
   }
@@ -862,6 +878,7 @@ function hydrateMockInvite(state, inv) {
 }
 
 function computeMockProfileRankings(state, targetProfile) {
+  const isOwner = activeE2eSignedIn && activeE2eUserId === targetProfile.userId;
   const items = [];
   for (const league of state.leagues) {
     const canViewPrivate =
@@ -877,6 +894,9 @@ function computeMockProfileRankings(state, targetProfile) {
         p.userId === targetProfile.userId && p.linkStatus === "ACCEPTED"
     );
     if (!acceptedPlayer) continue;
+
+    const playerShowOnProfile = acceptedPlayer.showOnProfile !== false;
+    if (!playerShowOnProfile && !isOwner) continue;
 
     const season =
       league.seasons.find((s) => s.isActive) ?? league.seasons[0] ?? null;
@@ -941,12 +961,14 @@ function computeMockProfileRankings(state, targetProfile) {
         totalPoints: row.totalPoints,
         stagesAttended: row.stagesAttended,
         partnerNames: row.partnerNames,
-        recentPodiums: recentPodiums.slice(0, 5)
+        recentPodiums: recentPodiums.slice(0, 5),
+        showOnProfile: acceptedPlayer.showOnProfile !== false
       });
     }
   }
   return {
     username: targetProfile.username,
+    canManageVisibility: isOwner,
     items
   };
 }
@@ -1084,7 +1106,10 @@ const buildMockNotificationActor = (actorUserId) => {
 };
 
 const emitMockNotification = (input) => {
-  if (!input.userId || (input.actorUserId && input.actorUserId === input.userId)) {
+  if (
+    !input.userId ||
+    (!input.allowSelf && input.actorUserId && input.actorUserId === input.userId)
+  ) {
     return null;
   }
   const now = new Date().toISOString();
@@ -1234,6 +1259,7 @@ const applyMockPoint = (room, scoringSide, pointsDelta) => {
       room.pointsB = 0;
       room.initialServerSide = nextInitial;
       room.currentServerSide = nextInitial;
+      room.sidesSwapped = !room.sidesSwapped;
     }
     room.isDeuce = false;
     room.gamePointSide = null;
@@ -1336,7 +1362,13 @@ const server = http.createServer(async (req, res) => {
   if (req.method === "POST" && url.pathname === "/api/v1/e2e/community/reset") {
     walletBalance = 500;
     activeE2eUserId = "user_e2e_1";
+    activeE2eRole = "USER";
+    activeE2eSignedIn = true;
     clubsList.length = 0;
+    clubAnnouncementsList.length = 0;
+    clubAnnouncementSeq = 0;
+    notificationsList.length = 0;
+    notificationSeq = 0;
     eventsList.length = 0;
     eventsList.push(...createDefaultMockEvents());
     sendJson(res, 200, { balance: walletBalance, userId: activeE2eUserId });
@@ -1435,6 +1467,7 @@ const server = http.createServer(async (req, res) => {
           userId: activeE2eUserId,
           role: "OWNER",
           status: "ACTIVE",
+          showOnProfile: true,
           joinedAt: now,
           createdAt: now,
           updatedAt: now
@@ -1444,6 +1477,391 @@ const server = http.createServer(async (req, res) => {
     clubsList.push(club);
     sendJson(res, 201, { ...club, memberCount: 1 });
     return;
+  }
+
+  const clubsProfileMatch = url.pathname.match(/^\/api\/v1\/clubs\/profiles\/([^/]+)$/);
+  if (req.method === "GET" && clubsProfileMatch) {
+    const targetUsername = decodeURIComponent(clubsProfileMatch[1]).replace(/^@+/, "");
+    const targetProfile = profiles.get(targetUsername);
+    if (
+      !targetProfile ||
+      (targetProfile.status !== "ACTIVE" &&
+        (!activeE2eSignedIn || targetProfile.userId !== activeE2eUserId))
+    ) {
+      sendJson(res, 404, { error: { code: "PROFILE_NOT_FOUND" } });
+      return;
+    }
+    const isOwner = activeE2eSignedIn && activeE2eUserId === targetProfile.userId;
+    const showClubsOnProfile = targetProfile.showClubsOnProfile !== false;
+    const items = [];
+    if (showClubsOnProfile || isOwner) {
+      for (const club of clubsList) {
+        if (club.status !== "ACTIVE") continue;
+        const member = club.members.find(
+          (m) => m.userId === targetProfile.userId && m.status === "ACTIVE"
+        );
+        if (!member) continue;
+        const visible = member.showOnProfile !== false;
+        if (!visible && !isOwner) continue;
+        items.push({
+          clubId: club.id,
+          clubSlug: club.slug,
+          clubName: club.name,
+          clubLogoUrl: club.logoUrl ?? null,
+          city: club.city ?? null,
+          state: club.state ?? null,
+          country: club.country,
+          role: member.role,
+          joinedAt: member.joinedAt ?? null,
+          showOnProfile: visible
+        });
+      }
+    }
+    sendJson(res, 200, {
+      username: targetProfile.username,
+      showClubsOnProfile,
+      canManageVisibility: isOwner,
+      items
+    });
+    return;
+  }
+
+  const clubMembershipVisibilityMatch = url.pathname.match(
+    /^\/api\/v1\/clubs\/profiles\/me\/memberships\/([^/]+)$/
+  );
+  if (req.method === "PATCH" && clubMembershipVisibilityMatch) {
+    if (!activeE2eSignedIn) {
+      sendJson(res, 401, { error: { code: "AUTHENTICATION_REQUIRED" } });
+      return;
+    }
+    const clubId = decodeURIComponent(clubMembershipVisibilityMatch[1]);
+    const club = clubsList.find((c) => c.id === clubId);
+    const member = club?.members.find(
+      (m) => m.userId === activeE2eUserId && m.status === "ACTIVE"
+    );
+    if (!club || !member) {
+      sendJson(res, 404, { error: { code: "CLUB_MEMBER_NOT_FOUND" } });
+      return;
+    }
+    const body = await readBody(req);
+    member.showOnProfile = Boolean(body.showOnProfile);
+    member.updatedAt = new Date().toISOString();
+    sendJson(res, 200, {
+      clubId: club.id,
+      showOnProfile: member.showOnProfile
+    });
+    return;
+  }
+
+  if (req.method === "GET" && url.pathname === "/api/v1/clubs/memberships/me") {
+    if (!activeE2eSignedIn) {
+      sendJson(res, 401, { error: { code: "AUTHENTICATION_REQUIRED" } });
+      return;
+    }
+    const roleOrder = { OWNER: 0, ADMIN: 1, MEMBER: 2 };
+    const items = [];
+    for (const club of clubsList) {
+      if (club.status !== "ACTIVE") continue;
+      const member = club.members.find(
+        (m) => m.userId === activeE2eUserId && m.status === "ACTIVE"
+      );
+      const isOwner = club.ownerId === activeE2eUserId;
+      if (!isOwner && !member) continue;
+      items.push({
+        id: club.id,
+        name: club.name,
+        slug: club.slug,
+        description: club.description,
+        logoUrl: club.logoUrl ?? null,
+        backgroundImageUrl: club.backgroundImageUrl ?? null,
+        backgroundColorHex: club.backgroundColorHex ?? null,
+        country: club.country,
+        state: club.state ?? null,
+        city: club.city ?? null,
+        address: club.address,
+        tier: club.tier ?? "FREE",
+        maxMembers: club.maxMembers ?? 5,
+        monthlyCoinCost: club.monthlyCoinCost ?? 0,
+        ownerId: club.ownerId,
+        status: club.status,
+        memberCount: club.members.filter((m) => m.status === "ACTIVE").length,
+        createdAt: club.createdAt,
+        updatedAt: club.updatedAt,
+        myRole: isOwner ? "OWNER" : member.role,
+        joinedAt: member?.joinedAt ?? club.createdAt
+      });
+    }
+    items.sort((a, b) => (roleOrder[a.myRole] ?? 9) - (roleOrder[b.myRole] ?? 9));
+    sendJson(res, 200, { items });
+    return;
+  }
+
+  if (req.method === "GET" && url.pathname === "/api/v1/clubs/announcements/feed") {
+    if (!activeE2eSignedIn) {
+      sendJson(res, 401, { error: { code: "AUTHENTICATION_REQUIRED" } });
+      return;
+    }
+    const page = Math.max(1, Number(url.searchParams.get("page") ?? 1) || 1);
+    const limit = Math.min(20, Math.max(1, Number(url.searchParams.get("limit") ?? 5) || 5));
+    const myClubIds = new Set(
+      clubsList
+        .filter(
+          (c) =>
+            c.status === "ACTIVE" &&
+            (c.ownerId === activeE2eUserId ||
+              c.members.some((m) => m.userId === activeE2eUserId && m.status === "ACTIVE"))
+        )
+        .map((c) => c.id)
+    );
+    const filtered = clubAnnouncementsList
+      .filter((a) => a.status === "PUBLISHED" && myClubIds.has(a.clubId))
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+      .map((a) => {
+        const club = clubsList.find((c) => c.id === a.clubId);
+        return {
+          ...a,
+          clubSlug: club?.slug ?? "",
+          clubName: club?.name ?? "",
+          clubLogoUrl: club?.logoUrl ?? null
+        };
+      });
+    const start = (page - 1) * limit;
+    sendJson(res, 200, {
+      items: filtered.slice(start, start + limit),
+      page,
+      limit,
+      total: filtered.length
+    });
+    return;
+  }
+
+  const clubAnnouncementsMatch = url.pathname.match(
+    /^\/api\/v1\/clubs\/([^/]+)\/announcements$/
+  );
+  if (clubAnnouncementsMatch) {
+    const clubIdOrSlug = decodeURIComponent(clubAnnouncementsMatch[1]);
+    const club = clubsList.find((c) => c.id === clubIdOrSlug || c.slug === clubIdOrSlug);
+    if (!club) {
+      sendJson(res, 404, { error: { code: "CLUB_NOT_FOUND" } });
+      return;
+    }
+    const member = activeE2eSignedIn
+      ? club.members.find((m) => m.userId === activeE2eUserId && m.status === "ACTIVE")
+      : null;
+    const isManager =
+      activeE2eSignedIn &&
+      (activeE2eRole === "PLATFORM_ADMIN" ||
+        club.ownerId === activeE2eUserId ||
+        member?.role === "OWNER" ||
+        member?.role === "ADMIN");
+    const isActiveMember = Boolean(isManager || member);
+
+    if (req.method === "GET") {
+      if (club.status !== "ACTIVE" && !isManager) {
+        sendJson(res, 404, { error: { code: "CLUB_NOT_FOUND" } });
+        return;
+      }
+      const statusParam = url.searchParams.get("status") ?? "PUBLISHED";
+      if (!isManager && statusParam !== "PUBLISHED") {
+        sendJson(res, 403, { error: { code: "UNAUTHORIZED_CLUB_ACTION" } });
+        return;
+      }
+      const page = Math.max(1, Number(url.searchParams.get("page") ?? 1) || 1);
+      const limit = Math.min(50, Math.max(1, Number(url.searchParams.get("limit") ?? 20) || 20));
+      const allowedStatuses =
+        statusParam === "ALL" ? ["PUBLISHED", "ARCHIVED"] : [statusParam];
+      const allowedVisibilities = isActiveMember
+        ? ["MEMBERS_ONLY", "PUBLIC"]
+        : ["PUBLIC"];
+      const filtered = clubAnnouncementsList
+        .filter(
+          (a) =>
+            a.clubId === club.id &&
+            allowedStatuses.includes(a.status) &&
+            allowedVisibilities.includes(a.visibility)
+        )
+        .sort((a, b) => {
+          if (a.isPinned !== b.isPinned) return a.isPinned ? -1 : 1;
+          return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+        });
+      const start = (page - 1) * limit;
+      sendJson(res, 200, {
+        items: filtered.slice(start, start + limit),
+        page,
+        limit,
+        total: filtered.length,
+        canManage: isManager,
+        isActiveMember
+      });
+      return;
+    }
+
+    if (req.method === "POST") {
+      if (!activeE2eSignedIn) {
+        sendJson(res, 401, { error: { code: "AUTHENTICATION_REQUIRED" } });
+        return;
+      }
+      if (!isManager || club.status !== "ACTIVE") {
+        sendJson(res, 403, { error: { code: "UNAUTHORIZED_CLUB_ACTION" } });
+        return;
+      }
+      const sinceMs = Date.now() - 24 * 60 * 60 * 1000;
+      const recentCount = clubAnnouncementsList.filter(
+        (a) => a.clubId === club.id && new Date(a.createdAt).getTime() >= sinceMs
+      ).length;
+      if (recentCount >= 10) {
+        sendJson(res, 429, {
+          error: { code: "CLUB_ANNOUNCEMENT_RATE_LIMIT_EXCEEDED" }
+        });
+        return;
+      }
+      const body = await readBody(req);
+      const isPinned = Boolean(body.isPinned);
+      if (isPinned) {
+        const pinnedCount = clubAnnouncementsList.filter(
+          (a) => a.clubId === club.id && a.status === "PUBLISHED" && a.isPinned
+        ).length;
+        if (pinnedCount >= 3) {
+          sendJson(res, 409, {
+            error: { code: "CLUB_ANNOUNCEMENT_PIN_LIMIT_REACHED" }
+          });
+          return;
+        }
+      }
+      clubAnnouncementSeq += 1;
+      const now = new Date().toISOString();
+      const authorProf = findMockProfileByUserId(activeE2eUserId);
+      const created = {
+        id: `cann_${clubAnnouncementSeq}`,
+        clubId: club.id,
+        createdById: activeE2eUserId,
+        title: String(body.title ?? "").trim(),
+        content: String(body.content ?? "").trim(),
+        imageUrl: body.imageUrl ?? null,
+        visibility: body.visibility === "PUBLIC" ? "PUBLIC" : "MEMBERS_ONLY",
+        isPinned,
+        status: "PUBLISHED",
+        createdAt: now,
+        updatedAt: now,
+        author: {
+          id: activeE2eUserId,
+          fullName: authorProf?.fullName ?? authorProf?.username ?? "Manager",
+          username: authorProf?.username ?? null,
+          avatarUrl: authorProf?.avatarUrl ?? null
+        }
+      };
+      clubAnnouncementsList.push(created);
+
+      if (body.notifyMembers !== false) {
+        const recipients = club.members
+          .filter((m) => m.status === "ACTIVE" && m.userId !== activeE2eUserId)
+          .map((m) => m.userId);
+        for (const recipientId of recipients) {
+          emitMockNotification({
+            userId: recipientId,
+            actorUserId: activeE2eUserId,
+            type: "CLUB_ANNOUNCEMENT",
+            actionStatus: "NONE",
+            entityType: "CLUB_ANNOUNCEMENT",
+            entityId: created.id,
+            dedupeKey: `club_announcement:${created.id}:${recipientId}`,
+            payload: {
+              clubId: club.id,
+              clubSlug: club.slug,
+              clubName: club.name,
+              announcementId: created.id,
+              announcementTitle: created.title
+            }
+          });
+        }
+      }
+      sendJson(res, 201, created);
+      return;
+    }
+  }
+
+  const clubAnnouncementItemMatch = url.pathname.match(
+    /^\/api\/v1\/clubs\/([^/]+)\/announcements\/([^/]+)$/
+  );
+  if (clubAnnouncementItemMatch) {
+    if (!activeE2eSignedIn) {
+      sendJson(res, 401, { error: { code: "AUTHENTICATION_REQUIRED" } });
+      return;
+    }
+    const clubIdOrSlug = decodeURIComponent(clubAnnouncementItemMatch[1]);
+    const announcementId = decodeURIComponent(clubAnnouncementItemMatch[2]);
+    const club = clubsList.find((c) => c.id === clubIdOrSlug || c.slug === clubIdOrSlug);
+    if (!club) {
+      sendJson(res, 404, { error: { code: "CLUB_NOT_FOUND" } });
+      return;
+    }
+    const member = club.members.find(
+      (m) => m.userId === activeE2eUserId && m.status === "ACTIVE"
+    );
+    const isManager =
+      activeE2eRole === "PLATFORM_ADMIN" ||
+      club.ownerId === activeE2eUserId ||
+      member?.role === "OWNER" ||
+      member?.role === "ADMIN";
+    if (!isManager) {
+      sendJson(res, 403, { error: { code: "UNAUTHORIZED_CLUB_ACTION" } });
+      return;
+    }
+    const idx = clubAnnouncementsList.findIndex(
+      (a) => a.id === announcementId && a.clubId === club.id
+    );
+    if (idx < 0) {
+      sendJson(res, 404, { error: { code: "CLUB_ANNOUNCEMENT_NOT_FOUND" } });
+      return;
+    }
+    const existing = clubAnnouncementsList[idx];
+    if (req.method === "PATCH") {
+      const body = await readBody(req);
+      const nextStatus = body.status ?? existing.status;
+      const nextIsPinned =
+        nextStatus === "ARCHIVED"
+          ? false
+          : body.isPinned !== undefined
+            ? Boolean(body.isPinned)
+            : existing.isPinned;
+      const becomesNewlyPinned =
+        nextStatus === "PUBLISHED" &&
+        nextIsPinned &&
+        !(existing.status === "PUBLISHED" && existing.isPinned);
+      if (becomesNewlyPinned) {
+        const pinnedCount = clubAnnouncementsList.filter(
+          (a) =>
+            a.clubId === club.id &&
+            a.status === "PUBLISHED" &&
+            a.isPinned &&
+            a.id !== existing.id
+        ).length;
+        if (pinnedCount >= 3) {
+          sendJson(res, 409, {
+            error: { code: "CLUB_ANNOUNCEMENT_PIN_LIMIT_REACHED" }
+          });
+          return;
+        }
+      }
+      const updated = {
+        ...existing,
+        ...(body.title !== undefined ? { title: String(body.title).trim() } : {}),
+        ...(body.content !== undefined ? { content: String(body.content).trim() } : {}),
+        ...(body.imageUrl !== undefined ? { imageUrl: body.imageUrl } : {}),
+        ...(body.visibility !== undefined ? { visibility: body.visibility } : {}),
+        isPinned: nextIsPinned,
+        status: nextStatus,
+        updatedAt: new Date().toISOString()
+      };
+      clubAnnouncementsList[idx] = updated;
+      sendJson(res, 200, updated);
+      return;
+    }
+    if (req.method === "DELETE") {
+      clubAnnouncementsList.splice(idx, 1);
+      sendJson(res, 200, { deleted: true, announcementId: existing.id });
+      return;
+    }
   }
 
   if (
@@ -2034,8 +2452,10 @@ const server = http.createServer(async (req, res) => {
     const q = (url.searchParams.get("q") ?? "").trim().toLowerCase();
     const page = Math.max(1, Number(url.searchParams.get("page") ?? 1));
     const limit = Math.max(1, Number(url.searchParams.get("limit") ?? 20));
+    const excludeSelf = url.searchParams.get("excludeSelf") === "true";
     const allMatched = Array.from(profiles.values())
       .filter((p) => p.status === "ACTIVE" && p.visibility !== "CLUB_MATES")
+      .filter((p) => !(excludeSelf && activeE2eUserId && p.userId === activeE2eUserId))
       .filter(
         (p) =>
           !q ||
@@ -2059,11 +2479,19 @@ const server = http.createServer(async (req, res) => {
         ratings: p.ratings ?? [],
         topResult: null
       }));
+    const total = allMatched.length;
+    const totalPages = total === 0 ? 0 : Math.ceil(total / limit);
     sendJson(res, 200, {
       items,
       page,
       limit,
-      total: allMatched.length
+      total,
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages
+      }
     });
     return;
   }
@@ -2120,6 +2548,14 @@ const server = http.createServer(async (req, res) => {
       instagramUrl: body.instagramUrl ?? null,
       description: body.description ?? null,
       preferredLocale: body.preferredLocale ?? "en",
+      autoImportTournamentResults:
+        typeof body.autoImportTournamentResults === "boolean"
+          ? body.autoImportTournamentResults
+          : true,
+      showClubsOnProfile:
+        typeof body.showClubsOnProfile === "boolean"
+          ? body.showClubsOnProfile
+          : true,
       status: "ACTIVE",
       createdAt: timestamp,
       updatedAt: timestamp
@@ -2179,6 +2615,7 @@ const server = http.createServer(async (req, res) => {
       completedGames: [],
       initialServerSide: "A",
       currentServerSide: "A",
+      sidesSwapped: false,
       isDeuce: false,
       gamePointSide: null,
       matchPointSide: null,
@@ -2234,6 +2671,59 @@ const server = http.createServer(async (req, res) => {
       room.broadcastUnlocked = true;
       room.updatedAt = new Date().toISOString();
       broadcastScoreboard(sessionId, { type: "broadcast_unlocked", room });
+    }
+    sendJson(res, 200, room);
+    return;
+  }
+
+  if (
+    req.method === "POST" &&
+    url.pathname.startsWith("/api/v1/scoreboard/sessions/") &&
+    url.pathname.endsWith("/switch-sides")
+  ) {
+    const sessionId = decodeURIComponent(
+      url.pathname
+        .replace("/api/v1/scoreboard/sessions/", "")
+        .replace(/\/switch-sides$/, "")
+    );
+    const room = scoreboardRooms.get(sessionId);
+    if (!room) {
+      sendJson(res, 404, { error: { code: "ROOM_NOT_FOUND" } });
+      return;
+    }
+    if (room.status !== "FINISHED" && room.matchWinnerSide === null) {
+      room.sidesSwapped = !room.sidesSwapped;
+      room.updatedAt = new Date().toISOString();
+      broadcastScoreboard(sessionId, { type: "room_state", room });
+    }
+    sendJson(res, 200, room);
+    return;
+  }
+
+  if (
+    req.method === "POST" &&
+    url.pathname.startsWith("/api/v1/scoreboard/sessions/") &&
+    url.pathname.endsWith("/switch-server")
+  ) {
+    const sessionId = decodeURIComponent(
+      url.pathname
+        .replace("/api/v1/scoreboard/sessions/", "")
+        .replace(/\/switch-server$/, "")
+    );
+    const room = scoreboardRooms.get(sessionId);
+    if (!room) {
+      sendJson(res, 404, { error: { code: "ROOM_NOT_FOUND" } });
+      return;
+    }
+    if (room.status !== "FINISHED" && room.matchWinnerSide === null) {
+      room.initialServerSide = room.initialServerSide === "A" ? "B" : "A";
+      room.currentServerSide = computeMockServingSide(
+        room.pointsA,
+        room.pointsB,
+        room.initialServerSide
+      );
+      room.updatedAt = new Date().toISOString();
+      broadcastScoreboard(sessionId, { type: "room_state", room });
     }
     sendJson(res, 200, room);
     return;
@@ -2495,6 +2985,12 @@ function hydrateMockParticipant(league, entryId, p) {
     partnerPlayerId: p.partnerPlayerId ?? null,
     partnerDisplayName: p2?.displayName ?? null,
     partnerClubName: p2?.clubName ?? null,
+    userId: p1?.userId ?? null,
+    linkedUsername: p1?.linkedUsername ?? null,
+    linkStatus: p1?.linkStatus ?? "UNLINKED",
+    partnerUserId: p2?.userId ?? null,
+    partnerLinkedUsername: p2?.linkedUsername ?? null,
+    partnerLinkStatus: p2?.linkStatus ?? "UNLINKED",
     seedNumber: p.seedNumber ?? null,
     groupId: p.groupId ?? null,
     manualTiebreakOrder: p.manualTiebreakOrder ?? null,
@@ -3427,6 +3923,17 @@ function hydrateMockBracketResponse(league, stage, category, entry) {
     activeE2eUserId = "user_e2e_1";
     activeE2eRole = "USER";
     activeE2eSignedIn = true;
+    const e2eProf = profiles.get("e2e_player");
+    if (e2eProf) {
+      e2eProf.autoImportTournamentResults =
+        typeof body.autoImportTournamentResults === "boolean"
+          ? body.autoImportTournamentResults
+          : true;
+      e2eProf.showClubsOnProfile =
+        typeof body.showClubsOnProfile === "boolean"
+          ? body.showClubsOnProfile
+          : true;
+    }
     sendJson(res, 200, { ok: true, walletBalance });
     return;
   }
@@ -3563,6 +4070,34 @@ function hydrateMockBracketResponse(league, stage, category, entry) {
         return;
       }
       sendJson(res, 200, computeMockProfileRankings(state, targetProfile));
+      return;
+    }
+
+    const linkVisibilityMatch = subPath.match(/^profiles\/me\/links\/([^/]+)$/);
+    if (req.method === "PATCH" && linkVisibilityMatch) {
+      if (!activeE2eSignedIn) {
+        sendJson(res, 401, { error: { code: "AUTHENTICATION_REQUIRED" } });
+        return;
+      }
+      const leaguePlayerId = decodeURIComponent(linkVisibilityMatch[1]);
+      let foundPlayer = null;
+      for (const lg of state.leagues) {
+        const pl = lg.players.find((p) => p.id === leaguePlayerId);
+        if (pl) {
+          foundPlayer = pl;
+          break;
+        }
+      }
+      if (!foundPlayer || foundPlayer.userId !== activeE2eUserId) {
+        sendJson(res, 404, { error: { code: "LEAGUE_RESOURCE_NOT_FOUND" } });
+        return;
+      }
+      const body = await readBody(req);
+      foundPlayer.showOnProfile = Boolean(body.showOnProfile);
+      sendJson(res, 200, {
+        leaguePlayerId: foundPlayer.id,
+        showOnProfile: foundPlayer.showOnProfile
+      });
       return;
     }
 
@@ -3814,44 +4349,70 @@ function hydrateMockBracketResponse(league, stage, category, entry) {
         affiliation: body.affiliation ?? null,
         countryCode: body.countryCode ?? null,
         userId: null,
-        linkStatus: "UNLINKED"
+        linkStatus: "UNLINKED",
+        showOnProfile: true
       };
       league.players.push(player);
 
       if (targetProf) {
         state.seq += 1;
         const now = new Date().toISOString();
+        const autoAccept = targetProf.autoImportTournamentResults !== false;
+        const inviteId = `lpi_${state.seq}`;
         player.userId = targetProf.userId;
-        player.linkStatus = "PENDING";
+        player.linkStatus = autoAccept ? "ACCEPTED" : "PENDING";
+        player.showOnProfile = true;
         state.invites.push({
-          id: `lpi_${state.seq}`,
+          id: inviteId,
           leagueId: league.id,
           leaguePlayerId: player.id,
           invitedUserId: targetProf.userId,
           invitedByUserId: activeE2eUserId,
-          status: "PENDING",
-          respondedAt: null,
+          status: autoAccept ? "ACCEPTED" : "PENDING",
+          respondedAt: autoAccept ? now : null,
           createdAt: now,
           updatedAt: now
         });
-        emitMockNotification({
-          userId: targetProf.userId,
-          actorUserId: activeE2eUserId,
-          type: "LEAGUE_PLAYER_INVITE",
-          actionStatus: "PENDING",
-          entityType: "LEAGUE_PLAYER_INVITE",
-          entityId: `lpi_${state.seq}`,
-          dedupeKey: `league_invite:lpi_${state.seq}`,
-          payload: {
-            inviteId: `lpi_${state.seq}`,
-            leagueId: league.id,
-            leagueSlug: league.slug,
-            leagueName: league.name,
-            leaguePlayerId: player.id,
-            playerName: player.displayName,
-            clubName: player.clubName
+        if (autoAccept) {
+          if (targetProf.userId !== activeE2eUserId) {
+            emitMockNotification({
+              userId: targetProf.userId,
+              actorUserId: activeE2eUserId,
+              type: "TOURNAMENT_RESULT_LINKED",
+              actionStatus: "NONE",
+              entityType: "LEAGUE_PLAYER",
+              entityId: player.id,
+              dedupeKey: `league_linked:${player.id}:${targetProf.userId}`,
+              payload: {
+                leagueId: league.id,
+                leagueSlug: league.slug,
+                leagueName: league.name,
+                leaguePlayerId: player.id,
+                playerName: player.displayName
+              }
+            });
           }
-        });
+        } else {
+          emitMockNotification({
+            allowSelf: true,
+            userId: targetProf.userId,
+            actorUserId: activeE2eUserId,
+            type: "LEAGUE_PLAYER_INVITE",
+            actionStatus: "PENDING",
+            entityType: "LEAGUE_PLAYER_INVITE",
+            entityId: inviteId,
+            dedupeKey: `league_invite:${inviteId}`,
+            payload: {
+              inviteId,
+              leagueId: league.id,
+              leagueSlug: league.slug,
+              leagueName: league.name,
+              leaguePlayerId: player.id,
+              playerName: player.displayName,
+              clubName: player.clubName
+            }
+          });
+        }
       }
 
       sendJson(res, 201, enrichMockPlayer(state, player));
@@ -3895,6 +4456,7 @@ function hydrateMockBracketResponse(league, stage, category, entry) {
           resolveMockNotificationsByEntity("LEAGUE_PLAYER_INVITE", inv.id, "EXPIRED");
         }
       }
+      const autoAccept = targetProf.autoImportTournamentResults !== false;
       state.seq += 1;
       const invite = {
         id: `lpi_${state.seq}`,
@@ -3902,32 +4464,55 @@ function hydrateMockBracketResponse(league, stage, category, entry) {
         leaguePlayerId: player.id,
         invitedUserId: targetProf.userId,
         invitedByUserId: activeE2eUserId,
-        status: "PENDING",
-        respondedAt: null,
+        status: autoAccept ? "ACCEPTED" : "PENDING",
+        respondedAt: autoAccept ? now : null,
         createdAt: now,
         updatedAt: now
       };
       state.invites.push(invite);
       player.userId = targetProf.userId;
-      player.linkStatus = "PENDING";
-      emitMockNotification({
-        userId: targetProf.userId,
-        actorUserId: activeE2eUserId,
-        type: "LEAGUE_PLAYER_INVITE",
-        actionStatus: "PENDING",
-        entityType: "LEAGUE_PLAYER_INVITE",
-        entityId: invite.id,
-        dedupeKey: `league_invite:${invite.id}`,
-        payload: {
-          inviteId: invite.id,
-          leagueId: league.id,
-          leagueSlug: league.slug,
-          leagueName: league.name,
-          leaguePlayerId: player.id,
-          playerName: player.displayName,
-          clubName: player.clubName
+      player.linkStatus = autoAccept ? "ACCEPTED" : "PENDING";
+      player.showOnProfile = true;
+      if (autoAccept) {
+        if (targetProf.userId !== activeE2eUserId) {
+          emitMockNotification({
+            userId: targetProf.userId,
+            actorUserId: activeE2eUserId,
+            type: "TOURNAMENT_RESULT_LINKED",
+            actionStatus: "NONE",
+            entityType: "LEAGUE_PLAYER",
+            entityId: player.id,
+            dedupeKey: `league_linked:${player.id}:${targetProf.userId}`,
+            payload: {
+              leagueId: league.id,
+              leagueSlug: league.slug,
+              leagueName: league.name,
+              leaguePlayerId: player.id,
+              playerName: player.displayName
+            }
+          });
         }
-      });
+      } else {
+        emitMockNotification({
+          allowSelf: true,
+          userId: targetProf.userId,
+          actorUserId: activeE2eUserId,
+          type: "LEAGUE_PLAYER_INVITE",
+          actionStatus: "PENDING",
+          entityType: "LEAGUE_PLAYER_INVITE",
+          entityId: invite.id,
+          dedupeKey: `league_invite:${invite.id}`,
+          payload: {
+            inviteId: invite.id,
+            leagueId: league.id,
+            leagueSlug: league.slug,
+            leagueName: league.name,
+            leaguePlayerId: player.id,
+            playerName: player.displayName,
+            clubName: player.clubName
+          }
+        });
+      }
       sendJson(res, 201, {
         player: enrichMockPlayer(state, player),
         invite: hydrateMockInvite(state, invite)
@@ -4688,6 +5273,17 @@ function hydrateMockBracketResponse(league, stage, category, entry) {
     activeE2eUserId = "user_e2e_1";
     activeE2eRole = "USER";
     activeE2eSignedIn = true;
+    const e2eProf = profiles.get("e2e_player");
+    if (e2eProf) {
+      e2eProf.autoImportTournamentResults =
+        typeof body.autoImportTournamentResults === "boolean"
+          ? body.autoImportTournamentResults
+          : true;
+      e2eProf.showClubsOnProfile =
+        typeof body.showClubsOnProfile === "boolean"
+          ? body.showClubsOnProfile
+          : true;
+    }
     sendJson(res, 200, { ok: true, walletBalance });
     return;
   }
@@ -4721,6 +5317,161 @@ function hydrateMockBracketResponse(league, stage, category, entry) {
         .filter((t) => t.createdById === activeE2eUserId)
         .map(toMockStandaloneSummary);
       sendJson(res, 200, { items });
+      return;
+    }
+
+    const stProfileResultsMatch = subPath.match(/^profiles\/([^/]+)\/results$/);
+    if (req.method === "GET" && stProfileResultsMatch) {
+      const targetUsername = decodeURIComponent(stProfileResultsMatch[1]).replace(/^@+/, "");
+      const targetProfile = profiles.get(targetUsername);
+      if (
+        !targetProfile ||
+        (targetProfile.status !== "ACTIVE" &&
+          (!activeE2eSignedIn || targetProfile.userId !== activeE2eUserId))
+      ) {
+        sendJson(res, 404, { error: { code: "PROFILE_NOT_FOUND" } });
+        return;
+      }
+      const isOwner = activeE2eSignedIn && activeE2eUserId === targetProfile.userId;
+      const items = [];
+      for (const tr of stState.tournaments) {
+        const canViewPrivate =
+          tr.visibility === "PUBLIC" ||
+          activeE2eRole === "PLATFORM_ADMIN" ||
+          (activeE2eSignedIn &&
+            (activeE2eUserId === targetProfile.userId ||
+              activeE2eUserId === tr.createdById));
+        if (!canViewPrivate) continue;
+        for (const cat of tr.categories) {
+          for (const part of cat.participants) {
+            const matchesPrimary =
+              part.userId === targetProfile.userId && part.linkStatus === "ACCEPTED";
+            const matchesPartner =
+              part.partnerUserId === targetProfile.userId &&
+              part.partnerLinkStatus === "ACCEPTED";
+            if (!matchesPrimary && !matchesPartner) continue;
+            const showOnProfile = matchesPrimary
+              ? part.showOnProfile !== false
+              : part.partnerShowOnProfile !== false;
+            if (!showOnProfile && !isOwner) continue;
+            items.push({
+              participantId: part.id,
+              tournamentId: tr.id,
+              tournamentName: tr.name,
+              location: tr.location ?? null,
+              startsAt: tr.startsAt,
+              tournamentStatus: tr.status,
+              categoryId: cat.id,
+              categoryName: cat.name,
+              categoryCode: cat.code,
+              matchFormat: cat.matchFormat,
+              playerDisplayName: matchesPrimary
+                ? part.displayName
+                : part.partnerDisplayName ?? part.displayName,
+              partnerDisplayName: matchesPrimary
+                ? part.partnerDisplayName ?? null
+                : part.displayName,
+              finalPlacement: part.finalPlacement ?? null,
+              engineStatus: cat.engineStatus,
+              showOnProfile
+            });
+          }
+        }
+      }
+      sendJson(res, 200, {
+        username: targetProfile.username,
+        canManageVisibility: isOwner,
+        items
+      });
+      return;
+    }
+
+    const stResultToggleMatch = subPath.match(/^profiles\/me\/results\/([^/]+)$/);
+    if (req.method === "PATCH" && stResultToggleMatch) {
+      if (!activeE2eSignedIn) {
+        sendJson(res, 401, { error: { code: "AUTHENTICATION_REQUIRED" } });
+        return;
+      }
+      const participantId = decodeURIComponent(stResultToggleMatch[1]);
+      let foundPart = null;
+      let isPrimary = false;
+      for (const tr of stState.tournaments) {
+        for (const cat of tr.categories) {
+          const part = cat.participants.find(
+            (p) =>
+              p.id === participantId &&
+              (p.userId === activeE2eUserId || p.partnerUserId === activeE2eUserId)
+          );
+          if (part) {
+            foundPart = part;
+            isPrimary = part.userId === activeE2eUserId;
+            break;
+          }
+        }
+        if (foundPart) break;
+      }
+      if (!foundPart) {
+        sendJson(res, 404, { error: { code: "TOURNAMENT_RESOURCE_NOT_FOUND" } });
+        return;
+      }
+      const body = await readBody(req);
+      const showOnProfile = Boolean(body.showOnProfile);
+      if (isPrimary) {
+        foundPart.showOnProfile = showOnProfile;
+      } else {
+        foundPart.partnerShowOnProfile = showOnProfile;
+      }
+      sendJson(res, 200, { participantId: foundPart.id, showOnProfile });
+      return;
+    }
+
+    const stResultRespondMatch = subPath.match(/^profiles\/me\/results\/([^/]+)\/respond$/);
+    if (req.method === "POST" && stResultRespondMatch) {
+      if (!activeE2eSignedIn) {
+        sendJson(res, 401, { error: { code: "AUTHENTICATION_REQUIRED" } });
+        return;
+      }
+      const participantId = decodeURIComponent(stResultRespondMatch[1]);
+      const body = await readBody(req);
+      const action = body.action === "DECLINE" ? "DECLINE" : "ACCEPT";
+      let foundPart = null;
+      let isPrimary = false;
+      for (const tr of stState.tournaments) {
+        for (const cat of tr.categories) {
+          const part = cat.participants.find(
+            (p) =>
+              p.id === participantId &&
+              (p.userId === activeE2eUserId || p.partnerUserId === activeE2eUserId)
+          );
+          if (part) {
+            foundPart = part;
+            isPrimary = part.userId === activeE2eUserId;
+            break;
+          }
+        }
+        if (foundPart) break;
+      }
+      if (!foundPart) {
+        sendJson(res, 404, { error: { code: "TOURNAMENT_RESOURCE_NOT_FOUND" } });
+        return;
+      }
+      if (isPrimary) {
+        foundPart.linkStatus = action === "ACCEPT" ? "ACCEPTED" : "DECLINED";
+        if (action === "DECLINE") foundPart.userId = null;
+      } else {
+        foundPart.partnerLinkStatus = action === "ACCEPT" ? "ACCEPTED" : "DECLINED";
+        if (action === "DECLINE") foundPart.partnerUserId = null;
+      }
+      resolveMockNotificationsByEntity(
+        "TOURNAMENT_PARTICIPANT",
+        participantId,
+        action === "ACCEPT" ? "ACCEPTED" : "DECLINED",
+        activeE2eUserId
+      );
+      sendJson(res, 200, {
+        participantId: foundPart.id,
+        linkStatus: action === "ACCEPT" ? "ACCEPTED" : "DECLINED"
+      });
       return;
     }
 
@@ -5096,19 +5847,111 @@ function hydrateMockBracketResponse(league, stage, category, entry) {
         category.participants = (body.participants ?? []).map((p) => {
           stState.seq += 1;
           const pid = `st_part_${stState.seq}`;
-          return {
+          const cleanUser =
+            typeof p.username === "string"
+              ? p.username.trim().replace(/^@+/, "")
+              : "";
+          const cleanPartner =
+            typeof p.partnerUsername === "string"
+              ? p.partnerUsername.trim().replace(/^@+/, "")
+              : "";
+          const primaryProf = cleanUser ? profiles.get(cleanUser) ?? null : null;
+          const partnerProf = cleanPartner ? profiles.get(cleanPartner) ?? null : null;
+          const primaryAuto =
+            primaryProf &&
+            (primaryProf.userId === activeE2eUserId ||
+              primaryProf.autoImportTournamentResults !== false);
+          const partnerAuto =
+            partnerProf &&
+            (partnerProf.userId === activeE2eUserId ||
+              partnerProf.autoImportTournamentResults !== false);
+          const item = {
             id: pid,
             leaguePlayerId: pid,
             displayName: p.displayName,
             clubName: p.clubName ?? null,
+            userId: primaryProf?.userId ?? null,
+            linkedUsername: primaryProf?.username ?? null,
+            linkStatus: primaryProf
+              ? primaryAuto
+                ? "ACCEPTED"
+                : "PENDING"
+              : "UNLINKED",
+            showOnProfile: true,
             partnerPlayerId: p.partnerDisplayName ? `${pid}_partner` : null,
             partnerDisplayName: p.partnerDisplayName ?? null,
             partnerClubName: p.partnerClubName ?? null,
+            partnerUserId: partnerProf?.userId ?? null,
+            partnerLinkedUsername: partnerProf?.username ?? null,
+            partnerLinkStatus: partnerProf
+              ? partnerAuto
+                ? "ACCEPTED"
+                : "PENDING"
+              : "UNLINKED",
+            partnerShowOnProfile: true,
             seedNumber: p.seedNumber ?? null,
             groupId: null,
             manualTiebreakOrder: null,
             finalPlacement: null
           };
+          if (primaryProf && !primaryAuto) {
+            emitMockNotification({
+              allowSelf: true,
+              userId: primaryProf.userId,
+              actorUserId: activeE2eUserId,
+              type: "TOURNAMENT_PLAYER_INVITE",
+              actionStatus: "PENDING",
+              entityType: "TOURNAMENT_PARTICIPANT",
+              entityId: pid,
+              dedupeKey: `st_invite:${pid}:${primaryProf.userId}`,
+              payload: {
+                participantId: pid,
+                tournamentId: tournament.id,
+                tournamentName: tournament.name,
+                categoryId: category.id,
+                categoryName: category.name,
+                role: "PRIMARY"
+              }
+            });
+          } else if (primaryProf && primaryProf.userId !== activeE2eUserId) {
+            emitMockNotification({
+              userId: primaryProf.userId,
+              actorUserId: activeE2eUserId,
+              type: "TOURNAMENT_RESULT_LINKED",
+              actionStatus: "NONE",
+              entityType: "TOURNAMENT_PARTICIPANT",
+              entityId: pid,
+              dedupeKey: `st_linked:${pid}:${primaryProf.userId}`,
+              payload: {
+                participantId: pid,
+                tournamentId: tournament.id,
+                tournamentName: tournament.name,
+                categoryId: category.id,
+                categoryName: category.name
+              }
+            });
+          }
+          if (partnerProf && !partnerAuto) {
+            emitMockNotification({
+              allowSelf: true,
+              userId: partnerProf.userId,
+              actorUserId: activeE2eUserId,
+              type: "TOURNAMENT_PLAYER_INVITE",
+              actionStatus: "PENDING",
+              entityType: "TOURNAMENT_PARTICIPANT",
+              entityId: pid,
+              dedupeKey: `st_invite:${pid}:${partnerProf.userId}`,
+              payload: {
+                participantId: pid,
+                tournamentId: tournament.id,
+                tournamentName: tournament.name,
+                categoryId: category.id,
+                categoryName: category.name,
+                role: "PARTNER"
+              }
+            });
+          }
+          return item;
         });
         category.groups = [];
         category.matches = [];
@@ -5508,6 +6351,28 @@ function hydrateMockBracketResponse(league, stage, category, entry) {
             (item) => item.leaguePlayerId === p.leaguePlayerId
           );
           if (found) p.finalPlacement = found.placement;
+          if (
+            p.userId &&
+            p.linkStatus === "ACCEPTED" &&
+            p.userId !== activeE2eUserId
+          ) {
+            emitMockNotification({
+              userId: p.userId,
+              actorUserId: activeE2eUserId,
+              type: "TOURNAMENT_RESULT_LINKED",
+              actionStatus: "NONE",
+              entityType: "TOURNAMENT_PARTICIPANT",
+              entityId: p.id,
+              dedupeKey: `st_complete:${p.id}:${p.userId}`,
+              payload: {
+                participantId: p.id,
+                tournamentId: tournament.id,
+                tournamentName: tournament.name,
+                categoryId: category.id,
+                categoryName: category.name
+              }
+            });
+          }
         });
         category.publishedAt = now;
         category.engineStatus = "COMPLETED";

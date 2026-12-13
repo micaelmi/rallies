@@ -177,4 +177,22 @@ test.describe("Profiles E2E journey", () => {
       data: { role: "USER" }
     });
   });
+
+  test("directory on /profiles hides the signed-in user's own profile card", async ({
+    page,
+    request
+  }) => {
+    const MOCK_API_BASE = "http://127.0.0.1:4344/api/v1";
+    await request.post(`${MOCK_API_BASE}/e2e/auth/switch-user`, {
+      data: { userId: "user_e2e_1" }
+    });
+
+    await page.goto("/en/profiles", { waitUntil: "networkidle" });
+    await expect(page.getByTestId("profile-card-hugo_calderano")).toBeVisible();
+    await expect(page.getByTestId("profile-card-e2e_player")).toHaveCount(0);
+
+    await page.getByTestId("profiles-directory-search").fill("e2e_player");
+    await expect(page.getByTestId("profiles-directory-count")).toContainText("0");
+    await expect(page.getByTestId("profile-card-e2e_player")).toHaveCount(0);
+  });
 });

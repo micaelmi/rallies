@@ -258,14 +258,21 @@ test.describe.serial("Standalone Tournaments Explorer, Full CRUD & Bracket Engin
       await expect(page.getByTestId("match-score-modal")).toHaveCount(0);
     }
 
-    // 11. Complete Tournament & verify Podium
+    // 11. Complete Tournament & verify Final Standings & Podium first tab
     await expect(page.getByTestId("complete-standalone-banner")).toBeVisible();
     await page.getByTestId("complete-standalone-btn").click();
     await expect(page.getByTestId("standalone-completed-badge")).toBeVisible();
+    await expect(page.getByTestId("bracket-subtab-standings")).toBeVisible();
+    const firstTabTestId = await page
+      .locator('[data-testid^="bracket-subtab-"]')
+      .first()
+      .getAttribute("data-testid");
+    expect(firstTabTestId).toBe("bracket-subtab-standings");
     await expect(page.getByTestId("standalone-podium-section")).toBeVisible();
     await expect(page.getByTestId("standalone-podium-row-1")).toBeVisible();
     await expect(page.getByTestId("standalone-podium-row-2")).toBeVisible();
     await expect(page.getByTestId("standalone-podium-row-3")).toBeVisible();
+    await expect(page.getByTestId("tournament-standings-table")).toBeVisible();
 
     // 12. Delete Standalone Tournament with confirmation modal
     await page.getByTestId("delete-tournament-btn").click();

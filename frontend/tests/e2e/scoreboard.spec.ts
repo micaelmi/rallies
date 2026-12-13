@@ -127,6 +127,26 @@ test.describe.serial("Scoreboard touch controls & real-time spectator sync", () 
 
     await expect(page).toHaveURL(/\/en\/scoreboard\/play\/room_e2e_/, { timeout: 15000 });
 
+    // Verify initial Set 1 orientation (A left, B right) and serve on A
+    const gridZones = page
+      .getByTestId("scoreboard-sides-grid")
+      .locator('[data-testid^="score-zone-"]');
+    await expect(gridZones.nth(0)).toHaveAttribute("data-testid", "score-zone-A");
+    await expect(gridZones.nth(1)).toHaveAttribute("data-testid", "score-zone-B");
+    await expect(page.getByTestId("serve-badge-A")).toBeVisible();
+
+    // Manual Switch Sides and Switch Server toggle cleanly
+    await page.getByTestId("switch-sides-btn").click();
+    await expect(gridZones.nth(0)).toHaveAttribute("data-testid", "score-zone-B");
+    await expect(gridZones.nth(1)).toHaveAttribute("data-testid", "score-zone-A");
+    await page.getByTestId("switch-sides-btn").click();
+    await expect(gridZones.nth(0)).toHaveAttribute("data-testid", "score-zone-A");
+
+    await page.getByTestId("switch-server-btn").click();
+    await expect(page.getByTestId("serve-badge-B")).toBeVisible();
+    await page.getByTestId("switch-server-btn").click();
+    await expect(page.getByTestId("serve-badge-A")).toBeVisible();
+
     const zoneA = page.getByTestId("score-zone-A");
     for (let i = 0; i < 11; i += 1) {
       await zoneA.click();
@@ -141,5 +161,10 @@ test.describe.serial("Scoreboard touch controls & real-time spectator sync", () 
     await expect(page.getByTestId("score-value-A")).toHaveText("0");
     await expect(page.getByTestId("score-value-B")).toHaveText("0");
     await expect(page.getByText("Set 2 of 5")).toBeVisible();
+
+    // Set 2 automatically swaps court sides (B left, A right) and alternates serve to Side B
+    await expect(gridZones.nth(0)).toHaveAttribute("data-testid", "score-zone-B");
+    await expect(gridZones.nth(1)).toHaveAttribute("data-testid", "score-zone-A");
+    await expect(page.getByTestId("serve-badge-B")).toBeVisible();
   });
 });
