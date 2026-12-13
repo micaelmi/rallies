@@ -1,0 +1,196 @@
+name: Deploy Dev
+
+on:
+  push:
+    branches:
+      - dev
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-dev
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  BACKEND_IMAGE: ghcr.io/micaelmi/rallies-backend
+  FRONTEND_IMAGE: ghcr.io/micaelmi/rallies-frontend
+
+jobs:
+  ci:
+    name: Validate Backend & Frontend
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Validate Prisma schema & generate client
+        env:
+          DATABASE_URL: postgresql://dummy:dummy@localhost:5432/dummy
+        run: |
+          pnpm --filter @rallies/backend exec prisma validate
+          pnpm --filter @rallies/backend generate
+
+      - name: Backend typecheck, lint, test, and build
+        run: |
+          pnpm --filter @rallies/backend typecheck
+          pnpm --filter @rallies/backend lint
+          pnpm --filter @rallies/backend test
+          pnpm --filter @rallies/backend build
+
+      - name: Frontend typecheck, lint, and build
+        env:
+          NEXT_PUBLIC_API_BASE_URL: https://api-dev.playrallies.com/api/v1
+          NEXT_PUBLIC_CLERK_SIGN_IN_URL: /en/sign-in
+          NEXT_PUBLIC_CLERK_SIGN_UP_URL: /en/sign-up
+          NEXT_TELEMETRY_DISABLED: 1
+        run: |
+          pnpm --filter @rallies/frontend typecheck
+          pnpm --filter @rallies/frontend lint
+          pnpm --filter @rallies/frontend build
+
+  build-and-push:
+    name: Build & Push Images
+    needs: ci
+    runs-on: ubuntu-latest
+    environment: dev
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push backend image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: backend/Dockerfile
+          push: true
+          tags: |
+            ${{ env.BACKEND_IMAGE }}:dev
+            ${{ env.BACKEND_IMAGE }}:sha-${{ github.sha }}
+          cache-from: type=gha,scope=backend
+          cache-to: type=gha,mode=max,scope=backend
+
+      - name: Build and push frontend image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: frontend/Dockerfile
+          push: true
+          tags: |
+            ${{ env.FRONTEND_IMAGE }}:dev
+            ${{ env.FRONTEND_IMAGE }}:sha-${{ github.sha }}
+          build-args: |
+            NEXT_PUBLIC_API_BASE_URL=${{ vars.NEXT_PUBLIC_API_BASE_URL || 'https://api-dev.playrallies.com/api/v1' }}
+            NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=${{ vars.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY || secrets.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY }}
+            NEXT_PUBLIC_CLERK_SIGN_IN_URL=/en/sign-in
+            NEXT_PUBLIC_CLERK_SIGN_UP_URL=/en/sign-up
+            NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=${{ vars.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY || secrets.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY }}
+          cache-from: type=gha,scope=frontend
+          cache-to: type=gha,mode=max,scope=frontend
+
+  deploy:
+    name: Deploy to VPS (dev)
+    needs: build-and-push
+    runs-on: ubuntu-latest
+    environment: dev
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Configure SSH
+        env:
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_HOST: ${{ vars.VPS_HOST || '189.11.179.203' }}
+        run: |
+          if [ -z "$VPS_SSH_KEY" ]; then
+            echo "Missing VPS_SSH_KEY secret in 'dev' environment."
+            exit 1
+          fi
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -H "$VPS_HOST" >> ~/.ssh/known_hosts
+
+      - name: Sync Compose and backup script to VPS
+        env:
+          VPS_HOST: ${{ vars.VPS_HOST || '189.11.179.203' }}
+          VPS_USER: ${{ vars.VPS_USER || 'deploy' }}
+        run: |
+          ssh -i ~/.ssh/deploy_key "${VPS_USER}@${VPS_HOST}" "mkdir -p /opt/rallies/dev /opt/rallies/backups /opt/rallies/logs"
+          scp -i ~/.ssh/deploy_key deploy/docker-compose.dev.yml deploy/backup-db.sh "${VPS_USER}@${VPS_HOST}:/opt/rallies/dev/"
+          ssh -i ~/.ssh/deploy_key "${VPS_USER}@${VPS_HOST}" "chmod +x /opt/rallies/dev/backup-db.sh"
+
+      - name: Deploy containers and run migrations
+        env:
+          VPS_HOST: ${{ vars.VPS_HOST || '189.11.179.203' }}
+          VPS_USER: ${{ vars.VPS_USER || 'deploy' }}
+          GHCR_USER: ${{ github.actor }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IMAGE_TAG: sha-${{ github.sha }}
+        run: |
+          printf '%s\n' "$GHCR_TOKEN" | ssh -i ~/.ssh/deploy_key "${VPS_USER}@${VPS_HOST}" "docker login ghcr.io -u '${GHCR_USER}' --password-stdin"
+          ssh -i ~/.ssh/deploy_key "${VPS_USER}@${VPS_HOST}" "bash -s" <<EOF
+            set -euo pipefail
+            trap 'docker logout ghcr.io >/dev/null 2>&1 || true' EXIT
+
+            if [ ! -f /opt/rallies/dev/.env ]; then
+              echo "Missing /opt/rallies/dev/.env on VPS."
+              exit 1
+            fi
+
+            /opt/rallies/dev/backup-db.sh
+            cd /opt/rallies/dev
+
+            export IMAGE_TAG="${IMAGE_TAG}"
+            docker compose -f docker-compose.dev.yml pull
+            docker compose -f docker-compose.dev.yml up -d --wait postgres redis
+            docker compose -f docker-compose.dev.yml run --rm --no-deps backend ./node_modules/.bin/prisma migrate deploy
+            docker compose -f docker-compose.dev.yml up -d --remove-orphans --wait
+            docker image prune -f
+          EOF
+
+      - name: Smoke tests
+        run: |
+          for i in 1 2 3 4 5; do
+            if curl -fsS https://api-dev.playrallies.com/api/v1/health | grep -q '"status":"ok"'; then
+              echo "Backend healthcheck passed."
+              break
+            fi
+            if [ "$i" -eq 5 ]; then
+              echo "Backend healthcheck failed."
+              exit 1
+            fi
+            sleep 5
+          done
+
+          status_code="$(curl -sS -o /dev/null -w '%{http_code}' -L https://dev.playrallies.com)"
+          echo "Frontend HTTP status: $status_code"
+          test "$status_code" -lt 500

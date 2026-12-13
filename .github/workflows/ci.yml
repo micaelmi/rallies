@@ -1,0 +1,59 @@
+name: CI
+
+on:
+  pull_request:
+    branches:
+      - dev
+      - main
+  push:
+    branches:
+      - main
+
+jobs:
+  validate:
+    name: Validate Backend & Frontend
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Validate Prisma schema
+        env:
+          DATABASE_URL: postgresql://dummy:dummy@localhost:5432/dummy
+        run: pnpm --filter @rallies/backend exec prisma validate
+
+      - name: Generate Prisma client
+        env:
+          DATABASE_URL: postgresql://dummy:dummy@localhost:5432/dummy
+        run: pnpm --filter @rallies/backend generate
+
+      - name: Backend typecheck, lint, test, and build
+        run: |
+          pnpm --filter @rallies/backend typecheck
+          pnpm --filter @rallies/backend lint
+          pnpm --filter @rallies/backend test
+          pnpm --filter @rallies/backend build
+
+      - name: Frontend typecheck, lint, and build
+        env:
+          NEXT_PUBLIC_API_BASE_URL: https://api-dev.playrallies.com/api/v1
+          NEXT_PUBLIC_CLERK_SIGN_IN_URL: /en/sign-in
+          NEXT_PUBLIC_CLERK_SIGN_UP_URL: /en/sign-up
+          NEXT_TELEMETRY_DISABLED: 1
+        run: |
+          pnpm --filter @rallies/frontend typecheck
+          pnpm --filter @rallies/frontend lint
+          pnpm --filter @rallies/frontend build

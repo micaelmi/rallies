@@ -1,0 +1,16 @@
+.git
+.github
+**/node_modules
+frontend/.next
+frontend/.next-e2e
+frontend/playwright-report
+frontend/test-results
+backend/dist
+backend/coverage
+backend/.pnpm-store
+**/.env
+**/.env.*
+!**/.env.example
+docs
+*.tsbuildinfo
+*.log

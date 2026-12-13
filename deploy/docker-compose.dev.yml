@@ -1,0 +1,122 @@
+name: rallies-dev
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: rallies-dev-postgres
+    restart: unless-stopped
+    mem_limit: 512m
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-rallies_dev}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      POSTGRES_DB: ${POSTGRES_DB:-rallies_dev}
+    volumes:
+      - rallies_dev_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U ${POSTGRES_USER:-rallies_dev} -d ${POSTGRES_DB:-rallies_dev}",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - rallies-dev-net
+
+  redis:
+    image: redis:7-alpine
+    container_name: rallies-dev-redis
+    restart: unless-stopped
+    mem_limit: 192m
+    command:
+      [
+        "redis-server",
+        "--appendonly",
+        "yes",
+        "--maxmemory",
+        "128mb",
+        "--maxmemory-policy",
+        "allkeys-lru",
+        "--requirepass",
+        "${REDIS_PASSWORD:?REDIS_PASSWORD is required}",
+      ]
+    volumes:
+      - rallies_dev_redis_data:/data
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "REDISCLI_AUTH=\"${REDIS_PASSWORD}\" redis-cli ping | grep -q PONG",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+    networks:
+      - rallies-dev-net
+
+  backend:
+    image: ghcr.io/micaelmi/rallies-backend:${IMAGE_TAG:-dev}
+    container_name: rallies-dev-backend
+    restart: unless-stopped
+    mem_limit: 512m
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: 3344
+      DATABASE_URL: postgresql://${POSTGRES_USER:-rallies_dev}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-rallies_dev}?connection_limit=15&pool_timeout=10
+      REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
+    ports:
+      - "127.0.0.1:3444:3344"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:3344/api/v1/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    networks:
+      - rallies-dev-net
+
+  frontend:
+    image: ghcr.io/micaelmi/rallies-frontend:${IMAGE_TAG:-dev}
+    container_name: rallies-dev-frontend
+    restart: unless-stopped
+    mem_limit: 512m
+    depends_on:
+      backend:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      HOSTNAME: 0.0.0.0
+    ports:
+      - "127.0.0.1:3100:3000"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:3000/en"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    networks:
+      - rallies-dev-net
+
+volumes:
+  rallies_dev_postgres_data:
+    driver: local
+  rallies_dev_redis_data:
+    driver: local
+
+networks:
+  rallies-dev-net:
+    driver: bridge
