@@ -8,7 +8,7 @@ import { useOptionalAuthToken } from "@/components/shared/client-auth-token";
 import { Button } from "@/components/ui/button";
 import { getApiBaseUrl } from "@/lib/api/config";
 import { ProfileEditForm } from "./profile-edit-form";
-import type { EditableProfileData } from "./profile-types";
+import type { EditableProfileData, OwnProfileData } from "./profile-types";
 
 type PublicProfileEditPanelProps = {
   profile: EditableProfileData;
@@ -17,10 +17,6 @@ type PublicProfileEditPanelProps = {
 type IdentityMeResponse = {
   userId?: string;
   role?: "USER" | "PLATFORM_ADMIN";
-};
-
-type OwnProfileResponse = {
-  username?: string;
 };
 
 export function PublicProfileEditPanel({ profile }: PublicProfileEditPanelProps) {
@@ -65,8 +61,9 @@ export function PublicProfileEditPanel({ profile }: PublicProfileEditPanelProps)
           return;
         }
 
-        const own = (await ownRes.json()) as OwnProfileResponse;
+        const own = (await ownRes.json()) as OwnProfileData;
         if (active && own.username === profile.username) {
+          setCurrentProfile(own);
           setCanEdit(true);
         }
       } catch {

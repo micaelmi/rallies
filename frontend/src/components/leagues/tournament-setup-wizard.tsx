@@ -678,7 +678,7 @@ export function TournamentSetupWizard({
             value={addSeed}
             onChange={(e) => setAddSeed(e.target.value)}
             placeholder={t("seedInputPlaceholder")}
-            className="w-24 h-9"
+            className="w-28 h-9"
             data-testid="wizard-add-seed-input"
           />
 
@@ -688,10 +688,10 @@ export function TournamentSetupWizard({
             variant="outline"
             disabled={!addPlayerId || (isDoubles && (!addPartnerId || addPartnerId === addPlayerId))}
             onClick={handleAddParticipant}
-            className="gap-1.5"
+            className="shrink-0 gap-1.5 whitespace-nowrap"
             data-testid="wizard-add-participant-btn"
           >
-            <Plus className="h-3.5 w-3.5" />
+            <Plus className="h-3.5 w-3.5 shrink-0" />
             <span>{t("addParticipantCta")}</span>
           </Button>
         </div>
@@ -735,7 +735,7 @@ export function TournamentSetupWizard({
                       );
                     }}
                     placeholder={t("seedInputPlaceholder")}
-                    className="h-7 w-20 text-xs"
+                    className="h-7 w-24 text-xs"
                     data-testid={`wizard-participant-seed-${row.leaguePlayerId}`}
                   />
                   <Button

@@ -792,7 +792,7 @@ export function MyCreationsSection() {
                         <span>{t("editItem")}</span>
                       </Button>
                       <Link
-                        href={`/clubs/${encodeURIComponent(club.id)}`}
+                        href={`/clubs/${encodeURIComponent(club.slug)}`}
                         className={cn(
                           buttonVariants({ variant: "ghost", size: "sm" }),
                           "gap-1.5"

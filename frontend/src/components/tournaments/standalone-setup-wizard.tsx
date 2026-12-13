@@ -14,14 +14,17 @@ import type {
   TournamentFormat,
   TournamentSeedingMode
 } from "@/components/leagues/league-types";
+import { UsernameAutocompleteInput } from "@/components/leagues/username-autocomplete-input";
 import { getApiBaseUrl } from "@/lib/api/config";
 import type { StandaloneBracketResponseView } from "./tournament-types";
 
 type GuestParticipantDraft = {
   displayName: string;
   clubName: string;
+  username: string;
   partnerDisplayName: string;
   partnerClubName: string;
+  partnerUsername: string;
   seedNumber: string;
 };
 
@@ -73,16 +76,20 @@ export function StandaloneSetupWizard({
     bracket.participants.map((p) => ({
       displayName: p.displayName,
       clubName: p.clubName ?? "",
+      username: p.linkedUsername ?? "",
       partnerDisplayName: p.partnerDisplayName ?? "",
       partnerClubName: "",
+      partnerUsername: p.partnerLinkedUsername ?? "",
       seedNumber: p.seedNumber !== null ? String(p.seedNumber) : ""
     }))
   );
 
   const [addName, setAddName] = useState("");
   const [addClub, setAddClub] = useState("");
+  const [addUsername, setAddUsername] = useState("");
   const [addPartnerName, setAddPartnerName] = useState("");
   const [addPartnerClub, setAddPartnerClub] = useState("");
+  const [addPartnerUsername, setAddPartnerUsername] = useState("");
   const [addSeed, setAddSeed] = useState("");
 
   const [isSavingConfig, setIsSavingConfig] = useState(false);
@@ -102,8 +109,10 @@ export function StandaloneSetupWizard({
       bracket.participants.map((p) => ({
         displayName: p.displayName,
         clubName: p.clubName ?? "",
+        username: p.linkedUsername ?? "",
         partnerDisplayName: p.partnerDisplayName ?? "",
         partnerClubName: "",
+        partnerUsername: p.partnerLinkedUsername ?? "",
         seedNumber: p.seedNumber !== null ? String(p.seedNumber) : ""
       }))
     );
@@ -126,17 +135,27 @@ export function StandaloneSetupWizard({
   });
 
   const buildParticipantsPayload = (targetRows: GuestParticipantDraft[]) => ({
-    participants: targetRows.map((r) => ({
-      displayName: r.displayName.trim(),
-      clubName: r.clubName.trim() || null,
-      ...(isDoubles && r.partnerDisplayName.trim()
-        ? {
-            partnerDisplayName: r.partnerDisplayName.trim(),
-            partnerClubName: r.partnerClubName.trim() || null
-          }
-        : {}),
-      seedNumber: r.seedNumber.trim() ? Number(r.seedNumber) : null
-    }))
+    participants: targetRows.map((r) => {
+      const normalizedUsername = r.username.trim().replace(/^@+/, "");
+      const normalizedPartnerUsername = r.partnerUsername
+        .trim()
+        .replace(/^@+/, "");
+      return {
+        displayName: r.displayName.trim(),
+        clubName: r.clubName.trim() || null,
+        ...(normalizedUsername ? { username: normalizedUsername } : {}),
+        ...(isDoubles && r.partnerDisplayName.trim()
+          ? {
+              partnerDisplayName: r.partnerDisplayName.trim(),
+              partnerClubName: r.partnerClubName.trim() || null,
+              ...(normalizedPartnerUsername
+                ? { partnerUsername: normalizedPartnerUsername }
+                : {})
+            }
+          : {}),
+        seedNumber: r.seedNumber.trim() ? Number(r.seedNumber) : null
+      };
+    })
   });
 
   const handleSaveConfig = async (): Promise<boolean> => {
@@ -209,16 +228,22 @@ export function StandaloneSetupWizard({
       {
         displayName: addName.trim(),
         clubName: addClub.trim(),
+        username: addUsername.trim().replace(/^@+/, ""),
         partnerDisplayName: isDoubles ? addPartnerName.trim() : "",
         partnerClubName: isDoubles ? addPartnerClub.trim() : "",
+        partnerUsername: isDoubles
+          ? addPartnerUsername.trim().replace(/^@+/, "")
+          : "",
         seedNumber: addSeed.trim()
       }
     ];
     setRows(nextRows);
     setAddName("");
     setAddClub("");
+    setAddUsername("");
     setAddPartnerName("");
     setAddPartnerClub("");
+    setAddPartnerUsername("");
     setAddSeed("");
   };
 
@@ -513,59 +538,81 @@ export function StandaloneSetupWizard({
           </Badge>
         </div>
 
-        <div className="grid gap-2 sm:grid-cols-12">
-          <Input
-            value={addName}
-            onChange={(e) => setAddName(e.target.value)}
-            placeholder={tTournaments("participantNamePlaceholder")}
-            className={isDoubles ? "sm:col-span-3" : "sm:col-span-5"}
-            data-testid="standalone-add-name-input"
-          />
-          <Input
-            value={addClub}
-            onChange={(e) => setAddClub(e.target.value)}
-            placeholder={tTournaments("participantClubPlaceholder")}
-            className={isDoubles ? "sm:col-span-2" : "sm:col-span-4"}
-            data-testid="standalone-add-club-input"
-          />
+        <div className="space-y-2.5">
+          <div className="grid gap-2 sm:grid-cols-12">
+            <Input
+              value={addName}
+              onChange={(e) => setAddName(e.target.value)}
+              placeholder={tTournaments("participantNamePlaceholder")}
+              className="sm:col-span-5"
+              data-testid="standalone-add-name-input"
+            />
+            <Input
+              value={addClub}
+              onChange={(e) => setAddClub(e.target.value)}
+              placeholder={tTournaments("participantClubPlaceholder")}
+              className="sm:col-span-3"
+              data-testid="standalone-add-club-input"
+            />
+            <div className="sm:col-span-4">
+              <UsernameAutocompleteInput
+                value={addUsername}
+                onChange={setAddUsername}
+                placeholder={tTournaments("linkUsernamePlaceholder")}
+                testIdPrefix="standalone-add-username"
+              />
+            </div>
+          </div>
+
           {isDoubles ? (
-            <>
+            <div className="grid gap-2 sm:grid-cols-12">
               <Input
                 value={addPartnerName}
                 onChange={(e) => setAddPartnerName(e.target.value)}
                 placeholder={tTournaments("partnerNamePlaceholder")}
-                className="sm:col-span-3"
+                className="sm:col-span-5"
                 data-testid="standalone-add-partner-name-input"
               />
               <Input
                 value={addPartnerClub}
                 onChange={(e) => setAddPartnerClub(e.target.value)}
                 placeholder={tTournaments("partnerClubPlaceholder")}
-                className="sm:col-span-2"
+                className="sm:col-span-3"
                 data-testid="standalone-add-partner-club-input"
               />
-            </>
+              <div className="sm:col-span-4">
+                <UsernameAutocompleteInput
+                  value={addPartnerUsername}
+                  onChange={setAddPartnerUsername}
+                  placeholder={tTournaments("linkUsernamePlaceholder")}
+                  testIdPrefix="standalone-add-partner-username"
+                />
+              </div>
+            </div>
           ) : null}
-          <Input
-            type="number"
-            min={1}
-            value={addSeed}
-            onChange={(e) => setAddSeed(e.target.value)}
-            placeholder={tTournaments("seedPlaceholder")}
-            className="sm:col-span-1"
-            data-testid="standalone-add-seed-input"
-          />
-          <Button
-            type="button"
-            size="sm"
-            onClick={handleAddParticipant}
-            disabled={!addName.trim() || (isDoubles && !addPartnerName.trim())}
-            className={isDoubles ? "gap-1 sm:col-span-1" : "gap-1 sm:col-span-2"}
-            data-testid="standalone-add-participant-btn"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            {tTournaments("addParticipantCta")}
-          </Button>
+
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-end">
+            <Input
+              type="number"
+              min={1}
+              value={addSeed}
+              onChange={(e) => setAddSeed(e.target.value)}
+              placeholder={tTournaments("seedPlaceholder")}
+              className="w-full sm:w-36"
+              data-testid="standalone-add-seed-input"
+            />
+            <Button
+              type="button"
+              size="sm"
+              onClick={handleAddParticipant}
+              disabled={!addName.trim() || (isDoubles && !addPartnerName.trim())}
+              className="w-full shrink-0 gap-1.5 whitespace-nowrap sm:w-auto"
+              data-testid="standalone-add-participant-btn"
+            >
+              <Plus className="h-3.5 w-3.5 shrink-0" />
+              <span>{tTournaments("addParticipantCta")}</span>
+            </Button>
+          </div>
         </div>
 
         {rows.length > 0 ? (
@@ -576,7 +623,7 @@ export function StandaloneSetupWizard({
                 className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/60 bg-background/60 px-3 py-2 text-xs"
                 data-testid={`standalone-participant-row-${idx}`}
               >
-                <div className="flex min-w-0 items-center gap-2">
+                <div className="flex min-w-0 flex-wrap items-center gap-2">
                   <Badge variant="outline" className="font-mono text-[10px]">
                     {r.seedNumber ? `#${r.seedNumber}` : `#${idx + 1}`}
                   </Badge>
@@ -585,6 +632,16 @@ export function StandaloneSetupWizard({
                       ? `${r.displayName} / ${r.partnerDisplayName}`
                       : r.displayName}
                   </span>
+                  {r.username ? (
+                    <Badge variant="secondary" className="font-mono text-[10px]">
+                      @{r.username}
+                    </Badge>
+                  ) : null}
+                  {isDoubles && r.partnerUsername ? (
+                    <Badge variant="secondary" className="font-mono text-[10px]">
+                      @{r.partnerUsername}
+                    </Badge>
+                  ) : null}
                   {r.clubName ? (
                     <span className="text-muted-foreground">({r.clubName})</span>
                   ) : null}

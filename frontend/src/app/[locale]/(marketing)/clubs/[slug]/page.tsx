@@ -10,10 +10,24 @@ type ClubDetailPageProps = {
     locale: string;
     slug: string;
   }>;
+  searchParams: Promise<{
+    tab?: string;
+    announcementId?: string;
+  }>;
 };
 
-export default async function ClubDetailPage({ params }: ClubDetailPageProps) {
-  const { locale, slug } = await params;
+const VALID_TABS = new Set(["overview", "announcements", "location", "members"]);
+
+export default async function ClubDetailPage({
+  params,
+  searchParams
+}: ClubDetailPageProps) {
+  const [{ locale, slug }, query] = await Promise.all([params, searchParams]);
+  const initialTab =
+    query.tab && VALID_TABS.has(query.tab)
+      ? (query.tab as "overview" | "announcements" | "location" | "members")
+      : "overview";
+  const initialAnnouncementId = query.announcementId?.trim() || null;
 
   let token: string | null = null;
   if (
@@ -50,7 +64,11 @@ export default async function ClubDetailPage({ params }: ClubDetailPageProps) {
 
   return (
     <PageFrame className="py-10">
-      <ClubDetailClient initialClub={club} />
+      <ClubDetailClient
+        initialClub={club}
+        initialTab={initialTab}
+        initialAnnouncementId={initialAnnouncementId}
+      />
     </PageFrame>
   );
 }

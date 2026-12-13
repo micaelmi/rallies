@@ -21,6 +21,15 @@ export type ClubSummaryView = {
   memberCount: number;
 };
 
+export type MyClubMembershipSummaryView = ClubSummaryView & {
+  myRole: "OWNER" | "ADMIN" | "MEMBER";
+  joinedAt: string | null;
+};
+
+export type MyClubMembershipsResponseView = {
+  items: MyClubMembershipSummaryView[];
+};
+
 export type ClubMemberView = {
   id: string;
   clubId: string;
@@ -46,6 +55,54 @@ export type ClubDetailView = ClubSummaryView & {
   lastBilledAt: string | null;
   nextBillingAt: string | null;
   members: ClubMemberView[];
+};
+
+export type AnnouncementStatus = "PUBLISHED" | "ARCHIVED";
+export type AnnouncementVisibility = "MEMBERS_ONLY" | "PUBLIC";
+export type AnnouncementFilterStatus = "PUBLISHED" | "ARCHIVED";
+
+export type ClubAnnouncementAuthorView = {
+  id: string;
+  fullName: string | null;
+  username: string | null;
+  avatarUrl: string | null;
+};
+
+export type ClubAnnouncementView = {
+  id: string;
+  clubId: string;
+  createdById: string;
+  title: string;
+  content: string;
+  imageUrl: string | null;
+  visibility: AnnouncementVisibility;
+  isPinned: boolean;
+  status: AnnouncementStatus;
+  createdAt: string;
+  updatedAt: string;
+  author: ClubAnnouncementAuthorView;
+};
+
+export type ListClubAnnouncementsResponseView = {
+  items: ClubAnnouncementView[];
+  page: number;
+  limit: number;
+  total: number;
+  canManage: boolean;
+  isActiveMember: boolean;
+};
+
+export type ClubAnnouncementFeedItemView = ClubAnnouncementView & {
+  clubSlug: string;
+  clubName: string;
+  clubLogoUrl: string | null;
+};
+
+export type ListClubAnnouncementsFeedResponseView = {
+  items: ClubAnnouncementFeedItemView[];
+  page: number;
+  limit: number;
+  total: number;
 };
 
 export const CLUB_TIER_META: Record<

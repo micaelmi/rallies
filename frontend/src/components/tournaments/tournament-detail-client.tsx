@@ -38,6 +38,7 @@ import { TournamentMatchScoreModal } from "@/components/leagues/tournament-match
 import { getApiBaseUrl } from "@/lib/api/config";
 import { cn } from "@/lib/utils";
 import { StandaloneSetupWizard } from "./standalone-setup-wizard";
+import { TournamentStandingsView } from "./tournament-standings-view";
 import type {
   StandaloneBracketResponseView,
   StandaloneCategorySummaryView,
@@ -78,10 +79,11 @@ export function TournamentDetailClient({
   const [actionError, setActionError] = useState<string | null>(null);
   const [athleteSearch, setAthleteSearch] = useState("");
   const [activeViewTab, setActiveViewTab] = useState<
-    "groups" | "knockout" | "competitors"
+    "standings" | "groups" | "knockout" | "competitors"
   >("groups");
   const prevSyncedEntryIdRef = useRef<string | null>(null);
   const prevHadDrawRef = useRef<boolean>(false);
+  const prevHasFinalStandingsRef = useRef<boolean>(false);
 
   // Tournament Edit State
   const [isEditingTournament, setIsEditingTournament] = useState(false);
@@ -167,7 +169,6 @@ export function TournamentDetailClient({
       );
       if (res.ok) {
         setBracket((await res.json()) as StandaloneBracketResponseView);
-        setActiveViewTab("knockout");
       }
     } finally {
       setIsLoadingBracket(false);
@@ -177,6 +178,12 @@ export function TournamentDetailClient({
   useEffect(() => {
     void loadBracket();
   }, [loadBracket]);
+
+  const hasFinalStandings = Boolean(
+    bracket &&
+      bracket.placementPreview.length > 0 &&
+      bracket.config.publishedAt
+  );
 
   useEffect(() => {
     if (!bracket) return;
@@ -188,15 +195,23 @@ export function TournamentDetailClient({
 
     if (
       prevSyncedEntryIdRef.current !== entryId ||
-      (!prevHadDrawRef.current && hasBracketDraw)
+      (!prevHadDrawRef.current && hasBracketDraw) ||
+      (!prevHasFinalStandingsRef.current && hasFinalStandings)
     ) {
       setActiveViewTab(
-        hasGroups ? "groups" : hasKnockout ? "knockout" : "competitors"
+        hasFinalStandings
+          ? "standings"
+          : hasGroups
+            ? "groups"
+            : hasKnockout
+              ? "knockout"
+              : "competitors"
       );
     }
     prevSyncedEntryIdRef.current = entryId;
     prevHadDrawRef.current = hasBracketDraw;
-  }, [bracket]);
+    prevHasFinalStandingsRef.current = hasFinalStandings;
+  }, [bracket, hasFinalStandings]);
 
   const handleSaveTournament = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -869,8 +884,28 @@ export function TournamentDetailClient({
 
       {bracket && !showWizard ? (
         <div className="space-y-6">
-          {/* Navigation Tabs: Group Stage | Knockout Bracket | Competitors */}
+          {/* Navigation Tabs: Final Standings (if finished) | Group Stage | Knockout Bracket | Competitors */}
           <div className="flex flex-wrap gap-2 border-b border-border/80 pb-3">
+            {hasFinalStandings ? (
+              <Button
+                type="button"
+                size="sm"
+                variant={activeViewTab === "standings" ? "default" : "outline"}
+                onClick={() => setActiveViewTab("standings")}
+                className="gap-1.5"
+                data-testid="bracket-subtab-standings"
+              >
+                <Trophy className="h-3.5 w-3.5" />
+                <span>{tBracket("tabFinalStandings")}</span>
+                <Badge
+                  variant="secondary"
+                  className="ml-0.5 h-4 px-1.5 text-[10px]"
+                >
+                  {bracket.placementPreview.length}
+                </Badge>
+              </Button>
+            ) : null}
+
             <Button
               type="button"
               size="sm"
@@ -916,6 +951,16 @@ export function TournamentDetailClient({
               </Badge>
             </Button>
           </div>
+
+          {activeViewTab === "standings" && hasFinalStandings ? (
+            <TournamentStandingsView
+              placementPreview={bracket.placementPreview}
+              participants={bracket.participants}
+              hasThirdPlaceMatch={bracket.config.hasThirdPlaceMatch}
+              format={bracket.config.format}
+              searchQuery={athleteSearch}
+            />
+          ) : null}
 
           {activeViewTab === "groups" ? (
             bracket.groups.length > 0 ? (
@@ -992,36 +1037,6 @@ export function TournamentDetailClient({
               bracket={bracket}
               searchQuery={athleteSearch}
             />
-          ) : null}
-
-          {bracket.placementPreview.length > 0 && bracket.config.publishedAt ? (
-            <Card
-              className="space-y-3 border-border/70 bg-card/85 p-5"
-              data-testid="standalone-podium-section"
-            >
-              <h3 className="flex items-center gap-2 font-semibold text-foreground text-base">
-                <Trophy className="h-4 w-4 text-amber-400" />
-                {t("podiumTitle")}
-              </h3>
-              <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-                {bracket.placementPreview.map((p, idx) => (
-                  <div
-                    key={`${p.leaguePlayerId}-${p.placement}-${idx}`}
-                    className="flex items-center justify-between gap-2 rounded-lg border border-border/60 bg-muted/20 px-3 py-2 text-xs"
-                    data-testid={`standalone-podium-row-${p.placement}`}
-                  >
-                    <span className="truncate font-medium text-foreground">
-                      <Badge variant="outline" className="mr-2 font-mono">
-                        {t("placementLabel", { rank: p.placement })}
-                      </Badge>
-                      {p.partnerDisplayName
-                        ? `${p.displayName} / ${p.partnerDisplayName}`
-                        : p.displayName}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </Card>
           ) : null}
         </div>
       ) : null}

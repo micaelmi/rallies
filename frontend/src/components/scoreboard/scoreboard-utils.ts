@@ -30,6 +30,7 @@ export interface EphemeralRoomView {
   completedGames: CompletedGameView[];
   initialServerSide: ScoringSide;
   currentServerSide: ScoringSide;
+  sidesSwapped?: boolean;
   isDeuce: boolean;
   gamePointSide: ScoringSide | null;
   matchPointSide: ScoringSide | null;
@@ -186,6 +187,9 @@ export function applyOptimisticPoint(
       nextSetsWonA >= setsToWin ? "A" : nextSetsWonB >= setsToWin ? "B" : null;
 
     const nextInitialServer = flipSide(room.initialServerSide);
+    const nextSidesSwapped = matchWinnerSide
+      ? Boolean(room.sidesSwapped)
+      : !room.sidesSwapped;
     const nextGameNumber = matchWinnerSide ? room.currentGameNumber : room.currentGameNumber + 1;
 
     return {
@@ -198,6 +202,7 @@ export function applyOptimisticPoint(
       completedGames: nextCompletedGames,
       initialServerSide: matchWinnerSide ? room.initialServerSide : nextInitialServer,
       currentServerSide: matchWinnerSide ? room.currentServerSide : nextInitialServer,
+      sidesSwapped: nextSidesSwapped,
       isDeuce: false,
       gamePointSide: null,
       matchPointSide: null,

@@ -66,6 +66,8 @@ export type EditableProfileData = {
   playStyle?: PlayStyle | null;
   category?: string | null;
   hasNoRating?: boolean;
+  autoImportTournamentResults?: boolean;
+  showClubsOnProfile?: boolean;
   ratings?: ProfileRatingItem[];
   bestResults?: ProfileResultItem[];
 };
@@ -81,6 +83,8 @@ export type OwnProfileData = EditableProfileData & {
   playStyle: PlayStyle | null;
   category: string | null;
   hasNoRating: boolean;
+  autoImportTournamentResults: boolean;
+  showClubsOnProfile: boolean;
   ratings: ProfileRatingItem[];
   bestResults: ProfileResultItem[];
   completionRewardGrantedAt: string | null;
@@ -114,6 +118,50 @@ export type PublicProfileData = {
   isFollowing: boolean;
   createdAt: string;
   updatedAt: string;
+};
+
+export type ProfileClubMembershipView = {
+  clubId: string;
+  clubSlug: string;
+  clubName: string;
+  clubLogoUrl: string | null;
+  city: string | null;
+  state: string | null;
+  country: string;
+  role: "OWNER" | "ADMIN" | "MEMBER";
+  joinedAt: string | null;
+  showOnProfile: boolean;
+};
+
+export type ProfileClubsResponseView = {
+  username: string;
+  showClubsOnProfile: boolean;
+  canManageVisibility: boolean;
+  items: ProfileClubMembershipView[];
+};
+
+export type ProfileStandaloneTournamentResultView = {
+  participantId: string;
+  tournamentId: string;
+  tournamentName: string;
+  location: string | null;
+  startsAt: string;
+  tournamentStatus: "DRAFT" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED";
+  categoryId: string;
+  categoryName: string;
+  categoryCode: string;
+  matchFormat: "SINGLES" | "DOUBLES";
+  playerDisplayName: string;
+  partnerDisplayName: string | null;
+  finalPlacement: number | null;
+  engineStatus: "SETUP" | "GROUPS_IN_PROGRESS" | "KNOCKOUT_IN_PROGRESS" | "COMPLETED";
+  showOnProfile: boolean;
+};
+
+export type ProfileStandaloneTournamentResultsResponseView = {
+  username: string;
+  canManageVisibility: boolean;
+  items: ProfileStandaloneTournamentResultView[];
 };
 
 export type FollowListItem = {

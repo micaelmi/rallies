@@ -228,9 +228,28 @@ export function ScoreboardWatchClient({ sessionId }: Props) {
   const teamBLabel = formatTeamLabel(room.playerBNames ?? [], t("sideBDefault"));
   const completedGames = room.completedGames ?? [];
   const isLive = room.status !== "FINISHED" && room.matchWinnerSide === null && !finishedSummary;
+  const isSidesSwapped = Boolean(room.sidesSwapped);
   const deuceActive = isLive && room.isDeuce;
   const matchPointSide = isLive ? room.matchPointSide : null;
   const gamePointSide = isLive && !matchPointSide ? room.gamePointSide : null;
+
+  const watchSideA = {
+    side: "A" as const,
+    label: teamALabel,
+    points: room.pointsA,
+    sets: room.setsWonA,
+    gradient: "from-sky-950 via-slate-950 to-slate-900 border-sky-500/40"
+  };
+  const watchSideB = {
+    side: "B" as const,
+    label: teamBLabel,
+    points: room.pointsB,
+    sets: room.setsWonB,
+    gradient: "from-rose-950 via-slate-950 to-slate-900 border-rose-500/40"
+  };
+  const orderedWatchSides = isSidesSwapped
+    ? [watchSideB, watchSideA]
+    : [watchSideA, watchSideB];
 
   return (
     <div className="space-y-6">
@@ -277,27 +296,11 @@ export function ScoreboardWatchClient({ sessionId }: Props) {
         </Card>
       ) : null}
 
-      <div className="grid gap-4 md:grid-cols-2">
-        {(
-          [
-            {
-              side: "A" as const,
-              label: teamALabel,
-              points: room.pointsA,
-              sets: room.setsWonA,
-              gradient: "from-sky-950 via-slate-950 to-slate-900 border-sky-500/40"
-            },
-            {
-              side: "B" as const,
-              label: teamBLabel,
-              points: room.pointsB,
-              sets: room.setsWonB,
-              gradient: "from-rose-950 via-slate-950 to-slate-900 border-rose-500/40"
-            }
-          ] as const
-        ).map((sideConfig) => (
+      <div className="grid gap-4 md:grid-cols-2" data-testid="watch-sides-grid">
+        {orderedWatchSides.map((sideConfig) => (
           <div
             key={sideConfig.side}
+            data-testid={`watch-zone-${sideConfig.side}`}
             className={`flex min-h-[240px] flex-col justify-between rounded-2xl border-2 bg-gradient-to-br p-6 text-white shadow-lg ${sideConfig.gradient}`}
           >
             <div className="flex items-start justify-between gap-2">
@@ -310,7 +313,12 @@ export function ScoreboardWatchClient({ sessionId }: Props) {
 
               <div className="flex items-center gap-2">
                 {room.currentServerSide === sideConfig.side ? (
-                  <Badge className="bg-emerald-400 font-semibold text-slate-950">{t("serve")}</Badge>
+                  <Badge
+                    className="bg-emerald-400 font-semibold text-slate-950"
+                    data-testid={`watch-serve-badge-${sideConfig.side}`}
+                  >
+                    {t("serve")}
+                  </Badge>
                 ) : null}
                 <Badge
                   variant="outline"

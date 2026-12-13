@@ -10,7 +10,7 @@ import { compressImageForUpload } from "@/lib/image-compression";
 import { cn } from "@/lib/utils";
 
 type ClubImageUploadProps = {
-  endpoint: "clubLogo" | "clubCover";
+  endpoint: "clubLogo" | "clubCover" | "clubAnnouncement";
   value: string;
   onChange: (url: string) => void;
   disabled?: boolean;
@@ -19,10 +19,11 @@ type ClubImageUploadProps = {
 
 const ENDPOINT_CONFIG: Record<
   ClubImageUploadProps["endpoint"],
-  { purpose: "club_logo" | "club_cover"; maxWidthOrHeight: number }
+  { purpose: "club_logo" | "club_cover" | "club_announcement"; maxWidthOrHeight: number }
 > = {
   clubLogo: { purpose: "club_logo", maxWidthOrHeight: 1024 },
-  clubCover: { purpose: "club_cover", maxWidthOrHeight: 1920 }
+  clubCover: { purpose: "club_cover", maxWidthOrHeight: 1920 },
+  clubAnnouncement: { purpose: "club_announcement", maxWidthOrHeight: 1600 }
 };
 
 export const ClubImageUpload: React.FC<ClubImageUploadProps> = ({

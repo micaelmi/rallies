@@ -51,6 +51,12 @@ export type TournamentParticipantView = {
   partnerPlayerId: string | null;
   partnerDisplayName: string | null;
   partnerClubName: string | null;
+  userId?: string | null | undefined;
+  linkedUsername?: string | null | undefined;
+  linkStatus?: LeaguePlayerLinkStatus | undefined;
+  partnerUserId?: string | null | undefined;
+  partnerLinkedUsername?: string | null | undefined;
+  partnerLinkStatus?: LeaguePlayerLinkStatus | undefined;
   seedNumber: number | null;
   groupId: string | null;
   manualTiebreakOrder: number | null;
@@ -386,10 +392,12 @@ export type ProfileLeagueStandingCardView = {
   stagesAttended: number;
   partnerNames: string[];
   recentPodiums: ProfileLeaguePodiumView[];
+  showOnProfile?: boolean | undefined;
 };
 
 export type ProfileLeagueRankingsResponseView = {
   username: string;
+  canManageVisibility?: boolean | undefined;
   items: ProfileLeagueStandingCardView[];
 };
 

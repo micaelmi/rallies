@@ -2,11 +2,13 @@
 
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from "react";
 import {
+  ArrowLeftRight,
   Check,
   Copy,
   Flag,
   Lock,
   Radio,
+  Repeat,
   RotateCcw,
   Sparkles,
   Volume2,
@@ -24,6 +26,7 @@ import { getApiBaseUrl } from "@/lib/api/config";
 import {
   applyOptimisticPoint,
   BROADCAST_UPGRADE_COST,
+  computeCurrentServer,
   formatTeamLabel,
   getScoreboardWsUrl,
   type EphemeralRoomView,
@@ -466,6 +469,81 @@ export function ScoreboardPlayClient({ sessionId }: Props) {
     }
   }
 
+  async function handleSwitchSides() {
+    if (!room || isFinished || pendingSetConfirmation !== null) {
+      return;
+    }
+    setErrorMessage(null);
+    setRoom((prev) =>
+      prev ? { ...prev, sidesSwapped: !prev.sidesSwapped } : prev
+    );
+    try {
+      const token = await getToken();
+      const headers: Record<string, string> = {};
+      if (token) {
+        headers.Authorization = `Bearer ${token}`;
+      }
+      const response = await fetch(
+        `${getApiBaseUrl()}/scoreboard/sessions/${encodeURIComponent(sessionId)}/switch-sides`,
+        {
+          method: "POST",
+          headers
+        }
+      );
+      if (response.ok) {
+        const updated = (await response.json()) as EphemeralRoomView;
+        setRoom(updated);
+      } else {
+        void fetchRoomSnapshot();
+      }
+    } catch {
+      void fetchRoomSnapshot();
+    }
+  }
+
+  async function handleSwitchServer() {
+    if (!room || isFinished || pendingSetConfirmation !== null) {
+      return;
+    }
+    setErrorMessage(null);
+    setRoom((prev) => {
+      if (!prev) return prev;
+      const nextInitialServer: ScoringSide =
+        prev.initialServerSide === "A" ? "B" : "A";
+      return {
+        ...prev,
+        initialServerSide: nextInitialServer,
+        currentServerSide: computeCurrentServer(
+          prev.pointsA,
+          prev.pointsB,
+          nextInitialServer
+        )
+      };
+    });
+    try {
+      const token = await getToken();
+      const headers: Record<string, string> = {};
+      if (token) {
+        headers.Authorization = `Bearer ${token}`;
+      }
+      const response = await fetch(
+        `${getApiBaseUrl()}/scoreboard/sessions/${encodeURIComponent(sessionId)}/switch-server`,
+        {
+          method: "POST",
+          headers
+        }
+      );
+      if (response.ok) {
+        const updated = (await response.json()) as EphemeralRoomView;
+        setRoom(updated);
+      } else {
+        void fetchRoomSnapshot();
+      }
+    } catch {
+      void fetchRoomSnapshot();
+    }
+  }
+
   if (loading) {
     return (
       <div className="flex min-h-[50vh] items-center justify-center text-sm text-muted-foreground">
@@ -493,9 +571,30 @@ export function ScoreboardPlayClient({ sessionId }: Props) {
   const teamBLabel = formatTeamLabel(room.playerBNames ?? [], t("sideBDefault"));
   const completedGames = room.completedGames ?? [];
   const isFinished = room.status === "FINISHED" || room.matchWinnerSide !== null;
+  const isSidesSwapped = Boolean(room.sidesSwapped);
   const deuceActive = !isFinished && room.isDeuce;
   const matchPointSide = !isFinished ? room.matchPointSide : null;
   const gamePointSide = !isFinished && !matchPointSide ? room.gamePointSide : null;
+
+  const sideConfigA = {
+    side: "A" as const,
+    label: teamALabel,
+    points: pendingSetConfirmation ? pendingSetConfirmation.pointsA : room.pointsA,
+    sets: room.setsWonA,
+    theme:
+      "border-sky-500/40 bg-gradient-to-br from-sky-950 via-slate-950 to-slate-900 text-white"
+  };
+  const sideConfigB = {
+    side: "B" as const,
+    label: teamBLabel,
+    points: pendingSetConfirmation ? pendingSetConfirmation.pointsB : room.pointsB,
+    sets: room.setsWonB,
+    theme:
+      "border-rose-500/40 bg-gradient-to-br from-rose-950 via-slate-950 to-slate-900 text-white"
+  };
+  const orderedSides = isSidesSwapped
+    ? [sideConfigB, sideConfigA]
+    : [sideConfigA, sideConfigB];
 
   return (
     <div className="space-y-4">
@@ -542,6 +641,30 @@ export function ScoreboardPlayClient({ sessionId }: Props) {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={isFinished || pendingSetConfirmation !== null}
+            onClick={() => void handleSwitchSides()}
+            data-testid="switch-sides-btn"
+          >
+            <ArrowLeftRight className="mr-1.5 h-3.5 w-3.5" />
+            {t("switchSides")}
+          </Button>
+
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={isFinished || pendingSetConfirmation !== null}
+            onClick={() => void handleSwitchServer()}
+            data-testid="switch-server-btn"
+          >
+            <Repeat className="mr-1.5 h-3.5 w-3.5" />
+            {t("switchServer")}
+          </Button>
+
           <Button type="button" variant="outline" size="sm" onClick={handleCopyWatchLink}>
             {copiedLink ? <Check className="mr-1.5 h-3.5 w-3.5" /> : <Copy className="mr-1.5 h-3.5 w-3.5" />}
             {copiedLink ? t("linkCopied") : t("copyWatchLink")}
@@ -580,27 +703,8 @@ export function ScoreboardPlayClient({ sessionId }: Props) {
         </p>
       ) : null}
 
-      <div className="grid gap-4 md:grid-cols-2">
-        {(
-          [
-            {
-              side: "A" as const,
-              label: teamALabel,
-              points: pendingSetConfirmation ? pendingSetConfirmation.pointsA : room.pointsA,
-              sets: room.setsWonA,
-              theme:
-                "border-sky-500/40 bg-gradient-to-br from-sky-950 via-slate-950 to-slate-900 text-white"
-            },
-            {
-              side: "B" as const,
-              label: teamBLabel,
-              points: pendingSetConfirmation ? pendingSetConfirmation.pointsB : room.pointsB,
-              sets: room.setsWonB,
-              theme:
-                "border-rose-500/40 bg-gradient-to-br from-rose-950 via-slate-950 to-slate-900 text-white"
-            }
-          ] as const
-        ).map((sideConfig) => {
+      <div className="grid gap-4 md:grid-cols-2" data-testid="scoreboard-sides-grid">
+        {orderedSides.map((sideConfig) => {
           const isServing = room.currentServerSide === sideConfig.side;
           return (
             <div key={sideConfig.side} className="space-y-2">
@@ -755,14 +859,20 @@ export function ScoreboardPlayClient({ sessionId }: Props) {
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="flex items-center justify-between gap-4 rounded-xl border border-border bg-muted/40 px-4 py-3 text-center">
-                <div className="flex-1 truncate text-sm font-semibold">{teamALabel}</div>
+                <div className="flex-1 truncate text-sm font-semibold">
+                  {isSidesSwapped ? teamBLabel : teamALabel}
+                </div>
                 <div
                   className="font-mono text-2xl font-black tabular-nums"
                   data-testid="set-confirm-score"
                 >
-                  {pendingSetConfirmation.pointsA} - {pendingSetConfirmation.pointsB}
+                  {isSidesSwapped
+                    ? `${pendingSetConfirmation.pointsB} - ${pendingSetConfirmation.pointsA}`
+                    : `${pendingSetConfirmation.pointsA} - ${pendingSetConfirmation.pointsB}`}
                 </div>
-                <div className="flex-1 truncate text-sm font-semibold">{teamBLabel}</div>
+                <div className="flex-1 truncate text-sm font-semibold">
+                  {isSidesSwapped ? teamALabel : teamBLabel}
+                </div>
               </div>
               <div className="flex flex-col-reverse gap-2.5 sm:grid sm:grid-cols-2">
                 <Button

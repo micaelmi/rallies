@@ -14,8 +14,10 @@ import {
   Loader2,
   Mail,
   MapPin,
+  Megaphone,
   Pencil,
   Phone,
+  Pin,
   PowerOff,
   Save,
   Sparkles,
@@ -34,6 +36,7 @@ import { Input } from "@/components/ui/input";
 import { dispatchWalletUpdated } from "@/components/wallet/wallet-balance-badge";
 import { getApiBaseUrl } from "@/lib/api/config";
 import { cn } from "@/lib/utils";
+import { ClubAnnouncementsPanel } from "./club-announcements-panel";
 import { ClubImageUpload } from "./club-image-upload";
 import { TrainingTimesEditor } from "./training-times-editor";
 import {
@@ -44,24 +47,28 @@ import {
   normalizeCepDigits,
   parseTrainingTimes,
   serializeTrainingTimes,
+  type ClubAnnouncementView,
   type ClubDetailView,
   type ClubMemberView,
   type ClubTier,
+  type ListClubAnnouncementsResponseView,
   type TrainingTimeEntry
 } from "./club-types";
 
 export type { ClubDetailView, ClubMemberView };
 
+type DetailTab = "overview" | "announcements" | "location" | "members";
+
 type ClubDetailClientProps = {
   initialClub: ClubDetailView;
+  initialTab?: DetailTab | undefined;
+  initialAnnouncementId?: string | null | undefined;
 };
 
 type IdentitySummary = {
   userId?: string;
   role?: "USER" | "PLATFORM_ADMIN";
 };
-
-type DetailTab = "overview" | "location" | "members";
 
 function getMemberInitials(fullName: string): string {
   const parts = fullName.trim().split(/\s+/).filter(Boolean);
@@ -71,14 +78,49 @@ function getMemberInitials(fullName: string): string {
 }
 
 export const ClubDetailClient: React.FC<ClubDetailClientProps> = ({
-  initialClub
+  initialClub,
+  initialTab = "overview",
+  initialAnnouncementId = null
 }) => {
   const t = useTranslations("clubs");
   const router = useRouter();
   const getToken = useOptionalAuthToken();
 
   const [club, setClub] = useState<ClubDetailView>(initialClub);
-  const [activeTab, setActiveTab] = useState<DetailTab>("overview");
+  const [activeTab, setActiveTab] = useState<DetailTab>(initialTab);
+  const [highlightedAnnouncementId, setHighlightedAnnouncementId] = useState<
+    string | null
+  >(initialAnnouncementId);
+  const [pinnedAnnouncement, setPinnedAnnouncement] =
+    useState<ClubAnnouncementView | null>(null);
+
+  useEffect(() => {
+    setActiveTab(initialTab);
+  }, [initialTab]);
+
+  useEffect(() => {
+    setHighlightedAnnouncementId(initialAnnouncementId);
+  }, [initialAnnouncementId]);
+
+  const selectTab = (nextTab: DetailTab, announcementId?: string | null) => {
+    setActiveTab(nextTab);
+    if (announcementId !== undefined) {
+      setHighlightedAnnouncementId(announcementId);
+    } else if (nextTab !== "announcements") {
+      setHighlightedAnnouncementId(null);
+    }
+
+    const slugPart = encodeURIComponent(club.slug || club.id);
+    if (nextTab === "overview") {
+      router.replace(`/clubs/${slugPart}`, { scroll: false });
+      return;
+    }
+    const params = new URLSearchParams({ tab: nextTab });
+    if (nextTab === "announcements" && announcementId) {
+      params.set("announcementId", announcementId);
+    }
+    router.replace(`/clubs/${slugPart}?${params.toString()}`, { scroll: false });
+  };
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [currentUserRole, setCurrentUserRole] = useState<
     "USER" | "PLATFORM_ADMIN" | null
@@ -225,6 +267,42 @@ export const ClubDetailClient: React.FC<ClubDetailClientProps> = ({
     currentUserId &&
       (club.ownerId === currentUserId || currentUserRole === "PLATFORM_ADMIN")
   );
+
+  const canManageAnnouncements = Boolean(
+    canManageRoster || canEditOrArchive
+  );
+  const isActiveMember = Boolean(myMembership?.status === "ACTIVE" || canEditOrArchive);
+
+  useEffect(() => {
+    let cancelled = false;
+    const loadPinnedPreview = async () => {
+      try {
+        const token = await getToken();
+        const res = await fetch(
+          `${getApiBaseUrl()}/clubs/${encodeURIComponent(club.id)}/announcements?status=PUBLISHED&page=1&limit=5`,
+          {
+            headers: {
+              ...(token ? { Authorization: `Bearer ${token}` } : {})
+            },
+            cache: "no-store"
+          }
+        );
+        if (!res.ok || cancelled) return;
+        const data = (await res.json()) as ListClubAnnouncementsResponseView;
+        const firstPinned =
+          (data.items ?? []).find((item) => item.isPinned) ?? null;
+        if (!cancelled) {
+          setPinnedAnnouncement(firstPinned);
+        }
+      } catch {
+        // Ignore preview fetch failures
+      }
+    };
+    void loadPinnedPreview();
+    return () => {
+      cancelled = true;
+    };
+  }, [club.id, currentUserId, getToken]);
 
   const handleJoinRequest = async () => {
     setIsJoining(true);
@@ -966,6 +1044,7 @@ export const ClubDetailClient: React.FC<ClubDetailClientProps> = ({
             {(
               [
                 { key: "overview", label: t("tabOverview") },
+                { key: "announcements", label: t("tabAnnouncements") },
                 { key: "location", label: t("tabLocation") },
                 {
                   key: "members",
@@ -978,7 +1057,7 @@ export const ClubDetailClient: React.FC<ClubDetailClientProps> = ({
                 type="button"
                 variant={activeTab === tab.key ? "default" : "ghost"}
                 size="sm"
-                onClick={() => setActiveTab(tab.key)}
+                onClick={() => selectTab(tab.key)}
                 data-testid={`club-tab-${tab.key}`}
               >
                 {tab.label}
@@ -991,6 +1070,36 @@ export const ClubDetailClient: React.FC<ClubDetailClientProps> = ({
       {activeTab === "overview" ? (
         <div className="grid gap-6 md:grid-cols-[2fr_1fr]">
           <Card className="space-y-6 p-6 sm:p-8">
+            {pinnedAnnouncement ? (
+              <div
+                data-testid="club-pinned-announcement-banner"
+                className="flex flex-col justify-between gap-3 rounded-xl border border-primary/35 bg-primary/10 p-4 sm:flex-row sm:items-center"
+              >
+                <div className="min-w-0 space-y-1">
+                  <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-primary">
+                    <Pin className="h-3.5 w-3.5" />
+                    <span>{t("announcements.pinnedBannerLabel")}</span>
+                  </div>
+                  <p className="truncate font-semibold text-sm text-foreground">
+                    {pinnedAnnouncement.title}
+                  </p>
+                  <p className="line-clamp-2 text-xs text-muted-foreground">
+                    {pinnedAnnouncement.content}
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="shrink-0 gap-1.5"
+                  data-testid="club-pinned-banner-cta"
+                  onClick={() => selectTab("announcements", pinnedAnnouncement.id)}
+                >
+                  <Megaphone className="h-3.5 w-3.5" />
+                  <span>{t("announcements.viewAllCta")}</span>
+                </Button>
+              </div>
+            ) : null}
             <div>
               <h2 className="font-semibold text-foreground text-lg">
                 {t("tabOverview")}
@@ -1097,6 +1206,16 @@ export const ClubDetailClient: React.FC<ClubDetailClientProps> = ({
             </div>
           </Card>
         </div>
+      ) : null}
+
+      {activeTab === "announcements" ? (
+        <ClubAnnouncementsPanel
+          clubId={club.id}
+          canManage={canManageAnnouncements}
+          isActiveMember={isActiveMember}
+          highlightedAnnouncementId={highlightedAnnouncementId}
+          onPinnedChange={setPinnedAnnouncement}
+        />
       ) : null}
 
       {activeTab === "location" ? (

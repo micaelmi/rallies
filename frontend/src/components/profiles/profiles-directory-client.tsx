@@ -17,6 +17,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { useOptionalAuthToken } from "@/components/shared/client-auth-token";
 import { getApiBaseUrl } from "@/lib/api/config";
 import { cn } from "@/lib/utils";
 import {
@@ -28,15 +29,18 @@ type ProfilesDirectoryClientProps = {
   initialItems: PublicProfileDirectoryItem[];
   initialTotal: number;
   initialTotalPages: number;
+  initialHadAuth?: boolean;
 };
 
 export function ProfilesDirectoryClient({
   initialItems,
   initialTotal,
-  initialTotalPages
+  initialTotalPages,
+  initialHadAuth = false
 }: ProfilesDirectoryClientProps) {
   const t = useTranslations("profiles.directory");
   const tEnums = useTranslations("profiles.enums");
+  const getToken = useOptionalAuthToken();
 
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
@@ -47,6 +51,51 @@ export function ProfilesDirectoryClient({
   const [hasInteracted, setHasInteracted] = useState(false);
 
   useEffect(() => {
+    if (initialHadAuth || hasInteracted) {
+      return;
+    }
+
+    let active = true;
+    void (async () => {
+      try {
+        const token = await getToken();
+        if (!token || !active) {
+          return;
+        }
+        const res = await fetch(
+          `${getApiBaseUrl()}/profiles?page=1&limit=24&excludeSelf=true`,
+          {
+            headers: { Authorization: `Bearer ${token}` },
+            cache: "no-store"
+          }
+        );
+        if (!res.ok || !active) return;
+
+        const data = (await res.json()) as {
+          items: PublicProfileDirectoryItem[];
+          pagination: {
+            page: number;
+            limit: number;
+            total: number;
+            totalPages: number;
+          };
+        };
+        if (!active) return;
+
+        setItems(data.items ?? []);
+        setTotal(data.pagination?.total ?? 0);
+        setTotalPages(data.pagination?.totalPages ?? 0);
+      } catch {
+        // Keep SSR initial list on transient failure
+      }
+    })();
+
+    return () => {
+      active = false;
+    };
+  }, [getToken, hasInteracted, initialHadAuth]);
+
+  useEffect(() => {
     if (!hasInteracted) {
       return;
     }
@@ -55,9 +104,12 @@ export function ProfilesDirectoryClient({
     const timer = setTimeout(async () => {
       setIsLoading(true);
       try {
+        const token = await getToken();
+        if (!active) return;
         const params = new URLSearchParams({
           page: String(page),
-          limit: "24"
+          limit: "24",
+          excludeSelf: "true"
         });
         if (query.trim()) {
           params.set("q", query.trim());
@@ -65,7 +117,10 @@ export function ProfilesDirectoryClient({
 
         const res = await fetch(
           `${getApiBaseUrl()}/profiles?${params.toString()}`,
-          { cache: "no-store" }
+          {
+            headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+            cache: "no-store"
+          }
         );
         if (!res.ok || !active) return;
 
@@ -96,7 +151,7 @@ export function ProfilesDirectoryClient({
       active = false;
       clearTimeout(timer);
     };
-  }, [hasInteracted, page, query]);
+  }, [getToken, hasInteracted, page, query]);
 
   return (
     <div className="space-y-8">

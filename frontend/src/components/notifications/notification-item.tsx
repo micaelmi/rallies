@@ -60,19 +60,40 @@ function getNotificationHref(notification: NotificationView): string | null {
     }
     case "TOURNAMENT_PLAYER_INVITE":
     case "TOURNAMENT_RESULT_LINKED": {
-      const slug = strField(payload, "tournamentSlug");
-      if (slug) return `/tournaments/${slug}`;
+      const leagueSlug = strField(payload, "leagueSlug");
+      if (leagueSlug) return `/leagues/${leagueSlug}`;
+      const tournamentId = strField(payload, "tournamentId");
+      if (tournamentId) return `/tournaments/${tournamentId}`;
       return notification.type === "TOURNAMENT_RESULT_LINKED"
         ? "/profiles/me"
         : "/tournaments";
     }
-    case "CLUB_INVITE":
-    case "CLUB_JOIN_REQUEST":
-    case "CLUB_JOIN_APPROVED":
-    case "CLUB_JOIN_REJECTED":
-    case "CLUB_ANNOUNCEMENT": {
+    case "CLUB_JOIN_REQUEST": {
+      const clubSlug = strField(payload, "clubSlug");
       const clubId = strField(payload, "clubId");
-      return clubId ? `/clubs/${clubId}` : "/clubs";
+      const targetClub = clubSlug || clubId;
+      return targetClub
+        ? `/clubs/${encodeURIComponent(targetClub)}?tab=members`
+        : "/clubs";
+    }
+    case "CLUB_INVITE":
+    case "CLUB_JOIN_APPROVED":
+    case "CLUB_JOIN_REJECTED": {
+      const clubSlug = strField(payload, "clubSlug");
+      const clubId = strField(payload, "clubId");
+      const targetClub = clubSlug || clubId;
+      return targetClub ? `/clubs/${encodeURIComponent(targetClub)}` : "/clubs";
+    }
+    case "CLUB_ANNOUNCEMENT": {
+      const clubSlug = strField(payload, "clubSlug");
+      const clubId = strField(payload, "clubId");
+      const targetClub = clubSlug || clubId;
+      if (!targetClub) return "/clubs";
+      const announcementId = strField(payload, "announcementId");
+      const query = announcementId
+        ? `?tab=announcements&announcementId=${encodeURIComponent(announcementId)}`
+        : "?tab=announcements";
+      return `/clubs/${encodeURIComponent(targetClub)}${query}`;
     }
     case "NEW_FOLLOWER": {
       const username = notification.actor?.username;
@@ -243,6 +264,7 @@ export function NotificationItem({
   const canRespondInline =
     notification.actionStatus === "PENDING" &&
     (notification.type === "LEAGUE_PLAYER_INVITE" ||
+      notification.type === "TOURNAMENT_PLAYER_INVITE" ||
       notification.type === "CLUB_JOIN_REQUEST");
 
   const handleInlineAction = async (action: "ACCEPT" | "DECLINE") => {
@@ -283,6 +305,38 @@ export function NotificationItem({
               })
             : t("leagueInviteDeclined", {
                 leagueName: strField(payload, "leagueName", "League")
+              });
+        onActionComplete?.(notification, nextStatus, feedbackMsg);
+        dispatchNotificationsUpdated();
+        return;
+      }
+
+      if (notification.type === "TOURNAMENT_PLAYER_INVITE") {
+        const participantId = strField(payload, "participantId");
+        if (!participantId) {
+          setActionError(t("actionError"));
+          return;
+        }
+        const res = await fetch(
+          `${getApiBaseUrl()}/tournaments/profiles/me/results/${encodeURIComponent(participantId)}/respond`,
+          {
+            method: "POST",
+            headers,
+            body: JSON.stringify({ action })
+          }
+        );
+        if (!res.ok) {
+          setActionError(t("actionError"));
+          return;
+        }
+        const nextStatus = action === "ACCEPT" ? "ACCEPTED" : "DECLINED";
+        const feedbackMsg =
+          action === "ACCEPT"
+            ? t("tournamentInviteAccepted", {
+                tournamentName: strField(payload, "tournamentName", "Tournament")
+              })
+            : t("tournamentInviteDeclined", {
+                tournamentName: strField(payload, "tournamentName", "Tournament")
               });
         onActionComplete?.(notification, nextStatus, feedbackMsg);
         dispatchNotificationsUpdated();

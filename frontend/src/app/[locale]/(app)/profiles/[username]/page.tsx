@@ -9,7 +9,6 @@ import {
   ExternalLink,
   Trophy,
   Users,
-  Swords,
   ArrowLeft,
   Share2,
   Lock,
@@ -17,12 +16,16 @@ import {
   BarChart3
 } from "lucide-react";
 import { getApiBaseUrl } from "@/lib/api/config";
-import type { ProfileLeagueRankingsResponseView, ProfileLeagueStandingCardView } from "@/components/leagues/league-types";
+import type { ProfileLeagueRankingsResponseView } from "@/components/leagues/league-types";
 import { ProfileLeaguesSection } from "@/components/leagues/profile-leagues-section";
+import { ProfileClubsSection } from "@/components/profiles/profile-clubs-section";
 import { ProfileFollowBar } from "@/components/profiles/profile-follow-bar";
+import { ProfileTournamentsSection } from "@/components/profiles/profile-tournaments-section";
 import { PublicProfileEditPanel } from "@/components/profiles/public-profile-edit-panel";
 import {
   formatBestResult,
+  type ProfileClubsResponseView,
+  type ProfileStandaloneTournamentResultsResponseView,
   type PublicProfileData
 } from "@/components/profiles/profile-types";
 import { Card } from "@/components/ui/card";
@@ -79,7 +82,7 @@ async function fetchPublicProfile(slug: string): Promise<FetchPublicProfileResul
 
 async function fetchProfileLeagueRankings(
   username: string
-): Promise<ProfileLeagueStandingCardView[]> {
+): Promise<ProfileLeagueRankingsResponseView> {
   try {
     const headers = await getOptionalAuthHeaders();
     const res = await fetch(
@@ -87,12 +90,74 @@ async function fetchProfileLeagueRankings(
       { headers, cache: "no-store" }
     );
     if (!res.ok) {
-      return [];
+      return { username, canManageVisibility: false, items: [] };
     }
     const payload = (await res.json()) as ProfileLeagueRankingsResponseView;
-    return payload.items ?? [];
+    return {
+      username: payload.username ?? username,
+      canManageVisibility: Boolean(payload.canManageVisibility),
+      items: payload.items ?? []
+    };
   } catch {
-    return [];
+    return { username, canManageVisibility: false, items: [] };
+  }
+}
+
+async function fetchProfileClubs(
+  username: string
+): Promise<ProfileClubsResponseView> {
+  try {
+    const headers = await getOptionalAuthHeaders();
+    const res = await fetch(
+      `${getApiBaseUrl()}/clubs/profiles/${encodeURIComponent(username)}`,
+      { headers, cache: "no-store" }
+    );
+    if (!res.ok) {
+      return {
+        username,
+        showClubsOnProfile: true,
+        canManageVisibility: false,
+        items: []
+      };
+    }
+    const payload = (await res.json()) as ProfileClubsResponseView;
+    return {
+      username: payload.username ?? username,
+      showClubsOnProfile: payload.showClubsOnProfile ?? true,
+      canManageVisibility: Boolean(payload.canManageVisibility),
+      items: payload.items ?? []
+    };
+  } catch {
+    return {
+      username,
+      showClubsOnProfile: true,
+      canManageVisibility: false,
+      items: []
+    };
+  }
+}
+
+async function fetchProfileTournaments(
+  username: string
+): Promise<ProfileStandaloneTournamentResultsResponseView> {
+  try {
+    const headers = await getOptionalAuthHeaders();
+    const res = await fetch(
+      `${getApiBaseUrl()}/tournaments/profiles/${encodeURIComponent(username)}/results`,
+      { headers, cache: "no-store" }
+    );
+    if (!res.ok) {
+      return { username, canManageVisibility: false, items: [] };
+    }
+    const payload =
+      (await res.json()) as ProfileStandaloneTournamentResultsResponseView;
+    return {
+      username: payload.username ?? username,
+      canManageVisibility: Boolean(payload.canManageVisibility),
+      items: payload.items ?? []
+    };
+  } catch {
+    return { username, canManageVisibility: false, items: [] };
   }
 }
 
@@ -194,7 +259,11 @@ export default async function PublicProfilePage({ params }: ProfilePageProps) {
   }
 
   const profile = result.profile;
-  const leagueRankings = await fetchProfileLeagueRankings(profile.username);
+  const [leagueRankings, profileClubs, profileTournaments] = await Promise.all([
+    fetchProfileLeagueRankings(profile.username),
+    fetchProfileClubs(profile.username),
+    fetchProfileTournaments(profile.username)
+  ]);
   const displayName = profile.fullName?.trim() || `@${profile.username}`;
   const locationStr = [profile.city, profile.state, profile.country]
     .filter(Boolean)
@@ -406,45 +475,23 @@ export default async function PublicProfilePage({ params }: ProfilePageProps) {
         <PublicProfileEditPanel profile={profile} />
       </Card>
 
-      <ProfileLeaguesSection items={leagueRankings} />
+      <ProfileLeaguesSection
+        items={leagueRankings.items}
+        canManageVisibility={Boolean(leagueRankings.canManageVisibility)}
+      />
 
       {/* Ecosystem Activity Sections */}
-      <div className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-3">
-        <Card className="flex flex-col justify-between p-6">
-          <div>
-            <div className="mb-3 flex items-center gap-2 font-semibold text-foreground text-sm">
-              <Swords className="h-4 w-4 text-primary" />
-              <span>{t("matchHistoryTab")}</span>
-            </div>
-            <p className="text-muted-foreground text-xs leading-relaxed">
-              {t("noMatches")}
-            </p>
-          </div>
-        </Card>
+      <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <ProfileClubsSection
+          items={profileClubs.items}
+          showClubsOnProfile={profileClubs.showClubsOnProfile}
+          canManageVisibility={profileClubs.canManageVisibility}
+        />
 
-        <Card className="flex flex-col justify-between p-6">
-          <div>
-            <div className="mb-3 flex items-center gap-2 font-semibold text-foreground text-sm">
-              <Users className="h-4 w-4 text-primary" />
-              <span>{t("clubsTab")}</span>
-            </div>
-            <p className="text-muted-foreground text-xs leading-relaxed">
-              {t("noClubs")}
-            </p>
-          </div>
-        </Card>
-
-        <Card className="flex flex-col justify-between p-6">
-          <div>
-            <div className="mb-3 flex items-center gap-2 font-semibold text-foreground text-sm">
-              <Trophy className="h-4 w-4 text-primary" />
-              <span>{t("eventsTab")}</span>
-            </div>
-            <p className="text-muted-foreground text-xs leading-relaxed">
-              {t("noEvents")}
-            </p>
-          </div>
-        </Card>
+        <ProfileTournamentsSection
+          items={profileTournaments.items}
+          canManageVisibility={profileTournaments.canManageVisibility}
+        />
       </div>
     </div>
   );

@@ -2,6 +2,8 @@ import { Suspense } from "react";
 import { auth, currentUser } from "@clerk/nextjs/server";
 import { redirect } from "next/navigation";
 import { AppDashboardClient } from "@/components/app/app-dashboard-client";
+import type { ClubAnnouncementFeedItemView } from "@/components/clubs/club-types";
+import type { MyClubMembershipSummaryView } from "@/components/clubs/club-types";
 import type { LandingClubItem, LandingEventItem } from "@/components/landing/landing-page-view";
 import { PageFrame } from "@/components/shared/page-frame";
 import { PageCardsSkeleton } from "@/components/ui/skeleton";
@@ -39,6 +41,7 @@ async function AuthenticatedAppHome({ locale }: { locale: string }) {
   let username = "player";
   let firstName = "Player";
   let defaultLocation = "";
+  let ssrToken: string | null = null;
 
   if (process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY) {
     const { getToken } = await auth.protect();
@@ -46,6 +49,7 @@ async function AuthenticatedAppHome({ locale }: { locale: string }) {
       getToken(),
       currentUser().catch(() => null)
     ]);
+    ssrToken = token;
 
     let profile: OwnProfileSummary | null = null;
 
@@ -78,9 +82,37 @@ async function AuthenticatedAppHome({ locale }: { locale: string }) {
       .join(", ");
   }
 
-  const [events, clubs] = await Promise.all([
+  const [events, clubs, clubAnnouncements, myClubs] = await Promise.all([
     fetchPublicDashboardList<LandingEventItem>("/events?page=1&limit=24"),
-    fetchPublicDashboardList<LandingClubItem>("/clubs?page=1&limit=24")
+    fetchPublicDashboardList<LandingClubItem>("/clubs?page=1&limit=24"),
+    ssrToken
+      ? fetch(`${getApiBaseUrl()}/clubs/announcements/feed?page=1&limit=10`, {
+          headers: { Authorization: `Bearer ${ssrToken}` },
+          cache: "no-store"
+        })
+          .then(async (res) => {
+            if (!res.ok) return [] as ClubAnnouncementFeedItemView[];
+            const payload = (await res.json()) as {
+              items?: ClubAnnouncementFeedItemView[];
+            };
+            return Array.isArray(payload.items) ? payload.items : [];
+          })
+          .catch(() => [] as ClubAnnouncementFeedItemView[])
+      : Promise.resolve([] as ClubAnnouncementFeedItemView[]),
+    ssrToken
+      ? fetch(`${getApiBaseUrl()}/clubs/memberships/me`, {
+          headers: { Authorization: `Bearer ${ssrToken}` },
+          cache: "no-store"
+        })
+          .then(async (res) => {
+            if (!res.ok) return [] as MyClubMembershipSummaryView[];
+            const payload = (await res.json()) as {
+              items?: MyClubMembershipSummaryView[];
+            };
+            return Array.isArray(payload.items) ? payload.items : [];
+          })
+          .catch(() => [] as MyClubMembershipSummaryView[])
+      : Promise.resolve([] as MyClubMembershipSummaryView[])
   ]);
 
   return (
@@ -91,6 +123,8 @@ async function AuthenticatedAppHome({ locale }: { locale: string }) {
       locale={locale}
       initialEvents={events}
       initialClubs={clubs}
+      initialClubAnnouncements={clubAnnouncements}
+      initialMyClubs={myClubs}
     />
   );
 }

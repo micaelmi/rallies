@@ -1,14 +1,32 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { ArrowRight, Calendar, MapPin, Sparkles, Trophy, Users, X } from "lucide-react";
+import {
+  ArrowRight,
+  Calendar,
+  MapPin,
+  Megaphone,
+  Pin,
+  Sparkles,
+  Trophy,
+  Users,
+  X
+} from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
+import type {
+  ClubAnnouncementFeedItemView,
+  ListClubAnnouncementsFeedResponseView,
+  MyClubMembershipSummaryView,
+  MyClubMembershipsResponseView
+} from "@/components/clubs/club-types";
 import type { LandingClubItem, LandingEventItem } from "@/components/landing/landing-page-view";
+import { useOptionalAuthToken } from "@/components/shared/client-auth-token";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { getApiBaseUrl } from "@/lib/api/config";
 import { cn } from "@/lib/utils";
 
 const PREFERRED_LOCATION_STORAGE_KEY = "rallies:preferred-location";
@@ -20,6 +38,8 @@ type AppDashboardClientProps = {
   locale: string;
   initialEvents: LandingEventItem[];
   initialClubs: LandingClubItem[];
+  initialClubAnnouncements?: ClubAnnouncementFeedItemView[];
+  initialMyClubs?: MyClubMembershipSummaryView[];
 };
 
 function normalizeLocationTerm(value: string): string {
@@ -52,13 +72,71 @@ export function AppDashboardClient({
   defaultLocation,
   locale,
   initialEvents,
-  initialClubs
+  initialClubs,
+  initialClubAnnouncements = [],
+  initialMyClubs = []
 }: AppDashboardClientProps) {
   const t = useTranslations("appHome");
+  const tClubs = useTranslations("clubs");
   const tLanding = useTranslations("landing");
+  const getToken = useOptionalAuthToken();
   const displayName = firstName?.trim() || username;
 
   const [preferredLocation, setPreferredLocation] = useState(defaultLocation);
+  const [clubAnnouncements, setClubAnnouncements] = useState<
+    ClubAnnouncementFeedItemView[]
+  >(initialClubAnnouncements);
+  const [myClubs, setMyClubs] =
+    useState<MyClubMembershipSummaryView[]>(initialMyClubs);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function loadClubData() {
+      try {
+        const token = await getToken();
+        const headers: Record<string, string> = {
+          ...(token ? { Authorization: `Bearer ${token}` } : {})
+        };
+        const [feedRes, membershipsRes] = await Promise.all([
+          fetch(`${getApiBaseUrl()}/clubs/announcements/feed?page=1&limit=10`, {
+            headers,
+            cache: "no-store"
+          }).catch(() => null),
+          fetch(`${getApiBaseUrl()}/clubs/memberships/me`, {
+            headers,
+            cache: "no-store"
+          }).catch(() => null)
+        ]);
+
+        if (!cancelled && feedRes?.ok) {
+          const payload =
+            (await feedRes.json()) as ListClubAnnouncementsFeedResponseView;
+          if (Array.isArray(payload.items)) {
+            setClubAnnouncements(payload.items);
+          }
+        }
+        if (!cancelled && membershipsRes?.ok) {
+          const payload =
+            (await membershipsRes.json()) as MyClubMembershipsResponseView;
+          if (Array.isArray(payload.items)) {
+            setMyClubs(payload.items);
+          }
+        }
+      } catch {
+        // Ignore feed fetch failure
+      }
+    }
+    void loadClubData();
+    return () => {
+      cancelled = true;
+    };
+  }, [getToken]);
+
+  const roleLabel = (role: MyClubMembershipSummaryView["myRole"]) => {
+    if (role === "OWNER") return tClubs("status.owner");
+    if (role === "ADMIN") return tClubs("status.admin");
+    return tClubs("status.member");
+  };
 
   useEffect(() => {
     try {
@@ -154,6 +232,163 @@ export function AppDashboardClient({
           </div>
         </div>
       </Card>
+
+      {/* My Clubs + Latest Announcements (2-column on desktop, stacked on mobile) */}
+      <section className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <Card
+          className="flex flex-col p-5 lg:col-span-5"
+          data-testid="app-my-clubs-section"
+        >
+          <div className="mb-4 flex items-start justify-between gap-3">
+            <div>
+              <h2 className="flex items-center gap-2 text-lg font-bold tracking-tight text-foreground">
+                <Users className="h-4 w-4 text-primary" />
+                <span>{t("myClubsTitle")}</span>
+              </h2>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                {t("myClubsSubtitle")}
+              </p>
+            </div>
+            <Link
+              href="/clubs"
+              className={cn(
+                buttonVariants({ variant: "ghost", size: "sm" }),
+                "h-7 shrink-0 gap-1 px-2 text-xs"
+              )}
+            >
+              {t("myClubsBrowseCta")}
+              <ArrowRight className="h-3 w-3" />
+            </Link>
+          </div>
+
+          {myClubs.length === 0 ? (
+            <div
+              className="flex flex-1 flex-col items-center justify-center rounded-xl border border-dashed border-border/70 px-4 py-8 text-center"
+              data-testid="app-my-clubs-empty"
+            >
+              <p className="text-xs text-muted-foreground">{t("myClubsEmpty")}</p>
+              <Link
+                href="/clubs"
+                className={cn(buttonVariants({ variant: "outline", size: "sm" }), "mt-3")}
+              >
+                {t("myClubsBrowseCta")}
+              </Link>
+            </div>
+          ) : (
+            <div
+              className="max-h-[340px] space-y-2.5 overflow-y-auto pr-1"
+              data-testid="app-my-clubs-list"
+            >
+              {myClubs.map((club) => {
+                const loc = [club.city, club.state, club.country]
+                  .filter(Boolean)
+                  .join(", ");
+                return (
+                  <Link
+                    key={club.id}
+                    href={`/clubs/${encodeURIComponent(club.slug)}`}
+                    className="group flex items-center justify-between gap-3 rounded-xl border border-border/80 bg-muted/15 p-3 transition-colors hover:border-primary/40 hover:bg-muted/30"
+                    data-testid={`app-my-club-card-${club.slug}`}
+                  >
+                    <div className="flex min-w-0 items-center gap-3">
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-background font-bold text-xs text-primary">
+                        {club.logoUrl ? (
+                          <img
+                            src={club.logoUrl}
+                            alt={club.name}
+                            className="h-full w-full object-cover"
+                          />
+                        ) : (
+                          club.name.slice(0, 2).toUpperCase()
+                        )}
+                      </div>
+                      <div className="min-w-0">
+                        <p className="truncate font-semibold text-sm text-foreground group-hover:text-primary">
+                          {club.name}
+                        </p>
+                        {loc ? (
+                          <p className="truncate text-xs text-muted-foreground">
+                            {loc}
+                          </p>
+                        ) : null}
+                      </div>
+                    </div>
+
+                    <div className="flex shrink-0 flex-col items-end gap-1">
+                      <Badge variant="secondary" className="text-[11px]">
+                        {roleLabel(club.myRole)}
+                      </Badge>
+                      <span className="text-[11px] text-muted-foreground">
+                        {tClubs("membersCount", { count: club.memberCount })}
+                      </span>
+                    </div>
+                  </Link>
+                );
+              })}
+            </div>
+          )}
+        </Card>
+
+        <Card
+          className="flex flex-col p-5 lg:col-span-7"
+          data-testid="app-club-announcements-section"
+        >
+          <div className="mb-4">
+            <h2 className="flex items-center gap-2 text-lg font-bold tracking-tight text-foreground">
+              <Megaphone className="h-4 w-4 text-primary" />
+              <span>{t("clubAnnouncementsTitle")}</span>
+            </h2>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              {t("clubAnnouncementsSubtitle")}
+            </p>
+          </div>
+
+          {clubAnnouncements.length === 0 ? (
+            <div
+              className="flex flex-1 items-center justify-center rounded-xl border border-dashed border-border/70 px-4 py-8 text-center text-xs text-muted-foreground"
+              data-testid="app-club-announcements-empty"
+            >
+              {t("clubAnnouncementsEmpty")}
+            </div>
+          ) : (
+            <div
+              className="max-h-[340px] space-y-3 overflow-y-auto pr-1"
+              data-testid="app-club-announcements-scroll"
+            >
+              {clubAnnouncements.map((item) => (
+                <Link
+                  key={item.id}
+                  href={`/clubs/${encodeURIComponent(item.clubSlug)}?tab=announcements&announcementId=${encodeURIComponent(item.id)}`}
+                  className="group block rounded-xl border border-border/80 bg-muted/15 p-3.5 transition-colors hover:border-primary/40 hover:bg-muted/30"
+                  data-testid={`app-club-announcement-card-${item.id}`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <Badge variant="secondary" className="max-w-[70%] truncate text-xs">
+                      {item.clubName}
+                    </Badge>
+                    <span className="text-xs text-muted-foreground">
+                      {dateFormatter.format(new Date(item.createdAt))}
+                    </span>
+                  </div>
+                  <h3 className="mt-1.5 flex items-center gap-1.5 font-semibold text-sm text-foreground group-hover:text-primary">
+                    {item.isPinned ? (
+                      <Pin className="h-3.5 w-3.5 shrink-0 text-primary" />
+                    ) : null}
+                    <span className="line-clamp-1">{item.title}</span>
+                  </h3>
+                  <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">
+                    {item.content}
+                  </p>
+                  <span className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-primary">
+                    {t("viewAnnouncement")}
+                    <ArrowRight className="h-3 w-3" />
+                  </span>
+                </Link>
+              ))}
+            </div>
+          )}
+        </Card>
+      </section>
 
       {/* Preferred Area / Location Filter (Browser-persisted) */}
       <Card className="p-4 sm:p-5" data-testid="app-location-filter-card">

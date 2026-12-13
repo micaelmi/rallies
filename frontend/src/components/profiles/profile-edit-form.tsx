@@ -115,6 +115,11 @@ export function ProfileEditForm({
   const [hasNoRating, setHasNoRating] = useState<boolean>(
     Boolean(initialProfile.hasNoRating)
   );
+  const [autoImportTournamentResults, setAutoImportTournamentResults] =
+    useState<boolean>(initialProfile.autoImportTournamentResults ?? true);
+  const [showClubsOnProfile, setShowClubsOnProfile] = useState<boolean>(
+    initialProfile.showClubsOnProfile ?? true
+  );
   const [ratings, setRatings] = useState<ProfileRatingItem[]>(
     initialProfile.ratings ?? []
   );
@@ -287,6 +292,8 @@ export function ProfileEditForm({
         playStyle: playStyle || null,
         category: category.trim() ? category.trim() : null,
         hasNoRating,
+        autoImportTournamentResults,
+        showClubsOnProfile,
         ratings: normalizedRatings,
         bestResults: normalizedResults
       };
@@ -418,6 +425,47 @@ export function ProfileEditForm({
                 );
               })}
             </div>
+          </div>
+
+          {/* Profile Results & Club Display Preferences */}
+          <div className="space-y-3 rounded-xl border border-border/80 bg-muted/15 p-4">
+            <h3 className="font-semibold text-foreground text-sm">
+              {t("privacyAndIntegrationsTitle")}
+            </h3>
+            <label className="flex items-start gap-3 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={autoImportTournamentResults}
+                onChange={(e) => setAutoImportTournamentResults(e.target.checked)}
+                data-testid="profile-auto-import-toggle"
+                className="mt-1 h-4 w-4 rounded border-border text-primary focus:ring-primary"
+              />
+              <div>
+                <p className="font-medium text-foreground text-sm">
+                  {t("autoImportTournamentResultsLabel")}
+                </p>
+                <p className="text-muted-foreground text-xs">
+                  {t("autoImportTournamentResultsHint")}
+                </p>
+              </div>
+            </label>
+            <label className="flex items-start gap-3 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={showClubsOnProfile}
+                onChange={(e) => setShowClubsOnProfile(e.target.checked)}
+                data-testid="profile-show-clubs-toggle"
+                className="mt-1 h-4 w-4 rounded border-border text-primary focus:ring-primary"
+              />
+              <div>
+                <p className="font-medium text-foreground text-sm">
+                  {t("showClubsOnProfileLabel")}
+                </p>
+                <p className="text-muted-foreground text-xs">
+                  {t("showClubsOnProfileHint")}
+                </p>
+              </div>
+            </label>
           </div>
 
           {/* Handle & Location fields */}
