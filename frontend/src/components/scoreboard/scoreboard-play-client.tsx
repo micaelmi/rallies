@@ -96,6 +96,7 @@ export function ScoreboardPlayClient({ sessionId }: Props) {
 
   const wsRef = useRef<WebSocket | null>(null);
   const unackedPointsRef = useRef(0);
+  const pendingControlSyncRef = useRef(0);
   const navigatedHistoryRef = useRef(false);
   const swipeStartYRef = useRef<Record<ScoringSide, number | null>>({ A: null, B: null });
   const didSwipeRef = useRef<Record<ScoringSide, boolean>>({ A: false, B: false });
@@ -172,24 +173,55 @@ export function ScoreboardPlayClient({ sessionId }: Props) {
         }
         try {
           const payload = JSON.parse(String(event.data)) as ScoreboardServerMessage;
+          if (payload.type === "error") {
+            unackedPointsRef.current = 0;
+            pendingControlSyncRef.current = 0;
+            setErrorMessage(
+              payload.code === "UNAUTHORIZED_SCOREBOARD_ACTION"
+                ? t("unauthorizedControlError")
+                : t("unknownError")
+            );
+            void fetchRoomSnapshot();
+            return;
+          }
           if (payload.type === "point_scored") {
             if (unackedPointsRef.current > 0) {
               unackedPointsRef.current -= 1;
             }
-            if (unackedPointsRef.current === 0) {
-              setRoom(payload.room);
+            if (
+              unackedPointsRef.current === 0 &&
+              pendingControlSyncRef.current === 0
+            ) {
+              setRoom((prev) => ({
+                ...payload.room,
+                canControl: payload.room.canControl ?? prev?.canControl
+              }));
             }
             return;
           }
           if (payload.type === "set_finished") {
-            if (unackedPointsRef.current === 0) {
-              setRoom(payload.room);
+            if (
+              unackedPointsRef.current === 0 &&
+              pendingControlSyncRef.current === 0
+            ) {
+              setRoom((prev) => ({
+                ...payload.room,
+                canControl: payload.room.canControl ?? prev?.canControl
+              }));
             }
             return;
           }
           if (payload.type === "room_state" || payload.type === "broadcast_unlocked") {
             unackedPointsRef.current = 0;
-            setRoom(payload.room);
+            if (pendingControlSyncRef.current > 0) {
+              pendingControlSyncRef.current -= 1;
+            }
+            if (pendingControlSyncRef.current === 0) {
+              setRoom((prev) => ({
+                ...payload.room,
+                canControl: payload.room.canControl ?? prev?.canControl
+              }));
+            }
             return;
           }
           if (payload.type === "match_finished") {
@@ -243,6 +275,10 @@ export function ScoreboardPlayClient({ sessionId }: Props) {
       if (!room || room.status === "FINISHED" || room.matchWinnerSide !== null) {
         return;
       }
+      if (room.canControl === false) {
+        setErrorMessage(t("unauthorizedControlError"));
+        return;
+      }
 
       if (pointsDelta === -1) {
         const currentScore = scoringSide === "A" ? room.pointsA : room.pointsB;
@@ -290,15 +326,21 @@ export function ScoreboardPlayClient({ sessionId }: Props) {
         );
         if (response.ok) {
           const result = (await response.json()) as { room: EphemeralRoomView };
-          setRoom(result.room);
+          setRoom((prev) => ({
+            ...result.room,
+            canControl: result.room.canControl ?? prev?.canControl
+          }));
         } else {
+          if (response.status === 403) {
+            setErrorMessage(t("unauthorizedControlError"));
+          }
           void fetchRoomSnapshot();
         }
       } catch {
         void fetchRoomSnapshot();
       }
     },
-    [fetchRoomSnapshot, getToken, room, sessionId]
+    [fetchRoomSnapshot, getToken, room, sessionId, t]
   );
 
   const sendPointMutation = useCallback(
@@ -473,10 +515,22 @@ export function ScoreboardPlayClient({ sessionId }: Props) {
     if (!room || isFinished || pendingSetConfirmation !== null) {
       return;
     }
+    if (room.canControl === false) {
+      setErrorMessage(t("unauthorizedControlError"));
+      return;
+    }
     setErrorMessage(null);
     setRoom((prev) =>
       prev ? { ...prev, sidesSwapped: !prev.sidesSwapped } : prev
     );
+
+    const socket = wsRef.current;
+    if (socket && socket.readyState === WebSocket.OPEN) {
+      pendingControlSyncRef.current += 1;
+      socket.send(JSON.stringify({ action: "switch_sides" }));
+      return;
+    }
+
     try {
       const token = await getToken();
       const headers: Record<string, string> = {};
@@ -492,8 +546,14 @@ export function ScoreboardPlayClient({ sessionId }: Props) {
       );
       if (response.ok) {
         const updated = (await response.json()) as EphemeralRoomView;
-        setRoom(updated);
+        setRoom((prev) => ({
+          ...updated,
+          canControl: updated.canControl ?? prev?.canControl
+        }));
       } else {
+        if (response.status === 403) {
+          setErrorMessage(t("unauthorizedControlError"));
+        }
         void fetchRoomSnapshot();
       }
     } catch {
@@ -503,6 +563,10 @@ export function ScoreboardPlayClient({ sessionId }: Props) {
 
   async function handleSwitchServer() {
     if (!room || isFinished || pendingSetConfirmation !== null) {
+      return;
+    }
+    if (room.canControl === false) {
+      setErrorMessage(t("unauthorizedControlError"));
       return;
     }
     setErrorMessage(null);
@@ -520,6 +584,14 @@ export function ScoreboardPlayClient({ sessionId }: Props) {
         )
       };
     });
+
+    const socket = wsRef.current;
+    if (socket && socket.readyState === WebSocket.OPEN) {
+      pendingControlSyncRef.current += 1;
+      socket.send(JSON.stringify({ action: "switch_server" }));
+      return;
+    }
+
     try {
       const token = await getToken();
       const headers: Record<string, string> = {};
@@ -535,8 +607,14 @@ export function ScoreboardPlayClient({ sessionId }: Props) {
       );
       if (response.ok) {
         const updated = (await response.json()) as EphemeralRoomView;
-        setRoom(updated);
+        setRoom((prev) => ({
+          ...updated,
+          canControl: updated.canControl ?? prev?.canControl
+        }));
       } else {
+        if (response.status === 403) {
+          setErrorMessage(t("unauthorizedControlError"));
+        }
         void fetchRoomSnapshot();
       }
     } catch {
@@ -696,6 +774,21 @@ export function ScoreboardPlayClient({ sessionId }: Props) {
           </Button>
         </div>
       </div>
+
+      {room.canControl === false ? (
+        <div
+          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-2.5 text-sm text-amber-200"
+          data-testid="scoreboard-readonly-notice"
+        >
+          <span>{t("unauthorizedControlError")}</span>
+          <Link
+            href={`/scoreboard/watch/${encodeURIComponent(sessionId)}`}
+            className="font-semibold text-primary underline underline-offset-2"
+          >
+            {t("openWatchModeLink")}
+          </Link>
+        </div>
+      ) : null}
 
       {errorMessage ? (
         <p className="rounded-lg border border-destructive/40 bg-destructive/10 px-4 py-2 text-sm text-destructive">

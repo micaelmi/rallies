@@ -31,6 +31,7 @@ export interface EphemeralRoomView {
   initialServerSide: ScoringSide;
   currentServerSide: ScoringSide;
   sidesSwapped?: boolean;
+  canControl?: boolean;
   isDeuce: boolean;
   gamePointSide: ScoringSide | null;
   matchPointSide: ScoringSide | null;
@@ -69,6 +70,7 @@ export type ScoreboardServerMessage =
   | { type: "point_scored"; room: EphemeralRoomView }
   | { type: "broadcast_unlocked"; room: EphemeralRoomView }
   | { type: "set_finished"; set: CompletedGameView; room: EphemeralRoomView }
+  | { type: "error"; code: string }
   | {
       type: "match_finished";
       match: {

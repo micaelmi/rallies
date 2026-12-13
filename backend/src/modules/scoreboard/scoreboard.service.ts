@@ -186,11 +186,33 @@ export const isAuthorizedRoomActor = (
   room.playerBIds.includes(userId);
 
 export class ScoreboardService {
+  private readonly sessionLocks = new Map<string, Promise<void>>();
+
   public constructor(
     private readonly roomManager: RoomManager,
     private readonly scoreboardRepository: ScoreboardRepository,
     private readonly walletService: WalletService
   ) {}
+
+  private async withSessionLock<T>(
+    sessionId: string,
+    operation: () => Promise<T>
+  ): Promise<T> {
+    const previous = this.sessionLocks.get(sessionId) ?? Promise.resolve();
+    const run = previous.then(operation);
+    const tail = run.then(
+      () => undefined,
+      () => undefined
+    );
+    this.sessionLocks.set(sessionId, tail);
+    try {
+      return await run;
+    } finally {
+      if (this.sessionLocks.get(sessionId) === tail) {
+        this.sessionLocks.delete(sessionId);
+      }
+    }
+  }
 
   public async createSession(
     ownerId: string,
@@ -225,7 +247,11 @@ export class ScoreboardService {
       updatedAt: new Date().toISOString()
     };
 
-    return this.roomManager.createRoom(sessionId, initialRoom);
+    const created = await this.roomManager.createRoom(sessionId, initialRoom);
+    return {
+      ...created,
+      canControl: true
+    };
   }
 
   public async getSession(
@@ -238,14 +264,18 @@ export class ScoreboardService {
       throw new ScoreboardRoomNotFoundError(sessionId);
     }
 
-    if (
-      room.isPrivate &&
-      (!requesterUserId || !isAuthorizedRoomActor(room, requesterUserId))
-    ) {
+    const canControl = Boolean(
+      requesterUserId && isAuthorizedRoomActor(room, requesterUserId)
+    );
+
+    if (room.isPrivate && !canControl) {
       throw new UnauthorizedScoreboardActionError({ sessionId });
     }
 
-    return room;
+    return {
+      ...room,
+      canControl
+    };
   }
 
   public async handlePointScored(
@@ -258,90 +288,96 @@ export class ScoreboardService {
     setFinished: boolean;
     completedSet: CompletedGameRecord | null;
   }> {
-    const room = await this.roomManager.getRoomState(sessionId);
+    return this.withSessionLock(sessionId, async () => {
+      const room = await this.roomManager.getRoomState(sessionId);
 
-    if (!room) {
-      throw new ScoreboardRoomNotFoundError(sessionId);
-    }
+      if (!room) {
+        throw new ScoreboardRoomNotFoundError(sessionId);
+      }
 
-    if (!isAuthorizedRoomActor(room, actorId)) {
-      throw new UnauthorizedScoreboardActionError({ sessionId, actorId });
-    }
+      if (!isAuthorizedRoomActor(room, actorId)) {
+        throw new UnauthorizedScoreboardActionError({ sessionId, actorId });
+      }
 
-    const { nextRoom, setFinished, completedSet } = applyPointToRoomState(
-      room,
-      side,
-      delta
-    );
+      const { nextRoom, setFinished, completedSet } = applyPointToRoomState(
+        room,
+        side,
+        delta
+      );
 
-    const savedRoom = await this.roomManager.saveRoomState(sessionId, nextRoom);
-    return {
-      room: savedRoom,
-      setFinished,
-      completedSet
-    };
+      const savedRoom = await this.roomManager.saveRoomState(sessionId, nextRoom);
+      return {
+        room: savedRoom,
+        setFinished,
+        completedSet
+      };
+    });
   }
 
   public async switchSides(
     sessionId: string,
     actorId: string
   ): Promise<EphemeralRoomState> {
-    const room = await this.roomManager.getRoomState(sessionId);
+    return this.withSessionLock(sessionId, async () => {
+      const room = await this.roomManager.getRoomState(sessionId);
 
-    if (!room) {
-      throw new ScoreboardRoomNotFoundError(sessionId);
-    }
+      if (!room) {
+        throw new ScoreboardRoomNotFoundError(sessionId);
+      }
 
-    if (!isAuthorizedRoomActor(room, actorId)) {
-      throw new UnauthorizedScoreboardActionError({ sessionId, actorId });
-    }
+      if (!isAuthorizedRoomActor(room, actorId)) {
+        throw new UnauthorizedScoreboardActionError({ sessionId, actorId });
+      }
 
-    if (room.status === "FINISHED" || room.matchWinnerSide !== null) {
-      return room;
-    }
+      if (room.status === "FINISHED" || room.matchWinnerSide !== null) {
+        return room;
+      }
 
-    const updatedRoom: EphemeralRoomState = {
-      ...room,
-      sidesSwapped: !room.sidesSwapped,
-      updatedAt: new Date().toISOString()
-    };
+      const updatedRoom: EphemeralRoomState = {
+        ...room,
+        sidesSwapped: !room.sidesSwapped,
+        updatedAt: new Date().toISOString()
+      };
 
-    return this.roomManager.saveRoomState(sessionId, updatedRoom);
+      return this.roomManager.saveRoomState(sessionId, updatedRoom);
+    });
   }
 
   public async switchServer(
     sessionId: string,
     actorId: string
   ): Promise<EphemeralRoomState> {
-    const room = await this.roomManager.getRoomState(sessionId);
+    return this.withSessionLock(sessionId, async () => {
+      const room = await this.roomManager.getRoomState(sessionId);
 
-    if (!room) {
-      throw new ScoreboardRoomNotFoundError(sessionId);
-    }
+      if (!room) {
+        throw new ScoreboardRoomNotFoundError(sessionId);
+      }
 
-    if (!isAuthorizedRoomActor(room, actorId)) {
-      throw new UnauthorizedScoreboardActionError({ sessionId, actorId });
-    }
+      if (!isAuthorizedRoomActor(room, actorId)) {
+        throw new UnauthorizedScoreboardActionError({ sessionId, actorId });
+      }
 
-    if (room.status === "FINISHED" || room.matchWinnerSide !== null) {
-      return room;
-    }
+      if (room.status === "FINISHED" || room.matchWinnerSide !== null) {
+        return room;
+      }
 
-    const nextInitialServer = flipSide(room.initialServerSide);
-    const nextCurrentServer = computeCurrentServer(
-      room.pointsA,
-      room.pointsB,
-      nextInitialServer
-    );
+      const nextInitialServer = flipSide(room.initialServerSide);
+      const nextCurrentServer = computeCurrentServer(
+        room.pointsA,
+        room.pointsB,
+        nextInitialServer
+      );
 
-    const updatedRoom: EphemeralRoomState = {
-      ...room,
-      initialServerSide: nextInitialServer,
-      currentServerSide: nextCurrentServer,
-      updatedAt: new Date().toISOString()
-    };
+      const updatedRoom: EphemeralRoomState = {
+        ...room,
+        initialServerSide: nextInitialServer,
+        currentServerSide: nextCurrentServer,
+        updatedAt: new Date().toISOString()
+      };
 
-    return this.roomManager.saveRoomState(sessionId, updatedRoom);
+      return this.roomManager.saveRoomState(sessionId, updatedRoom);
+    });
   }
 
   public async unlockExtendedBroadcast(
@@ -349,34 +385,36 @@ export class ScoreboardService {
     ownerId: string,
     idempotencyKey: string
   ): Promise<EphemeralRoomState> {
-    const room = await this.roomManager.getRoomState(sessionId);
+    return this.withSessionLock(sessionId, async () => {
+      const room = await this.roomManager.getRoomState(sessionId);
 
-    if (!room) {
-      throw new ScoreboardRoomNotFoundError(sessionId);
-    }
+      if (!room) {
+        throw new ScoreboardRoomNotFoundError(sessionId);
+      }
 
-    if (room.ownerId !== ownerId) {
-      throw new UnauthorizedScoreboardActionError({ sessionId, ownerId });
-    }
+      if (room.ownerId !== ownerId) {
+        throw new UnauthorizedScoreboardActionError({ sessionId, ownerId });
+      }
 
-    if (!room.broadcastUnlocked) {
-      await this.walletService.consumeCredits(
-        ownerId,
-        BROADCAST_UPGRADE_COST,
-        "BROADCAST_UNLOCK",
-        idempotencyKey,
-        `Unlock public broadcast for scoreboard ${sessionId}`
-      );
-    }
+      if (!room.broadcastUnlocked) {
+        await this.walletService.consumeCredits(
+          ownerId,
+          BROADCAST_UPGRADE_COST,
+          "BROADCAST_UNLOCK",
+          idempotencyKey,
+          `Unlock public broadcast for scoreboard ${sessionId}`
+        );
+      }
 
-    const updatedRoom: EphemeralRoomState = {
-      ...room,
-      isPrivate: false,
-      broadcastUnlocked: true,
-      updatedAt: new Date().toISOString()
-    };
+      const updatedRoom: EphemeralRoomState = {
+        ...room,
+        isPrivate: false,
+        broadcastUnlocked: true,
+        updatedAt: new Date().toISOString()
+      };
 
-    return this.roomManager.saveRoomState(sessionId, updatedRoom);
+      return this.roomManager.saveRoomState(sessionId, updatedRoom);
+    });
   }
 
   public async finishAndSave(
@@ -384,56 +422,58 @@ export class ScoreboardService {
     ownerId: string,
     overrideInput?: FinishAndSaveMatchInput
   ) {
-    const room = await this.roomManager.getRoomState(sessionId);
+    return this.withSessionLock(sessionId, async () => {
+      const room = await this.roomManager.getRoomState(sessionId);
 
-    if (!room) {
-      throw new ScoreboardRoomNotFoundError(sessionId);
-    }
+      if (!room) {
+        throw new ScoreboardRoomNotFoundError(sessionId);
+      }
 
-    if (room.ownerId !== ownerId) {
-      throw new UnauthorizedScoreboardActionError({ sessionId, ownerId });
-    }
+      if (room.ownerId !== ownerId) {
+        throw new UnauthorizedScoreboardActionError({ sessionId, ownerId });
+      }
 
-    const games: CompletedGameRecord[] =
-      overrideInput?.setsData && overrideInput.setsData.length > 0
-        ? overrideInput.setsData
-        : room.completedGames.length > 0
-          ? room.completedGames
-          : [
-              {
-                gameNumber: room.currentGameNumber,
-                team1Points: room.pointsA,
-                team2Points: room.pointsB
-              }
-            ];
+      const games: CompletedGameRecord[] =
+        overrideInput?.setsData && overrideInput.setsData.length > 0
+          ? overrideInput.setsData
+          : room.completedGames.length > 0
+            ? room.completedGames
+            : [
+                {
+                  gameNumber: room.currentGameNumber,
+                  team1Points: room.pointsA,
+                  team2Points: room.pointsB
+                }
+              ];
 
-    if (games.length === 0) {
-      throw new AppError({
-        code: "VALIDATION_ERROR",
-        messageKey: "errors.validation.invalid_request",
-        statusCode: 400
+      if (games.length === 0) {
+        throw new AppError({
+          code: "VALIDATION_ERROR",
+          messageKey: "errors.validation.invalid_request",
+          statusCode: 400
+        });
+      }
+
+      const saved = await this.scoreboardRepository.saveMatchHistory({
+        sessionId,
+        ownerId: room.ownerId,
+        matchFormat: room.matchFormat,
+        bestOf: room.bestOf,
+        isPrivate: room.isPrivate,
+        playerAIds: room.playerAIds,
+        playerBIds: room.playerBIds,
+        playerANames: room.playerANames,
+        playerBNames: room.playerBNames,
+        setsData: games
       });
-    }
 
-    const saved = await this.scoreboardRepository.saveMatchHistory({
-      sessionId,
-      ownerId: room.ownerId,
-      matchFormat: room.matchFormat,
-      bestOf: room.bestOf,
-      isPrivate: room.isPrivate,
-      playerAIds: room.playerAIds,
-      playerBIds: room.playerBIds,
-      playerANames: room.playerANames,
-      playerBNames: room.playerBNames,
-      setsData: games
+      await this.roomManager.deleteRoom(sessionId);
+
+      return {
+        ...saved,
+        games
+      };
     });
-
-    await this.roomManager.deleteRoom(sessionId);
-
-    return {
-      ...saved,
-      games
-    };
   }
 
   public async getMatchHistory(

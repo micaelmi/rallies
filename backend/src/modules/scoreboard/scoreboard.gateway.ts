@@ -1,6 +1,9 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { WebSocket } from "ws";
-import { scoreboardPointEventSchema } from "./scoreboard.schemas.js";
+import {
+  scoreboardPointEventSchema,
+  scoreboardWsControlEventSchema
+} from "./scoreboard.schemas.js";
 import {
   isAuthorizedRoomActor,
   type ScoreboardService
@@ -109,9 +112,18 @@ export class ScoreboardGateway {
     subscribers.add(subscriber);
     this.rooms.set(sessionId, subscribers);
 
-    socket.send(JSON.stringify({ type: "room_state", room }));
+    socket.send(
+      JSON.stringify({
+        type: "room_state",
+        room: {
+          ...room,
+          canControl: isParticipantOrOwner
+        }
+      })
+    );
 
-    socket.on("message", async (rawMessage) => {
+    let messageQueue = Promise.resolve();
+    const handleSocketMessage = async (rawMessage: unknown): Promise<void> => {
       if (!userId) {
         socket.send(
           JSON.stringify({
@@ -124,7 +136,7 @@ export class ScoreboardGateway {
 
       let parsedJson: unknown;
       try {
-        parsedJson = JSON.parse(rawMessage.toString("utf8"));
+        parsedJson = JSON.parse(String(rawMessage));
       } catch {
         socket.send(
           JSON.stringify({
@@ -132,6 +144,28 @@ export class ScoreboardGateway {
             code: "VALIDATION_ERROR"
           })
         );
+        return;
+      }
+
+      const parsedControl = scoreboardWsControlEventSchema.safeParse(parsedJson);
+      if (parsedControl.success) {
+        try {
+          const updatedRoom =
+            parsedControl.data.action === "switch_sides"
+              ? await this.scoreboardService.switchSides(sessionId, userId)
+              : await this.scoreboardService.switchServer(sessionId, userId);
+
+          this.broadcastToRoom(sessionId, {
+            type: "room_state",
+            room: updatedRoom
+          });
+        } catch (error) {
+          const code =
+            typeof error === "object" && error !== null && "code" in error
+              ? String(error.code)
+              : "INTERNAL_SERVER_ERROR";
+          socket.send(JSON.stringify({ type: "error", code }));
+        }
         return;
       }
 
@@ -173,6 +207,16 @@ export class ScoreboardGateway {
             : "INTERNAL_SERVER_ERROR";
         socket.send(JSON.stringify({ type: "error", code }));
       }
+    };
+
+    socket.on("message", (rawMessage) => {
+      messageQueue = messageQueue.then(() =>
+        handleSocketMessage(
+          Buffer.isBuffer(rawMessage)
+            ? rawMessage.toString("utf8")
+            : rawMessage
+        )
+      );
     });
 
     socket.on("close", () => {

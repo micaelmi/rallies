@@ -195,12 +195,18 @@ export function TournamentMatchScoreModal<T extends BracketEngineView = Tourname
       const p2 = participants.find((p) => p.id === match.player2Id);
       const playerAIds =
         matchFormat === "DOUBLES" && p1?.partnerDisplayName
-          ? [p1.leaguePlayerId ?? match.player1Id, p1.partnerPlayerId ?? `${p1.id}_partner`]
-          : [p1?.leaguePlayerId ?? match.player1Id];
+          ? [
+              p1.userId ?? p1.leaguePlayerId ?? match.player1Id,
+              p1.partnerUserId ?? p1.partnerPlayerId ?? `${p1.id}_partner`
+            ]
+          : [p1?.userId ?? p1?.leaguePlayerId ?? match.player1Id];
       const playerBIds =
         matchFormat === "DOUBLES" && p2?.partnerDisplayName
-          ? [p2.leaguePlayerId ?? match.player2Id, p2.partnerPlayerId ?? `${p2.id}_partner`]
-          : [p2?.leaguePlayerId ?? match.player2Id];
+          ? [
+              p2.userId ?? p2.leaguePlayerId ?? match.player2Id,
+              p2.partnerUserId ?? p2.partnerPlayerId ?? `${p2.id}_partner`
+            ]
+          : [p2?.userId ?? p2?.leaguePlayerId ?? match.player2Id];
 
       const playerANames =
         matchFormat === "DOUBLES" && p1?.partnerDisplayName

@@ -407,4 +407,61 @@ describe("Scoreboard WebSocket & Save-to-History integration", () => {
 
     spectatorConn.ws.close();
   });
+
+  it("handles switch_sides and switch_server over WebSocket in FIFO order after scoring points without resetting score", async () => {
+    const createRes = await app.inject({
+      method: "POST",
+      url: "/api/v1/scoreboard/sessions",
+      headers: { authorization: "Bearer token_user_1" },
+      payload: {
+        matchFormat: "SINGLES",
+        playerAIds: ["user_1"],
+        playerBIds: ["user_2"],
+        bestOf: 5,
+        isPrivate: false
+      }
+    });
+    expect(createRes.statusCode).toBe(201);
+    const { sessionId } = createRes.json();
+
+    const ownerConn = await connectWs(
+      `${wsBaseUrl}/api/v1/scoreboard/live/${sessionId}?token=token_user_1`
+    );
+    await ownerConn.waitForMessage((m) => m.type === "room_state");
+
+    // Score 5-3 over WS then immediately send switch_sides and switch_server over WS
+    for (let i = 0; i < 5; i++) {
+      ownerConn.ws.send(JSON.stringify({ scoringSide: "A", pointsDelta: 1 }));
+    }
+    for (let i = 0; i < 3; i++) {
+      ownerConn.ws.send(JSON.stringify({ scoringSide: "B", pointsDelta: 1 }));
+    }
+    ownerConn.ws.send(JSON.stringify({ action: "switch_sides" }));
+    const afterSidesMsg = await ownerConn.waitForMessage(
+      (m) =>
+        m.type === "room_state" &&
+        (m.room as { sidesSwapped: boolean }).sidesSwapped === true
+    );
+    expect(afterSidesMsg.room).toMatchObject({
+      pointsA: 5,
+      pointsB: 3,
+      sidesSwapped: true
+    });
+
+    ownerConn.ws.send(JSON.stringify({ action: "switch_server" }));
+    const afterServerMsg = await ownerConn.waitForMessage(
+      (m) =>
+        m.type === "room_state" &&
+        (m.room as { initialServerSide: string }).initialServerSide === "B"
+    );
+    expect(afterServerMsg.room).toMatchObject({
+      pointsA: 5,
+      pointsB: 3,
+      sidesSwapped: true,
+      initialServerSide: "B",
+      currentServerSide: "B"
+    });
+
+    ownerConn.ws.close();
+  });
 });

@@ -61,6 +61,12 @@ export const scoreboardPointEventSchema = z
   })
   .strict();
 
+export const scoreboardWsControlEventSchema = z
+  .object({
+    action: z.enum(["switch_sides", "switch_server"])
+  })
+  .strict();
+
 export const broadcastUnlockBodySchema = z
   .object({
     idempotencyKey: z.uuid({ version: "v4" })
@@ -109,6 +115,7 @@ export const roomStateResponseSchema = z.object({
   initialServerSide: ScoringSideEnum,
   currentServerSide: ScoringSideEnum,
   sidesSwapped: z.boolean().default(false),
+  canControl: z.boolean().optional(),
   isDeuce: z.boolean(),
   gamePointSide: ScoringSideEnum.nullable(),
   matchPointSide: ScoringSideEnum.nullable(),
