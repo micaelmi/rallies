@@ -94,7 +94,8 @@ export const createStandaloneCategoryBodySchema = z
     name: z.string().trim().min(2).max(120),
     code: z.string().trim().min(2).max(40),
     matchFormat: LeagueMatchFormatEnum.default("SINGLES"),
-    displayOrder: z.number().int().min(0).max(999).default(0)
+    displayOrder: z.number().int().min(0).max(999).default(0),
+    idempotencyKey: z.uuid({ version: "v4" }).optional()
   })
   .strict();
 

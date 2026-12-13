@@ -23,6 +23,9 @@ import type {
 } from "../leagues/leagues.tournaments.types.js";
 
 export const STANDALONE_TOURNAMENT_CREATE_COIN_COST = 100;
+export const STANDALONE_TOURNAMENT_INCLUDED_CATEGORIES = 3;
+export const STANDALONE_TOURNAMENT_EXTRA_CATEGORY_COIN_COST = 25;
+export const STANDALONE_TOURNAMENT_CATEGORY_WINDOW_DAYS = 7;
 
 export type TournamentRequester = {
   userId?: string | undefined;

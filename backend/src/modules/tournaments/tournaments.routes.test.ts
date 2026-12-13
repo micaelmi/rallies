@@ -1075,6 +1075,10 @@ describe("Standalone Tournaments API routes", () => {
   });
 
   it("charges 100 coins, rejects 409 on low balance, enforces auth, and runs full category CRUD + bracket lifecycle", async () => {
+    const futureStartsAt = new Date(
+      Date.now() + 7 * 24 * 60 * 60 * 1000
+    ).toISOString();
+
     // Low balance (50 coins for user_other) -> 409 INSUFFICIENT_BALANCE
     const lowBalRes = await app.inject({
       method: "POST",
@@ -1082,7 +1086,7 @@ describe("Standalone Tournaments API routes", () => {
       headers: { authorization: "Bearer token-other" },
       payload: {
         name: "Blocked Tournament",
-        startsAt: "2026-10-10T09:00:00.000Z",
+        startsAt: futureStartsAt,
         idempotencyKey: randomUUID()
       }
     });
@@ -1098,7 +1102,7 @@ describe("Standalone Tournaments API routes", () => {
         name: "Copa Independente SP",
         description: "Torneio aberto sem liga",
         location: "São Paulo, SP",
-        startsAt: "2026-10-10T09:00:00.000Z",
+        startsAt: futureStartsAt,
         visibility: "PUBLIC",
         initialCategoryName: "Absoluto A",
         initialCategoryCode: "ABS_A",
@@ -1470,7 +1474,9 @@ describe("Standalone Tournaments API routes", () => {
       headers: { authorization: "Bearer token-owner" },
       payload: {
         name: "Torneio Perfil Link",
-        startsAt: "2026-09-10T10:00:00.000Z",
+        startsAt: new Date(
+          Date.now() + 7 * 24 * 60 * 60 * 1000
+        ).toISOString(),
         visibility: "PUBLIC",
         initialCategoryName: "Absoluto",
         initialCategoryCode: "ABS",
@@ -1556,5 +1562,186 @@ describe("Standalone Tournaments API routes", () => {
     expect(lucOwnerHidden.json().canManageVisibility).toBe(true);
     expect(lucOwnerHidden.json().items).toHaveLength(1);
     expect(lucOwnerHidden.json().items[0].showOnProfile).toBe(false);
+  });
+
+  it("enforces 3 included categories, charges 25 coins per extra category, and blocks expired windows and started deletes/reschedules", async () => {
+    const futureStartsAt = new Date(
+      Date.now() + 5 * 24 * 60 * 60 * 1000
+    ).toISOString();
+
+    const createRes = await app.inject({
+      method: "POST",
+      url: "/api/v1/tournaments",
+      headers: { authorization: "Bearer token-owner" },
+      payload: {
+        name: "Copa Quota 2026",
+        startsAt: futureStartsAt,
+        visibility: "PUBLIC",
+        initialCategoryName: "Cat 1",
+        initialCategoryCode: "CAT1",
+        initialMatchFormat: "SINGLES",
+        idempotencyKey: randomUUID()
+      }
+    });
+    expect(createRes.statusCode).toBe(201);
+    const t = createRes.json();
+    const cat1Id = t.categories[0].id;
+
+    // Categories 2 & 3 are included -> balance stays 900
+    const cat2Res = await app.inject({
+      method: "POST",
+      url: `/api/v1/tournaments/${t.id}/categories`,
+      headers: { authorization: "Bearer token-owner" },
+      payload: { name: "Cat 2", code: "CAT2", matchFormat: "SINGLES" }
+    });
+    expect(cat2Res.statusCode).toBe(201);
+
+    const cat3Res = await app.inject({
+      method: "POST",
+      url: `/api/v1/tournaments/${t.id}/categories`,
+      headers: { authorization: "Bearer token-owner" },
+      payload: { name: "Cat 3", code: "CAT3", matchFormat: "DOUBLES" }
+    });
+    expect(cat3Res.statusCode).toBe(201);
+
+    let balRes = await app.inject({
+      method: "GET",
+      url: "/api/v1/wallet/balance",
+      headers: { authorization: "Bearer token-owner" }
+    });
+    expect(balRes.json().balance).toBe(900);
+
+    // 4th category requires idempotencyKey and costs 25 coins -> 875
+    const missingKeyRes = await app.inject({
+      method: "POST",
+      url: `/api/v1/tournaments/${t.id}/categories`,
+      headers: { authorization: "Bearer token-owner" },
+      payload: { name: "Cat 4", code: "CAT4", matchFormat: "SINGLES" }
+    });
+    expect(missingKeyRes.statusCode).toBe(400);
+
+    const cat4Res = await app.inject({
+      method: "POST",
+      url: `/api/v1/tournaments/${t.id}/categories`,
+      headers: { authorization: "Bearer token-owner" },
+      payload: {
+        name: "Cat 4",
+        code: "CAT4",
+        matchFormat: "SINGLES",
+        idempotencyKey: randomUUID()
+      }
+    });
+    expect(cat4Res.statusCode).toBe(201);
+
+    balRes = await app.inject({
+      method: "GET",
+      url: "/api/v1/wallet/balance",
+      headers: { authorization: "Bearer token-owner" }
+    });
+    expect(balRes.json().balance).toBe(875);
+
+    // Start draw on Cat 1 -> locks delete on Cat 1 and locks startsAt reschedule
+    await app.inject({
+      method: "PUT",
+      url: `/api/v1/tournaments/${t.id}/categories/${cat1Id}/bracket/config`,
+      headers: { authorization: "Bearer token-owner" },
+      payload: {
+        format: "ROUND_ROBIN_ONLY",
+        seedingMode: "SEEDED_SNAKE",
+        hasThirdPlaceMatch: false,
+        playersPerGroup: 3,
+        stageSetRules: { defaultBestOf: 3 }
+      }
+    });
+    await app.inject({
+      method: "PUT",
+      url: `/api/v1/tournaments/${t.id}/categories/${cat1Id}/bracket/participants`,
+      headers: { authorization: "Bearer token-owner" },
+      payload: {
+        participants: [{ displayName: "A" }, { displayName: "B" }]
+      }
+    });
+    const drawRes = await app.inject({
+      method: "POST",
+      url: `/api/v1/tournaments/${t.id}/categories/${cat1Id}/bracket/generate`,
+      headers: { authorization: "Bearer token-owner" },
+      payload: {}
+    });
+    expect(drawRes.statusCode).toBe(200);
+
+    const delStartedRes = await app.inject({
+      method: "DELETE",
+      url: `/api/v1/tournaments/${t.id}/categories/${cat1Id}`,
+      headers: { authorization: "Bearer token-owner" }
+    });
+    expect(delStartedRes.statusCode).toBe(400);
+    expect(delStartedRes.json().error.details.reasonCode).toBe(
+      "CATEGORY_ALREADY_STARTED"
+    );
+
+    const moveDateRes = await app.inject({
+      method: "PATCH",
+      url: `/api/v1/tournaments/${t.id}`,
+      headers: { authorization: "Bearer token-owner" },
+      payload: {
+        startsAt: new Date(
+          Date.now() + 30 * 24 * 60 * 60 * 1000
+        ).toISOString()
+      }
+    });
+    expect(moveDateRes.statusCode).toBe(400);
+    expect(moveDateRes.json().error.details.reasonCode).toBe("STARTS_AT_LOCKED");
+
+    // Completed tournament rejects new categories
+    await app.inject({
+      method: "PATCH",
+      url: `/api/v1/tournaments/${t.id}`,
+      headers: { authorization: "Bearer token-owner" },
+      payload: { status: "COMPLETED" }
+    });
+    const closedCatRes = await app.inject({
+      method: "POST",
+      url: `/api/v1/tournaments/${t.id}/categories`,
+      headers: { authorization: "Bearer token-owner" },
+      payload: {
+        name: "Cat 5",
+        code: "CAT5",
+        matchFormat: "SINGLES",
+        idempotencyKey: randomUUID()
+      }
+    });
+    expect(closedCatRes.statusCode).toBe(400);
+    expect(closedCatRes.json().error.details.reasonCode).toBe(
+      "TOURNAMENT_CLOSED"
+    );
+
+    // Expired event window (> 7 days past startsAt) rejects new categories
+    const oldStartsAt = new Date(
+      Date.now() - 10 * 24 * 60 * 60 * 1000
+    ).toISOString();
+    const expiredTRes = await app.inject({
+      method: "POST",
+      url: "/api/v1/tournaments",
+      headers: { authorization: "Bearer token-owner" },
+      payload: {
+        name: "Old Event",
+        startsAt: oldStartsAt,
+        initialCategoryName: "Init",
+        initialCategoryCode: "INIT",
+        initialMatchFormat: "SINGLES",
+        idempotencyKey: randomUUID()
+      }
+    });
+    expect(expiredTRes.statusCode).toBe(201);
+    const expiredCatRes = await app.inject({
+      method: "POST",
+      url: `/api/v1/tournaments/${expiredTRes.json().id}/categories`,
+      headers: { authorization: "Bearer token-owner" },
+      payload: { name: "Late Cat", code: "LATE", matchFormat: "SINGLES" }
+    });
+    expect(expiredCatRes.statusCode).toBe(400);
+    expect(expiredCatRes.json().error.details.reasonCode).toBe(
+      "EVENT_WINDOW_EXPIRED"
+    );
   });
 });

@@ -32,7 +32,10 @@ import {
 } from "../leagues/leagues.types.js";
 import type { NotificationsWriter } from "../notifications/notifications.types.js";
 import {
+  STANDALONE_TOURNAMENT_CATEGORY_WINDOW_DAYS,
   STANDALONE_TOURNAMENT_CREATE_COIN_COST,
+  STANDALONE_TOURNAMENT_EXTRA_CATEGORY_COIN_COST,
+  STANDALONE_TOURNAMENT_INCLUDED_CATEGORIES,
   StandaloneTournamentNotFoundError,
   StandaloneTournamentResourceNotFoundError,
   TournamentValidationError,
@@ -50,6 +53,15 @@ import {
   type TournamentProfilesLookup,
   type TournamentRequester
 } from "./tournaments.types.js";
+
+const isCategoryWindowExpired = (
+  startsAt: Date,
+  nowMs = Date.now()
+): boolean => {
+  const windowMs =
+    STANDALONE_TOURNAMENT_CATEGORY_WINDOW_DAYS * 24 * 60 * 60 * 1000;
+  return nowMs > startsAt.getTime() + windowMs;
+};
 
 export class StandaloneTournamentsService {
   public constructor(
@@ -337,7 +349,25 @@ export class StandaloneTournamentsService {
       visibility?: LeagueVisibility | undefined;
     }
   ): Promise<StandaloneTournamentDetail> {
-    await this.resolveTournament(tournamentId, requester, true);
+    const existing = await this.resolveTournament(tournamentId, requester, true);
+    if (input.startsAt !== undefined) {
+      const nextStartsAt = new Date(input.startsAt);
+      if (nextStartsAt.getTime() !== existing.startsAt.getTime()) {
+        const hasStartedCategory = existing.categories.some(
+          (c) => c.engineStatus !== "SETUP" || c.publishedAt !== null
+        );
+        if (
+          hasStartedCategory ||
+          existing.status === "COMPLETED" ||
+          existing.status === "CANCELLED"
+        ) {
+          throw new TournamentValidationError(
+            "Tournament start date cannot be changed after brackets have started or completed.",
+            { reasonCode: "STARTS_AT_LOCKED" }
+          );
+        }
+      }
+    }
     const updated = await this.repository.update(tournamentId, {
       ...(input.name !== undefined ? { name: input.name } : {}),
       ...(input.description !== undefined
@@ -381,9 +411,25 @@ export class StandaloneTournamentsService {
       code: string;
       matchFormat: LeagueMatchFormat;
       displayOrder: number;
+      idempotencyKey?: string | undefined;
     }
   ): Promise<StandaloneCategorySummary> {
     const tournament = await this.resolveTournament(tournamentId, requester, true);
+    if (
+      tournament.status === "COMPLETED" ||
+      tournament.status === "CANCELLED"
+    ) {
+      throw new TournamentValidationError(
+        "Cannot add categories to a completed or cancelled tournament.",
+        { reasonCode: "TOURNAMENT_CLOSED" }
+      );
+    }
+    if (isCategoryWindowExpired(tournament.startsAt)) {
+      throw new TournamentValidationError(
+        "The category registration window for this tournament has expired.",
+        { reasonCode: "EVENT_WINDOW_EXPIRED" }
+      );
+    }
     const code = input.code.trim().toUpperCase();
     if (
       tournament.categories.some(
@@ -392,6 +438,23 @@ export class StandaloneTournamentsService {
     ) {
       throw new TournamentValidationError(
         "Category code already exists in this tournament."
+      );
+    }
+    if (
+      tournament.categories.length >= STANDALONE_TOURNAMENT_INCLUDED_CATEGORIES
+    ) {
+      if (!input.idempotencyKey) {
+        throw new TournamentValidationError(
+          "An idempotency key is required when adding paid extra categories.",
+          { reasonCode: "IDEMPOTENCY_KEY_REQUIRED" }
+        );
+      }
+      await this.walletService.consumeCredits(
+        requester.userId!,
+        STANDALONE_TOURNAMENT_EXTRA_CATEGORY_COIN_COST,
+        "STANDALONE_TOURNAMENT_EXTRA_CATEGORY",
+        input.idempotencyKey,
+        `Extra category (${input.name}) for tournament: ${tournament.name}`
       );
     }
     return this.repository.createCategory(tournament.id, {
@@ -450,6 +513,16 @@ export class StandaloneTournamentsService {
     if (tournament.categories.length <= 1) {
       throw new TournamentValidationError(
         "A standalone tournament must retain at least one category."
+      );
+    }
+    const target = tournament.categories.find((c) => c.id === entryId);
+    if (
+      target &&
+      (target.engineStatus !== "SETUP" || target.publishedAt !== null)
+    ) {
+      throw new TournamentValidationError(
+        "Cannot delete a category after its draw has started or completed.",
+        { reasonCode: "CATEGORY_ALREADY_STARTED" }
       );
     }
     const deleted = await this.repository.deleteCategory(tournament.id, entryId);
