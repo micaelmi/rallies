@@ -31,8 +31,15 @@ export const registerPlugins = async (
     }
   });
 
+  const corsOrigin = env.CORS_ORIGIN
+    ? env.CORS_ORIGIN.split(",")
+        .map((origin) => origin.trim())
+        .filter((origin) => origin.length > 0)
+    : true;
+
   await app.register(cors, {
-    origin: true,
+    origin: corsOrigin,
+    credentials: true,
     methods: ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
   });
 

@@ -10,6 +10,7 @@ export const envSchema = z.object({
   DB_POOL_TIMEOUT_MS: z.coerce.number().int().min(1000).max(60000).optional(),
   REDIS_URL: z.string().min(1).optional(),
   SWAGGER_BASE_URL: z.url().optional(),
+  CORS_ORIGIN: z.string().min(1).optional(),
   CLERK_SECRET_KEY: z.string().min(1).optional(),
   CLERK_JWT_KEY: z.string().min(1).optional(),
   CLERK_WEBHOOK_SIGNING_SECRET: z.string().min(1).optional(),

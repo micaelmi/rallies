@@ -25,6 +25,7 @@ export const buildApp = async () => {
   const env = envSchema.parse(process.env);
 
   const app = Fastify({
+    trustProxy: true,
     genReqId: (req) => {
       const incoming = req.headers["x-request-id"];
       if (
