@@ -6,6 +6,9 @@ import {
   ArrowRight,
   Calendar,
   CheckCircle2,
+  ChevronDown,
+  ChevronRight,
+  Coins,
   GitMerge,
   LayoutGrid,
   MapPin,
@@ -35,14 +38,18 @@ import { TournamentBracketTree } from "@/components/leagues/tournament-bracket-t
 import { TournamentCompetitorsView } from "@/components/leagues/tournament-competitors-view";
 import { TournamentGroupsView } from "@/components/leagues/tournament-groups-view";
 import { TournamentMatchScoreModal } from "@/components/leagues/tournament-match-score-modal";
+import { dispatchWalletUpdated } from "@/components/wallet/wallet-balance-badge";
 import { getApiBaseUrl } from "@/lib/api/config";
 import { cn } from "@/lib/utils";
 import { StandaloneSetupWizard } from "./standalone-setup-wizard";
 import { TournamentStandingsView } from "./tournament-standings-view";
-import type {
-  StandaloneBracketResponseView,
-  StandaloneCategorySummaryView,
-  StandaloneTournamentDetailView
+import {
+  STANDALONE_TOURNAMENT_CATEGORY_WINDOW_DAYS,
+  STANDALONE_TOURNAMENT_EXTRA_CATEGORY_COIN_COST,
+  STANDALONE_TOURNAMENT_INCLUDED_CATEGORIES,
+  type StandaloneBracketResponseView,
+  type StandaloneCategorySummaryView,
+  type StandaloneTournamentDetailView
 } from "./tournament-types";
 
 type TournamentDetailClientProps = {
@@ -105,6 +112,7 @@ export function TournamentDetailClient({
   const [newCatFormat, setNewCatFormat] =
     useState<LeagueMatchFormat>("SINGLES");
   const [isAddingCategory, setIsAddingCategory] = useState(false);
+  const [isCategoriesOpen, setIsCategoriesOpen] = useState(false);
 
   const [editingCatId, setEditingCatId] = useState<string | null>(null);
   const [editCatName, setEditCatName] = useState("");
@@ -247,11 +255,26 @@ export function TournamentDetailClient({
     }
   };
 
+  const isTournamentClosed =
+    tournament.status === "COMPLETED" || tournament.status === "CANCELLED";
+  const isCategoryWindowExpired =
+    Date.now() >
+    new Date(tournament.startsAt).getTime() +
+      STANDALONE_TOURNAMENT_CATEGORY_WINDOW_DAYS * 24 * 60 * 60 * 1000;
+  const canAddCategory = !isTournamentClosed && !isCategoryWindowExpired;
+  const includedCategoriesUsed = Math.min(
+    tournament.categories.length,
+    STANDALONE_TOURNAMENT_INCLUDED_CATEGORIES
+  );
+  const nextCategoryIsPaid =
+    tournament.categories.length >= STANDALONE_TOURNAMENT_INCLUDED_CATEGORIES;
+
   const handleAddCategory = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newCatName.trim() || !newCatCode.trim()) return;
+    if (!newCatName.trim() || !newCatCode.trim() || !canAddCategory) return;
     setIsAddingCategory(true);
     setActionError(null);
+    const wasPaidExtra = nextCategoryIsPaid;
     try {
       const token = await getToken();
       const res = await fetch(
@@ -266,7 +289,8 @@ export function TournamentDetailClient({
           body: JSON.stringify({
             name: newCatName.trim(),
             code: newCatCode.trim().toUpperCase(),
-            matchFormat: newCatFormat
+            matchFormat: newCatFormat,
+            idempotencyKey: crypto.randomUUID()
           })
         }
       );
@@ -281,7 +305,37 @@ export function TournamentDetailClient({
         setShowWizardOverride(false);
         setNewCatName("");
         setNewCatCode("");
+        if (wasPaidExtra) {
+          const walletRes = await fetch(`${getApiBaseUrl()}/wallet/balance`, {
+            headers: token ? { Authorization: `Bearer ${token}` } : undefined
+          }).catch(() => null);
+          if (walletRes?.ok) {
+            const walletData = (await walletRes.json().catch(() => null)) as {
+              balance?: number;
+            } | null;
+            if (typeof walletData?.balance === "number") {
+              dispatchWalletUpdated(walletData.balance);
+            }
+          }
+        }
         void refreshTournamentDetail();
+      } else {
+        const err = (await res.json().catch(() => null)) as {
+          error?: { code?: string; details?: { message?: string } };
+        } | null;
+        if (res.status === 409 || err?.error?.code === "INSUFFICIENT_BALANCE") {
+          setActionError(
+            t("extraCategoryInsufficientCoins", {
+              cost: STANDALONE_TOURNAMENT_EXTRA_CATEGORY_COIN_COST
+            })
+          );
+        } else {
+          setActionError(
+            err?.error?.details?.message ??
+              err?.error?.code ??
+              t("addCategoryFailed")
+          );
+        }
       }
     } finally {
       setIsAddingCategory(false);
@@ -689,10 +743,75 @@ export function TournamentDetailClient({
         </div>
 
         {tournament.canManage ? (
-          <div className="space-y-3 border-t border-border/60 pt-4">
-            <h2 className="font-semibold text-foreground text-sm">
-              {t("manageCategoriesTitle")}
-            </h2>
+          <div className="border-t border-border/60 pt-4">
+            <button
+              type="button"
+              onClick={() => setIsCategoriesOpen((prev) => !prev)}
+              aria-expanded={isCategoriesOpen}
+              className="flex w-full items-center justify-between gap-2 rounded-lg px-1 py-1.5 text-left transition-colors hover:bg-muted/30"
+              data-testid="toggle-categories-management-btn"
+            >
+              <span className="flex items-center gap-2">
+                {isCategoriesOpen ? (
+                  <ChevronDown className="h-4 w-4 text-muted-foreground" />
+                ) : (
+                  <ChevronRight className="h-4 w-4 text-muted-foreground" />
+                )}
+                <h2 className="font-semibold text-foreground text-sm">
+                  {t("manageCategoriesTitle")}
+                </h2>
+              </span>
+              <Badge variant="secondary" className="text-[11px]">
+                {tournament.categories.length}
+              </Badge>
+            </button>
+
+            {isCategoriesOpen ? (
+              <div className="mt-3 space-y-3">
+                <div
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/60 bg-muted/20 px-3 py-2 text-xs"
+                  data-testid="categories-quota-banner"
+                >
+                  <span className="text-muted-foreground">
+                    {t("categoriesIncludedHint", {
+                      limit: STANDALONE_TOURNAMENT_INCLUDED_CATEGORIES,
+                      cost: STANDALONE_TOURNAMENT_EXTRA_CATEGORY_COIN_COST
+                    })}
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <Badge variant="outline">
+                      {t("categoriesIncludedCount", {
+                        used: includedCategoriesUsed,
+                        limit: STANDALONE_TOURNAMENT_INCLUDED_CATEGORIES
+                      })}
+                    </Badge>
+                    {nextCategoryIsPaid && canAddCategory ? (
+                      <Badge
+                        variant="secondary"
+                        className="gap-1 border border-amber-500/40 bg-amber-500/15 text-amber-300"
+                        data-testid="extra-category-cost-badge"
+                      >
+                        <Coins className="h-3 w-3" />
+                        <span>
+                          {t("extraCategoryCostBadge", {
+                            cost: STANDALONE_TOURNAMENT_EXTRA_CATEGORY_COIN_COST
+                          })}
+                        </span>
+                      </Badge>
+                    ) : null}
+                  </div>
+                </div>
+
+                {!canAddCategory ? (
+                  <p
+                    className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-amber-200 text-xs"
+                    data-testid="categories-locked-notice"
+                  >
+                    {isTournamentClosed
+                      ? t("categoriesClosedNotice")
+                      : t("categoriesWindowExpiredNotice")}
+                  </p>
+                ) : null}
 
             <form
               onSubmit={handleAddCategory}
@@ -702,6 +821,7 @@ export function TournamentDetailClient({
                 value={newCatName}
                 onChange={(e) => setNewCatName(e.target.value)}
                 placeholder={t("categoryNamePlaceholder")}
+                disabled={!canAddCategory}
                 className="sm:col-span-5"
                 data-testid="new-category-name-input"
               />
@@ -709,6 +829,7 @@ export function TournamentDetailClient({
                 value={newCatCode}
                 onChange={(e) => setNewCatCode(e.target.value)}
                 placeholder={t("categoryCodePlaceholder")}
+                disabled={!canAddCategory}
                 className="sm:col-span-3"
                 data-testid="new-category-code-input"
               />
@@ -717,6 +838,7 @@ export function TournamentDetailClient({
                 onChange={(e) =>
                   setNewCatFormat(e.target.value as LeagueMatchFormat)
                 }
+                disabled={!canAddCategory}
                 className="flex h-9 w-full rounded-md border border-input bg-background px-2 text-xs sm:col-span-2"
                 data-testid="new-category-format-select"
               >
@@ -726,12 +848,16 @@ export function TournamentDetailClient({
               <Button
                 type="submit"
                 size="sm"
-                disabled={isAddingCategory}
+                disabled={isAddingCategory || !canAddCategory}
                 className="gap-1 sm:col-span-2"
                 data-testid="add-category-btn"
               >
                 <Plus className="h-3.5 w-3.5" />
-                {t("addCategoryCta")}
+                {nextCategoryIsPaid && canAddCategory
+                  ? t("addExtraCategoryCta", {
+                      cost: STANDALONE_TOURNAMENT_EXTRA_CATEGORY_COIN_COST
+                    })
+                  : t("addCategoryCta")}
               </Button>
             </form>
 
@@ -811,7 +937,16 @@ export function TournamentDetailClient({
                           type="button"
                           size="sm"
                           variant="ghost"
-                          disabled={tournament.categories.length <= 1}
+                          disabled={
+                            tournament.categories.length <= 1 ||
+                            cat.engineStatus !== "SETUP" ||
+                            Boolean(cat.publishedAt)
+                          }
+                          title={
+                            cat.engineStatus !== "SETUP" || Boolean(cat.publishedAt)
+                              ? t("cannotDeleteStartedCategory")
+                              : undefined
+                          }
                           onClick={() =>
                             setPendingDelete({
                               type: "CATEGORY",
@@ -829,6 +964,8 @@ export function TournamentDetailClient({
                 </div>
               ))}
             </div>
+              </div>
+            ) : null}
           </div>
         ) : null}
       </Card>
@@ -959,6 +1096,11 @@ export function TournamentDetailClient({
               hasThirdPlaceMatch={bracket.config.hasThirdPlaceMatch}
               format={bracket.config.format}
               searchQuery={athleteSearch}
+              tournamentName={tournament.name}
+              categoryName={bracket.category.name}
+              location={tournament.location}
+              startsAt={tournament.startsAt}
+              sharePath={`/tournaments/${encodeURIComponent(tournament.id)}`}
             />
           ) : null}
 

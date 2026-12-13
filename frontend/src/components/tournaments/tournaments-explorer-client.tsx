@@ -26,9 +26,20 @@ import type {
 import { getApiBaseUrl } from "@/lib/api/config";
 import { cn } from "@/lib/utils";
 import {
+  STANDALONE_TOURNAMENT_CATEGORY_WINDOW_DAYS,
   STANDALONE_TOURNAMENT_CREATE_COIN_COST,
+  STANDALONE_TOURNAMENT_EXTRA_CATEGORY_COIN_COST,
+  STANDALONE_TOURNAMENT_INCLUDED_CATEGORIES,
   type StandaloneTournamentSummaryView
 } from "./tournament-types";
+
+function getDefaultStartsAtLocal(): string {
+  const nextDay = new Date(Date.now() + 24 * 60 * 60 * 1000);
+  const yyyy = nextDay.getFullYear();
+  const mm = String(nextDay.getMonth() + 1).padStart(2, "0");
+  const dd = String(nextDay.getDate()).padStart(2, "0");
+  return `${yyyy}-${mm}-${dd}T09:00`;
+}
 
 type TournamentsExplorerClientProps = {
   initialTournaments: StandaloneTournamentSummaryView[];
@@ -52,7 +63,7 @@ export function TournamentsExplorerClient({
   // Create form state
   const [name, setName] = useState("");
   const [location, setLocation] = useState("");
-  const [startsAt, setStartsAt] = useState("2026-09-20T09:00");
+  const [startsAt, setStartsAt] = useState(getDefaultStartsAtLocal);
   const [description, setDescription] = useState("");
   const [visibility, setVisibility] = useState<LeagueVisibility>("PUBLIC");
   const [initialCatName, setInitialCatName] = useState("Open Singles");
@@ -281,7 +292,14 @@ export function TournamentsExplorerClient({
               <span>{STANDALONE_TOURNAMENT_CREATE_COIN_COST} Coins</span>
             </Badge>
           </div>
-          <p className="text-xs text-muted-foreground">{t("createCostNotice")}</p>
+          <p className="text-xs text-muted-foreground">
+            {t("createCostNotice", {
+              cost: STANDALONE_TOURNAMENT_CREATE_COIN_COST,
+              included: STANDALONE_TOURNAMENT_INCLUDED_CATEGORIES,
+              extraCost: STANDALONE_TOURNAMENT_EXTRA_CATEGORY_COIN_COST,
+              windowDays: STANDALONE_TOURNAMENT_CATEGORY_WINDOW_DAYS
+            })}
+          </p>
 
           {insufficientCoins ? (
             <div

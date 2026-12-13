@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { auth } from "@clerk/nextjs/server";
 import { notFound } from "next/navigation";
 import { TournamentDetailClient } from "@/components/tournaments/tournament-detail-client";
@@ -13,6 +14,59 @@ type StandaloneTournamentDetailPageProps = {
     id: string;
   }>;
 };
+
+export async function generateMetadata({
+  params
+}: StandaloneTournamentDetailPageProps): Promise<Metadata> {
+  const { locale, id } = await params;
+  const res = await fetch(
+    `${getApiBaseUrl()}/tournaments/${encodeURIComponent(id)}`,
+    {
+      headers: { "x-locale": locale },
+      cache: "no-store"
+    }
+  ).catch(() => null);
+
+  if (!res?.ok) {
+    return {
+      title: "Tournament | Rallies"
+    };
+  }
+
+  const tournament = (await res
+    .json()
+    .catch(() => null)) as StandaloneTournamentDetailView | null;
+  if (!tournament) {
+    return {
+      title: "Tournament | Rallies"
+    };
+  }
+
+  const categoriesSummary = tournament.categories.map((c) => c.name).join(", ");
+  const description = [
+    tournament.location,
+    categoriesSummary ? `Categories: ${categoriesSummary}` : null
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
+  return {
+    title: `${tournament.name} | Rallies`,
+    description: description || "Table tennis tournament brackets and standings on Rallies.",
+    openGraph: {
+      title: `${tournament.name} | Rallies`,
+      description:
+        description || "Table tennis tournament brackets and standings on Rallies.",
+      type: "website"
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: `${tournament.name} | Rallies`,
+      description:
+        description || "Table tennis tournament brackets and standings on Rallies."
+    }
+  };
+}
 
 export default async function StandaloneTournamentDetailPage({
   params

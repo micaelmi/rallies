@@ -1,10 +1,11 @@
 "use client";
 
-import React, { useMemo } from "react";
-import { Award, Medal, Trophy } from "lucide-react";
-import { useTranslations } from "next-intl";
+import React, { useMemo, useState } from "react";
+import { Award, Medal, Share2, Trophy } from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import type {
   PlacementPreviewItemView,
@@ -13,6 +14,8 @@ import type {
 } from "@/components/leagues/league-types";
 import { matchesAthleteQuery } from "@/components/leagues/tournament-search-utils";
 import { cn } from "@/lib/utils";
+import type { PodiumShareData, PodiumShareEntry } from "./podium-share-card";
+import { TournamentPodiumShareModal } from "./tournament-podium-share-modal";
 
 type TournamentStandingsViewProps = {
   placementPreview: PlacementPreviewItemView[];
@@ -21,6 +24,11 @@ type TournamentStandingsViewProps = {
   format?: TournamentFormat | null | undefined;
   searchQuery?: string | undefined;
   showPoints?: boolean | undefined;
+  tournamentName?: string | undefined;
+  categoryName?: string | undefined;
+  location?: string | null | undefined;
+  startsAt?: string | undefined;
+  sharePath?: string | undefined;
 };
 
 type EnrichedStandingRow = PlacementPreviewItemView & {
@@ -37,9 +45,16 @@ export function TournamentStandingsView({
   hasThirdPlaceMatch,
   format,
   searchQuery,
-  showPoints = false
+  showPoints = false,
+  tournamentName,
+  categoryName,
+  location,
+  startsAt,
+  sharePath
 }: TournamentStandingsViewProps) {
   const t = useTranslations("leagues.bracket");
+  const locale = useLocale();
+  const [isShareOpen, setIsShareOpen] = useState(false);
   const trimmedSearch = searchQuery?.trim() ?? "";
 
   const enrichedRows = useMemo<EnrichedStandingRow[]>(() => {
@@ -110,6 +125,74 @@ export function TournamentStandingsView({
       .join(" / ");
   };
 
+  const shareData = useMemo<PodiumShareData>(() => {
+    const entries: PodiumShareEntry[] = [];
+    for (const slot of [
+      podiumSlots.find((s) => s.rank === 1),
+      podiumSlots.find((s) => s.rank === 2),
+      podiumSlots.find((s) => s.rank === 3)
+    ]) {
+      if (!slot) continue;
+      for (const entry of slot.entries) {
+        const name = entry.partnerDisplayName
+          ? `${entry.displayName} / ${entry.partnerDisplayName}`
+          : entry.displayName;
+        const username = [entry.linkedUsername, entry.partnerLinkedUsername]
+          .filter(Boolean)
+          .join(" / ");
+        entries.push({
+          placement: slot.rank,
+          name,
+          club: formatClubText(entry) || null,
+          username: username || null
+        });
+      }
+    }
+
+    let dateLabel: string | null = null;
+    if (startsAt) {
+      const parsed = new Date(startsAt);
+      if (!Number.isNaN(parsed.getTime())) {
+        dateLabel = new Intl.DateTimeFormat(locale, {
+          dateStyle: "medium"
+        }).format(parsed);
+      }
+    }
+
+    let resolvedUrl = sharePath ?? "";
+    if (typeof window !== "undefined") {
+      resolvedUrl = sharePath
+        ? `${window.location.origin}/${locale}${sharePath}`
+        : window.location.href;
+    }
+
+    return {
+      tournamentName: tournamentName ?? t("tabFinalStandings"),
+      categoryName: categoryName ?? "",
+      dateLabel,
+      location: location ?? null,
+      hasThirdPlaceMatch,
+      podiumTitle: t("tabFinalStandings"),
+      placeLabels: {
+        first: t("podiumPlace1"),
+        second: t("podiumPlace2"),
+        third: t("podiumPlace3")
+      },
+      entries,
+      shareUrl: resolvedUrl
+    };
+  }, [
+    categoryName,
+    hasThirdPlaceMatch,
+    locale,
+    location,
+    podiumSlots,
+    sharePath,
+    startsAt,
+    t,
+    tournamentName
+  ]);
+
   return (
     <div className="space-y-6" data-testid="standalone-podium-section">
       {/* Visual Podium */}
@@ -120,13 +203,26 @@ export function TournamentStandingsView({
               <Trophy className="h-4 w-4 text-amber-400" />
               <span>{t("tabFinalStandings")}</span>
             </h3>
-            {format !== "ROUND_ROBIN_ONLY" && thirdPlaceSlotCount > 0 ? (
-              <Badge variant="outline" className="text-[11px]">
-                {hasThirdPlaceMatch
-                  ? t("podiumThirdPlaceMatchBadge")
-                  : t("podiumTiedThirdBadge")}
-              </Badge>
-            ) : null}
+            <div className="flex flex-wrap items-center gap-2">
+              {format !== "ROUND_ROBIN_ONLY" && thirdPlaceSlotCount > 0 ? (
+                <Badge variant="outline" className="text-[11px]">
+                  {hasThirdPlaceMatch
+                    ? t("podiumThirdPlaceMatchBadge")
+                    : t("podiumTiedThirdBadge")}
+                </Badge>
+              ) : null}
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => setIsShareOpen(true)}
+                className="gap-1.5"
+                data-testid="share-podium-btn"
+              >
+                <Share2 className="h-3.5 w-3.5" />
+                <span>{t("sharePodiumCta")}</span>
+              </Button>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 items-end gap-4 md:grid-cols-3">
@@ -369,6 +465,12 @@ export function TournamentStandingsView({
           </div>
         )}
       </Card>
+
+      <TournamentPodiumShareModal
+        open={isShareOpen}
+        onClose={() => setIsShareOpen(false)}
+        data={shareData}
+      />
     </div>
   );
 }

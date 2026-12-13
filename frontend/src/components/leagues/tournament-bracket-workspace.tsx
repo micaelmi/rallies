@@ -506,6 +506,11 @@ export function TournamentBracketWorkspace({
                   format={bracket.config.format}
                   searchQuery={athleteSearch}
                   showPoints
+                  tournamentName={`${league.name} · ${bracket.stage.name}`}
+                  categoryName={bracket.category.name}
+                  location={bracket.stage.location}
+                  startsAt={bracket.stage.startsAt}
+                  sharePath={`/leagues/${encodeURIComponent(league.slug)}`}
                 />
               ) : null}
 
