@@ -2616,6 +2616,7 @@ const server = http.createServer(async (req, res) => {
       initialServerSide: "A",
       currentServerSide: "A",
       sidesSwapped: false,
+      canControl: true,
       isDeuce: false,
       gamePointSide: null,
       matchPointSide: null,
@@ -5571,10 +5572,36 @@ function hydrateMockBracketResponse(league, stage, category, entry) {
         return;
       }
       const body = await readBody(req);
+      if (body.startsAt !== undefined) {
+        const nextMs = Date.parse(String(body.startsAt));
+        const prevMs = Date.parse(String(tournament.startsAt));
+        if (nextMs !== prevMs) {
+          const hasStartedCat = tournament.categories.some(
+            (c) => c.engineStatus !== "SETUP" || Boolean(c.publishedAt)
+          );
+          if (
+            hasStartedCat ||
+            tournament.status === "COMPLETED" ||
+            tournament.status === "CANCELLED"
+          ) {
+            sendJson(res, 400, {
+              error: {
+                code: "TOURNAMENT_VALIDATION_ERROR",
+                details: {
+                  reasonCode: "STARTS_AT_LOCKED",
+                  message:
+                    "Tournament start date cannot be changed after brackets have started or completed."
+                }
+              }
+            });
+            return;
+          }
+        }
+        tournament.startsAt = body.startsAt;
+      }
       if (body.name !== undefined) tournament.name = String(body.name).trim();
       if (body.description !== undefined) tournament.description = body.description;
       if (body.location !== undefined) tournament.location = body.location;
-      if (body.startsAt !== undefined) tournament.startsAt = body.startsAt;
       if (body.status !== undefined) tournament.status = body.status;
       if (body.visibility !== undefined) tournament.visibility = body.visibility;
       tournament.updatedAt = new Date().toISOString();
@@ -5601,7 +5628,54 @@ function hydrateMockBracketResponse(league, stage, category, entry) {
         sendJson(res, activeE2eSignedIn ? 403 : 401, { error: { code: "TOURNAMENT_FORBIDDEN" } });
         return;
       }
+      if (tournament.status === "COMPLETED" || tournament.status === "CANCELLED") {
+        sendJson(res, 400, {
+          error: {
+            code: "TOURNAMENT_VALIDATION_ERROR",
+            details: {
+              reasonCode: "TOURNAMENT_CLOSED",
+              message: "Cannot add categories to a completed or cancelled tournament."
+            }
+          }
+        });
+        return;
+      }
+      const windowMs = 7 * 24 * 60 * 60 * 1000;
+      if (Date.now() > Date.parse(String(tournament.startsAt)) + windowMs) {
+        sendJson(res, 400, {
+          error: {
+            code: "TOURNAMENT_VALIDATION_ERROR",
+            details: {
+              reasonCode: "EVENT_WINDOW_EXPIRED",
+              message: "The category registration window for this tournament has expired."
+            }
+          }
+        });
+        return;
+      }
       const body = await readBody(req);
+      const code = String(body.code ?? "OPEN").toUpperCase();
+      if (tournament.categories.some((c) => c.code.toUpperCase() === code)) {
+        sendJson(res, 400, {
+          error: {
+            code: "TOURNAMENT_VALIDATION_ERROR",
+            details: { message: "Category code already exists in this tournament." }
+          }
+        });
+        return;
+      }
+      if (tournament.categories.length >= 3) {
+        if (walletBalance < 25) {
+          sendJson(res, 409, {
+            error: {
+              code: "INSUFFICIENT_BALANCE",
+              details: { balance: walletBalance, required: 25 }
+            }
+          });
+          return;
+        }
+        walletBalance -= 25;
+      }
       stState.seq += 1;
       const now = new Date().toISOString();
       const catId = `st_cat_${stState.seq}`;
@@ -5609,7 +5683,7 @@ function hydrateMockBracketResponse(league, stage, category, entry) {
         id: catId,
         entryId: catId,
         tournamentId: tournament.id,
-        code: String(body.code ?? "OPEN").toUpperCase(),
+        code,
         name: String(body.name ?? "Category").trim(),
         matchFormat: body.matchFormat ?? "SINGLES",
         displayOrder: body.displayOrder ?? tournament.categories.length,
@@ -5669,6 +5743,22 @@ function hydrateMockBracketResponse(league, stage, category, entry) {
           error: {
             code: "TOURNAMENT_LAST_CATEGORY_FORBIDDEN",
             details: { message: "At least one category is required." }
+          }
+        });
+        return;
+      }
+      const targetCat = tournament.categories.find((c) => c.id === parts[2]);
+      if (
+        targetCat &&
+        (targetCat.engineStatus !== "SETUP" || Boolean(targetCat.publishedAt))
+      ) {
+        sendJson(res, 400, {
+          error: {
+            code: "TOURNAMENT_VALIDATION_ERROR",
+            details: {
+              reasonCode: "CATEGORY_ALREADY_STARTED",
+              message: "Cannot delete a category after its draw has started or completed."
+            }
           }
         });
         return;
@@ -6604,7 +6694,25 @@ server.on("upgrade", (req, socket) => {
         try {
           const msg = JSON.parse(payload.toString("utf8"));
           const currentRoom = scoreboardRooms.get(sessionId);
-          if (currentRoom && (msg.scoringSide === "A" || msg.scoringSide === "B")) {
+          if (currentRoom && msg.action === "switch_sides") {
+            if (currentRoom.status !== "FINISHED" && currentRoom.matchWinnerSide === null) {
+              currentRoom.sidesSwapped = !currentRoom.sidesSwapped;
+              currentRoom.updatedAt = new Date().toISOString();
+              broadcastScoreboard(sessionId, { type: "room_state", room: currentRoom });
+            }
+          } else if (currentRoom && msg.action === "switch_server") {
+            if (currentRoom.status !== "FINISHED" && currentRoom.matchWinnerSide === null) {
+              currentRoom.initialServerSide =
+                currentRoom.initialServerSide === "A" ? "B" : "A";
+              currentRoom.currentServerSide = computeMockServingSide(
+                currentRoom.pointsA,
+                currentRoom.pointsB,
+                currentRoom.initialServerSide
+              );
+              currentRoom.updatedAt = new Date().toISOString();
+              broadcastScoreboard(sessionId, { type: "room_state", room: currentRoom });
+            }
+          } else if (currentRoom && (msg.scoringSide === "A" || msg.scoringSide === "B")) {
             applyMockPoint(currentRoom, msg.scoringSide, msg.pointsDelta === -1 ? -1 : 1);
           }
         } catch {

@@ -166,5 +166,25 @@ test.describe.serial("Scoreboard touch controls & real-time spectator sync", () 
     await expect(gridZones.nth(0)).toHaveAttribute("data-testid", "score-zone-B");
     await expect(gridZones.nth(1)).toHaveAttribute("data-testid", "score-zone-A");
     await expect(page.getByTestId("serve-badge-B")).toBeVisible();
+
+    // Score 5-2 mid-set in Set 2 and click Switch Sides + Switch Server -> score must stay 5 and 2
+    const zoneB = page.getByTestId("score-zone-B");
+    for (let i = 0; i < 5; i += 1) {
+      await zoneA.click();
+    }
+    await zoneB.click();
+    await zoneB.click();
+    await expect(page.getByTestId("score-value-A")).toHaveText("5");
+    await expect(page.getByTestId("score-value-B")).toHaveText("2");
+
+    await page.getByTestId("switch-sides-btn").click();
+    await expect(gridZones.nth(0)).toHaveAttribute("data-testid", "score-zone-A");
+    await expect(gridZones.nth(1)).toHaveAttribute("data-testid", "score-zone-B");
+    await expect(page.getByTestId("score-value-A")).toHaveText("5");
+    await expect(page.getByTestId("score-value-B")).toHaveText("2");
+
+    await page.getByTestId("switch-server-btn").click();
+    await expect(page.getByTestId("score-value-A")).toHaveText("5");
+    await expect(page.getByTestId("score-value-B")).toHaveText("2");
   });
 });

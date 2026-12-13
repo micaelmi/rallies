@@ -65,13 +65,36 @@ test.describe.serial("Standalone Tournaments Explorer, Full CRUD & Bracket Engin
       "Torneio Verão Atualizado"
     );
 
-    // 5. Categories CRUD (Add -> Edit -> Delete with confirmation)
+    // 5. Categories CRUD (Collapsible section -> Quota & Paid 4th category -> Edit -> Delete)
+    await expect(page.getByTestId("new-category-name-input")).toHaveCount(0);
+    await page.getByTestId("toggle-categories-management-btn").click();
+    await expect(page.getByTestId("categories-quota-banner")).toContainText("1/3 included");
+
     await page.getByTestId("new-category-name-input").fill("Feminino");
     await page.getByTestId("new-category-code-input").fill("FEM");
     await page.getByTestId("add-category-btn").click();
+    await expect(page.getByTestId("categories-quota-banner")).toContainText("2/3 included");
 
+    await page.getByTestId("new-category-name-input").fill("Veterano");
+    await page.getByTestId("new-category-code-input").fill("VET");
+    await page.getByTestId("add-category-btn").click();
+    await expect(page.getByTestId("categories-quota-banner")).toContainText("3/3 included");
+    await expect(page.getByTestId("extra-category-cost-badge")).toBeVisible();
+
+    // Balance still 900 after 3 included categories; 4th category charges 25 coins -> 875
+    const balBeforeExtra = await request.get(`${MOCK_API_BASE}/wallet/balance`);
+    expect((await balBeforeExtra.json()).balance).toBe(900);
+
+    await page.getByTestId("new-category-name-input").fill("Duplas Extra");
+    await page.getByTestId("new-category-code-input").fill("DUP_EX");
+    await page.getByTestId("add-category-btn").click();
     const catsPanel = page.getByTestId("tournament-categories-panel");
-    await expect(catsPanel).toContainText("Feminino");
+    await expect(catsPanel).toContainText("Duplas Extra");
+
+    const balAfterExtra = await request.get(`${MOCK_API_BASE}/wallet/balance`);
+    expect((await balAfterExtra.json()).balance).toBe(875);
+
+    // Edit Feminino and remove temporary extra categories so primary category remains clean
     const femRow = catsPanel
       .locator('[data-testid^="standalone-category-row-"]')
       .filter({ hasText: "Feminino" })
@@ -88,12 +111,27 @@ test.describe.serial("Standalone Tournaments Explorer, Full CRUD & Bracket Engin
     await page.getByTestId(`save-standalone-category-btn-${femId}`).click();
     await expect(catsPanel).toContainText("Feminino Absoluto");
 
-    await page.getByTestId(`delete-standalone-category-btn-${femId}`).click();
-    await expect(page.getByTestId("confirm-delete-modal")).toBeVisible();
-    await page.getByTestId("confirm-delete-confirm-btn").click();
-    await expect(
-      page.getByTestId(`standalone-category-row-${femId}`)
-    ).toHaveCount(0);
+    for (const label of ["Feminino Absoluto", "Veterano", "Duplas Extra"]) {
+      const targetRow = catsPanel
+        .locator('[data-testid^="standalone-category-row-"]')
+        .filter({ hasText: label })
+        .first();
+      const targetId = (await targetRow.getAttribute("data-testid"))!.replace(
+        "standalone-category-row-",
+        ""
+      );
+      await page.getByTestId(`delete-standalone-category-btn-${targetId}`).click();
+      await expect(page.getByTestId("confirm-delete-modal")).toBeVisible();
+      await page.getByTestId("confirm-delete-confirm-btn").click();
+      await expect(
+        page.getByTestId(`standalone-category-row-${targetId}`)
+      ).toHaveCount(0);
+    }
+
+    // Re-select primary category before Setup Wizard
+    await page
+      .getByTestId("tournament-category-select")
+      .selectOption({ index: 0 });
 
     // 6. Configure Groups + Knockout on primary category & add 6 ad-hoc guest players
     await expect(page.getByTestId("standalone-setup-wizard")).toBeVisible();
@@ -273,6 +311,25 @@ test.describe.serial("Standalone Tournaments Explorer, Full CRUD & Bracket Engin
     await expect(page.getByTestId("standalone-podium-row-2")).toBeVisible();
     await expect(page.getByTestId("standalone-podium-row-3")).toBeVisible();
     await expect(page.getByTestId("tournament-standings-table")).toBeVisible();
+
+    // 11b. Share Podium Modal & Canvas PNG preview + Post/Story toggle
+    await page.getByTestId("share-podium-btn").click();
+    await expect(page.getByTestId("podium-share-modal")).toBeVisible();
+    const sharePreviewImg = page.getByTestId("podium-share-preview-img");
+    await expect(sharePreviewImg).toBeVisible();
+    await expect(sharePreviewImg).toHaveAttribute("src", /^data:image\/png;base64,/);
+    await page.getByTestId("share-format-story").click();
+    await expect(sharePreviewImg).toHaveAttribute("src", /^data:image\/png;base64,/);
+    await expect(page.getByTestId("share-download-btn")).toBeEnabled();
+    await expect(page.getByTestId("share-copy-link-btn")).toBeVisible();
+    await expect(page.getByTestId("share-whatsapp-link")).toBeVisible();
+    await expect(page.getByTestId("share-x-link")).toBeVisible();
+    await page.getByTestId("close-podium-share-modal-btn").click();
+    await expect(page.getByTestId("podium-share-modal")).toHaveCount(0);
+
+    // Completed tournament locks adding new categories
+    await expect(page.getByTestId("categories-locked-notice")).toBeVisible();
+    await expect(page.getByTestId("add-category-btn")).toBeDisabled();
 
     // 12. Delete Standalone Tournament with confirmation modal
     await page.getByTestId("delete-tournament-btn").click();
