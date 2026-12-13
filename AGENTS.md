@@ -233,3 +233,20 @@ Additional restrictions:
 - scoreboard broadcast code must keep ephemeral and durable state separate
 - implement focused changes and explain assumptions
 - prefer explicit naming and established patterns over new abstractions
+
+## Git and commit conventions
+
+When asked to commit and push changes:
+
+- use Conventional Commits (`<type>(<scope>): <imperative summary>`, e.g., `feat(notifications): ...`, `feat(frontend): ...`, `fix(leagues): ...`, `test(e2e): ...`)
+- split commits logically when changes span distinct parts of the system (for example: backend/schema, frontend UI, and E2E tests), without oversplitting small related edits
+- avoid committing stray build artifacts (such as `frontend/tsconfig.tsbuildinfo`)
+- verify a clean working tree and push the commits to the remote repository when requested
+
+## Local development workflow
+
+When asked to "run the project", start all three local services in the background:
+
+- frontend: `pnpm dev:frontend`
+- backend: `pnpm dev:backend`
+- Prisma Studio: `pnpm --filter ./backend studio`
