@@ -324,7 +324,12 @@ export class ProfilesService {
           )
         : false;
 
-    const { userId: _userId, ...publicFields } = profile;
+    const {
+      userId: _userId,
+      autoImportTournamentResults: _autoImport,
+      showClubsOnProfile: _showClubs,
+      ...publicFields
+    } = profile;
     return {
       ...publicFields,
       isFollowing
@@ -332,9 +337,11 @@ export class ProfilesService {
   }
 
   public async searchPublicProfiles(
-    query: SearchPublicProfilesQuery
+    query: SearchPublicProfilesQuery,
+    requesterUserId?: string
   ): Promise<SearchPublicProfilesResponse> {
-    return this.profilesRepository.searchPublicProfiles(query);
+    const excludeUserId = query.excludeSelf ? requesterUserId : undefined;
+    return this.profilesRepository.searchPublicProfiles(query, excludeUserId);
   }
 
   public async checkUsernameAvailability(
@@ -491,6 +498,7 @@ export class ProfilesService {
     username: string;
     fullName: string | null;
     avatarUrl: string | null;
+    autoImportTournamentResults: boolean;
   } | null> {
     const clean = username.trim().replace(/^@+/, "");
     if (!clean) {
@@ -506,19 +514,27 @@ export class ProfilesService {
       userId: profile.userId,
       username: profile.username,
       fullName: profile.fullName,
-      avatarUrl: profile.avatarUrl
+      avatarUrl: profile.avatarUrl,
+      autoImportTournamentResults: profile.autoImportTournamentResults ?? true
     };
   }
 
   public async resolveVisibleProfileOwnerByUsername(
     username: string,
     requester?: RequesterActor
-  ): Promise<{ userId: string; username: string }> {
+  ): Promise<{
+    userId: string;
+    username: string;
+    showClubsOnProfile: boolean;
+    autoImportTournamentResults: boolean;
+  }> {
     const clean = username.trim().replace(/^@+/, "");
     const profile = await this.requireVisiblePublicProfile(clean, requester);
     return {
       userId: profile.userId,
-      username: profile.username
+      username: profile.username,
+      showClubsOnProfile: profile.showClubsOnProfile ?? true,
+      autoImportTournamentResults: profile.autoImportTournamentResults ?? true
     };
   }
 }

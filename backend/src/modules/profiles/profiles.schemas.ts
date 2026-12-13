@@ -36,7 +36,9 @@ const profileFields = {
   dominantHand: z.enum(DOMINANT_HANDS),
   playStyle: z.enum(PLAY_STYLES),
   category: z.string().trim().min(1).max(80),
-  hasNoRating: z.boolean()
+  hasNoRating: z.boolean(),
+  autoImportTournamentResults: z.boolean(),
+  showClubsOnProfile: z.boolean()
 };
 
 export const profileRatingInputSchema = z
@@ -106,6 +108,8 @@ export const createProfileBodySchema = z
     playStyle: profileFields.playStyle.nullable().optional(),
     category: profileFields.category.nullable().optional(),
     hasNoRating: profileFields.hasNoRating.optional(),
+    autoImportTournamentResults: profileFields.autoImportTournamentResults.optional(),
+    showClubsOnProfile: profileFields.showClubsOnProfile.optional(),
     ratings: z.array(profileRatingInputSchema).max(10).optional(),
     bestResults: z.array(profileResultInputSchema).max(30).optional()
   })
@@ -128,6 +132,8 @@ export const updateProfileBodySchema = z
     playStyle: profileFields.playStyle.nullable().optional(),
     category: profileFields.category.nullable().optional(),
     hasNoRating: profileFields.hasNoRating.optional(),
+    autoImportTournamentResults: profileFields.autoImportTournamentResults.optional(),
+    showClubsOnProfile: profileFields.showClubsOnProfile.optional(),
     ratings: z.array(profileRatingInputSchema).max(10).optional(),
     bestResults: z.array(profileResultInputSchema).max(30).optional()
   })
@@ -145,7 +151,11 @@ export const searchProfilesQuerySchema = z
   .object({
     q: z.string().trim().max(120).optional(),
     page: z.coerce.number().int().min(1).default(1),
-    limit: z.coerce.number().int().min(1).max(50).default(20)
+    limit: z.coerce.number().int().min(1).max(50).default(20),
+    excludeSelf: z
+      .enum(["true", "false"])
+      .transform((value) => value === "true")
+      .optional()
   })
   .strict();
 
@@ -189,6 +199,8 @@ export const ownProfileResponseSchema = z.object({
   playStyle: z.enum(PLAY_STYLES).nullable(),
   category: z.string().nullable(),
   hasNoRating: z.boolean(),
+  autoImportTournamentResults: z.boolean(),
+  showClubsOnProfile: z.boolean(),
   ratings: z.array(profileRatingResponseSchema),
   bestResults: z.array(profileResultResponseSchema),
   completionRewardGrantedAt: z.date().nullable(),
@@ -288,13 +300,9 @@ const protectedProfilesRouteBaseSchema = {
   security: [{ bearerAuth: [] }]
 };
 
-const publicProfilesRouteBaseSchema = {
-  tags: ["profiles"],
-  headers: localeHeaderSchema
-};
-
 export const searchProfilesRouteSchema = {
-  ...publicProfilesRouteBaseSchema,
+  tags: ["profiles"],
+  headers: profileAuthenticatedHeadersSchema,
   summary: "List and search public player profiles",
   description:
     "Returns active profiles whose visibility is PUBLIC, searchable by player name or username.",

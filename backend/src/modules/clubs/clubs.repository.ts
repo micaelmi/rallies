@@ -17,6 +17,8 @@ import type {
   ClubTier,
   CreateClubPersistenceInput,
   DueRenewalClubRecord,
+  MyClubMembershipSummary,
+  ProfileClubMembershipView,
   SearchClubsFilters,
   SearchClubsResponse,
   UpdateClubPersistenceInput
@@ -28,6 +30,7 @@ const memberSelect = {
   userId: true,
   role: true,
   status: true,
+  showOnProfile: true,
   joinedAt: true,
   createdAt: true,
   updatedAt: true,
@@ -139,6 +142,7 @@ const toMemberView = (
   avatarUrl: record.user?.avatarUrl ?? null,
   role: record.role,
   status: record.status,
+  showOnProfile: record.showOnProfile ?? true,
   joinedAt: record.joinedAt,
   createdAt: record.createdAt,
   updatedAt: record.updatedAt
@@ -329,8 +333,10 @@ export class PrismaClubsRepository implements ClubsRepository {
   public async findClubById(
     clubId: string
   ): Promise<ClubDetailResponse | null> {
-    const club = await this.prisma.club.findUnique({
-      where: { id: clubId },
+    const club = await this.prisma.club.findFirst({
+      where: {
+        OR: [{ id: clubId }, { slug: clubId }]
+      },
       select: clubSelect
     });
 
@@ -582,5 +588,163 @@ export class PrismaClubsRepository implements ClubsRepository {
         billingCycleKey: params.billingCycleKey
       }
     });
+  }
+
+  public async listActiveProfileClubs(
+    userId: string
+  ): Promise<ProfileClubMembershipView[]> {
+    const clubs = await this.prisma.club.findMany({
+      where: {
+        status: PrismaClubStatus.ACTIVE,
+        OR: [
+          { ownerId: userId },
+          {
+            members: {
+              some: {
+                userId,
+                status: PrismaClubMemberStatus.ACTIVE
+              }
+            }
+          }
+        ]
+      },
+      orderBy: [{ createdAt: "asc" }],
+      select: {
+        id: true,
+        slug: true,
+        name: true,
+        logoUrl: true,
+        city: true,
+        state: true,
+        country: true,
+        ownerId: true,
+        createdAt: true,
+        members: {
+          where: {
+            userId,
+            status: PrismaClubMemberStatus.ACTIVE
+          },
+          select: {
+            role: true,
+            joinedAt: true,
+            showOnProfile: true
+          },
+          take: 1
+        }
+      }
+    });
+
+    const roleOrder: Record<ClubMemberRole, number> = {
+      OWNER: 0,
+      ADMIN: 1,
+      MEMBER: 2
+    };
+
+    return clubs
+      .map((club) => {
+        const member = club.members[0];
+        const role: ClubMemberRole =
+          club.ownerId === userId
+            ? "OWNER"
+            : ((member?.role ?? "MEMBER") as ClubMemberRole);
+        return {
+          clubId: club.id,
+          clubSlug: club.slug,
+          clubName: club.name,
+          clubLogoUrl: club.logoUrl ?? null,
+          city: club.city ?? null,
+          state: club.state ?? null,
+          country: club.country,
+          role,
+          joinedAt: member?.joinedAt ?? club.createdAt,
+          showOnProfile: member?.showOnProfile ?? true
+        };
+      })
+      .sort((a, b) => roleOrder[a.role] - roleOrder[b.role]);
+  }
+
+  public async updateMemberProfileVisibility(
+    clubId: string,
+    userId: string,
+    showOnProfile: boolean
+  ): Promise<ClubMemberView | null> {
+    const existing = await this.prisma.clubMember.findUnique({
+      where: {
+        clubId_userId: { clubId, userId }
+      },
+      select: {
+        id: true,
+        status: true
+      }
+    });
+
+    if (!existing || existing.status !== PrismaClubMemberStatus.ACTIVE) {
+      return null;
+    }
+
+    const updated = await this.prisma.clubMember.update({
+      where: { id: existing.id },
+      data: { showOnProfile },
+      select: memberSelect
+    });
+
+    return toMemberView(updated);
+  }
+
+  public async listMemberClubs(
+    userId: string
+  ): Promise<MyClubMembershipSummary[]> {
+    const clubs = await this.prisma.club.findMany({
+      where: {
+        status: PrismaClubStatus.ACTIVE,
+        OR: [
+          { ownerId: userId },
+          {
+            members: {
+              some: {
+                userId,
+                status: PrismaClubMemberStatus.ACTIVE
+              }
+            }
+          }
+        ]
+      },
+      orderBy: [{ updatedAt: "desc" }],
+      select: {
+        ...clubSummarySelect,
+        members: {
+          where: {
+            userId,
+            status: PrismaClubMemberStatus.ACTIVE
+          },
+          select: {
+            role: true,
+            joinedAt: true
+          },
+          take: 1
+        }
+      }
+    });
+
+    const roleOrder: Record<ClubMemberRole, number> = {
+      OWNER: 0,
+      ADMIN: 1,
+      MEMBER: 2
+    };
+
+    return clubs
+      .map((club) => {
+        const member = club.members[0];
+        const myRole: ClubMemberRole =
+          club.ownerId === userId
+            ? "OWNER"
+            : ((member?.role ?? "MEMBER") as ClubMemberRole);
+        return {
+          ...toClubSummary(club),
+          myRole,
+          joinedAt: member?.joinedAt ?? club.createdAt
+        };
+      })
+      .sort((a, b) => roleOrder[a.myRole] - roleOrder[b.myRole]);
   }
 }

@@ -2,7 +2,9 @@ import { z } from "zod";
 import { errorResponseSchema } from "../../shared/http/error-schemas.js";
 import {
   leagueAuthenticatedHeadersSchema,
+  LeagueInviteResponseActionEnum,
   LeagueMatchFormatEnum,
+  LeaguePlayerLinkStatusEnum,
   LeagueVisibilityEnum,
   pointSchemeRulesSchema,
   TournamentModeEnum,
@@ -127,8 +129,10 @@ export const replaceStandaloneParticipantsBodySchema = z
           .object({
             displayName: z.string().trim().min(1).max(120),
             clubName: z.string().trim().max(120).nullable().optional(),
+            username: z.string().trim().max(40).nullable().optional(),
             partnerDisplayName: z.string().trim().min(1).max(120).nullable().optional(),
             partnerClubName: z.string().trim().max(120).nullable().optional(),
+            partnerUsername: z.string().trim().max(40).nullable().optional(),
             seedNumber: z.number().int().min(1).max(999).nullable().optional()
           })
           .strict()
@@ -202,6 +206,64 @@ export const standaloneBracketResponseSchema = z.object({
 export const deleteStandaloneEntityResponseSchema = z.object({
   deleted: z.literal(true),
   id: z.string()
+});
+
+export const profileTournamentUsernameParamsSchema = z
+  .object({
+    username: z.string().trim().min(1).max(40)
+  })
+  .strict();
+
+export const profileTournamentParticipantParamsSchema = z
+  .object({
+    participantId: z.string().trim().min(1).max(191)
+  })
+  .strict();
+
+export const updateMyTournamentVisibilityBodySchema = z
+  .object({
+    showOnProfile: z.boolean()
+  })
+  .strict();
+
+export const respondTournamentInviteBodySchema = z
+  .object({
+    action: LeagueInviteResponseActionEnum
+  })
+  .strict();
+
+export const profileStandaloneTournamentResultSchema = z.object({
+  participantId: z.string(),
+  tournamentId: z.string(),
+  tournamentName: z.string(),
+  location: z.string().nullable(),
+  startsAt: z.date(),
+  tournamentStatus: TournamentStatusEnum,
+  categoryId: z.string(),
+  categoryName: z.string(),
+  categoryCode: z.string(),
+  matchFormat: LeagueMatchFormatEnum,
+  playerDisplayName: z.string(),
+  partnerDisplayName: z.string().nullable(),
+  finalPlacement: z.number().int().nullable(),
+  engineStatus: TournamentEngineStatusEnum,
+  showOnProfile: z.boolean()
+});
+
+export const profileStandaloneTournamentResultsResponseSchema = z.object({
+  username: z.string(),
+  canManageVisibility: z.boolean(),
+  items: z.array(profileStandaloneTournamentResultSchema)
+});
+
+export const updateMyTournamentVisibilityResponseSchema = z.object({
+  participantId: z.string(),
+  showOnProfile: z.boolean()
+});
+
+export const respondTournamentInviteResponseSchema = z.object({
+  participantId: z.string(),
+  linkStatus: LeaguePlayerLinkStatusEnum
 });
 
 export const searchTournamentsRouteSchema = {
@@ -441,6 +503,45 @@ export const completeStandaloneBracketRouteSchema = {
   params: tournamentCategoryParamsSchema,
   response: {
     200: standaloneBracketResponseSchema,
+    ...standardErrorResponses
+  }
+};
+
+export const getProfileTournamentResultsRouteSchema = {
+  tags: ["tournaments"],
+  summary: "Get standalone tournament results linked to a player profile",
+  headers: leagueAuthenticatedHeadersSchema,
+  params: profileTournamentUsernameParamsSchema,
+  response: {
+    200: profileStandaloneTournamentResultsResponseSchema,
+    403: errorResponseSchema,
+    404: errorResponseSchema,
+    500: errorResponseSchema
+  }
+};
+
+export const updateMyTournamentResultVisibilityRouteSchema = {
+  tags: ["tournaments"],
+  summary: "Show or hide a standalone tournament result on the authenticated user's profile",
+  security: [{ bearerAuth: [] }],
+  headers: leagueAuthenticatedHeadersSchema,
+  params: profileTournamentParticipantParamsSchema,
+  body: updateMyTournamentVisibilityBodySchema,
+  response: {
+    200: updateMyTournamentVisibilityResponseSchema,
+    ...standardErrorResponses
+  }
+};
+
+export const respondTournamentInviteRouteSchema = {
+  tags: ["tournaments"],
+  summary: "Accept or decline a pending standalone tournament participant link invitation",
+  security: [{ bearerAuth: [] }],
+  headers: leagueAuthenticatedHeadersSchema,
+  params: profileTournamentParticipantParamsSchema,
+  body: respondTournamentInviteBodySchema,
+  response: {
+    200: respondTournamentInviteResponseSchema,
     ...standardErrorResponses
   }
 };

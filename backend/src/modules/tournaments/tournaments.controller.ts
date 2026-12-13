@@ -13,7 +13,9 @@ import type {
   createStandaloneCategoryBodySchema,
   createStandaloneTournamentBodySchema,
   replaceStandaloneParticipantsBodySchema,
+  respondTournamentInviteBodySchema,
   searchTournamentsQuerySchema,
+  updateMyTournamentVisibilityBodySchema,
   updateStandaloneCategoryBodySchema,
   updateStandaloneTournamentBodySchema
 } from "./tournaments.schemas.js";
@@ -311,6 +313,49 @@ export class StandaloneTournamentsController {
       request.params.id,
       request.params.entryId,
       getRequester(request)
+    );
+    return reply.status(200).send(res);
+  };
+
+  public listProfileResults = async (
+    request: FastifyRequest<{ Params: { username: string } }>,
+    reply: FastifyReply
+  ) => {
+    const res = await this.service.listProfileResults(
+      request.params.username,
+      getRequester(request)
+    );
+    return reply.status(200).send(res);
+  };
+
+  public updateMyResultVisibility = async (
+    request: FastifyRequest<{
+      Params: { participantId: string };
+      Body: z.infer<typeof updateMyTournamentVisibilityBodySchema>;
+    }>,
+    reply: FastifyReply
+  ) => {
+    getAuthenticatedUserId(request);
+    const res = await this.service.updateMyProfileResultVisibility(
+      request.params.participantId,
+      getRequester(request),
+      request.body.showOnProfile
+    );
+    return reply.status(200).send(res);
+  };
+
+  public respondToInvite = async (
+    request: FastifyRequest<{
+      Params: { participantId: string };
+      Body: z.infer<typeof respondTournamentInviteBodySchema>;
+    }>,
+    reply: FastifyReply
+  ) => {
+    getAuthenticatedUserId(request);
+    const res = await this.service.respondToProfileInvite(
+      request.params.participantId,
+      getRequester(request),
+      request.body.action
     );
     return reply.status(200).send(res);
   };

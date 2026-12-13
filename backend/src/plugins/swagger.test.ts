@@ -102,6 +102,16 @@ describe("OpenAPI & Swagger contract verification", () => {
       paths["/api/v1/clubs/"]?.get ?? paths["/api/v1/clubs"]?.get
     ).toBeDefined();
     expect(paths["/api/v1/clubs/mine"]?.get).toBeDefined();
+    expect(paths["/api/v1/clubs/memberships/me"]?.get).toBeDefined();
+    expect(paths["/api/v1/clubs/announcements/feed"]?.get).toBeDefined();
+    expect(paths["/api/v1/clubs/{id}/announcements"]?.get).toBeDefined();
+    expect(paths["/api/v1/clubs/{id}/announcements"]?.post).toBeDefined();
+    expect(
+      paths["/api/v1/clubs/{id}/announcements/{announcementId}"]?.patch
+    ).toBeDefined();
+    expect(
+      paths["/api/v1/clubs/{id}/announcements/{announcementId}"]?.delete
+    ).toBeDefined();
     expect(
       paths["/api/v1/clubs/"]?.post ?? paths["/api/v1/clubs"]?.post
     ).toBeDefined();
@@ -314,6 +324,24 @@ describe("OpenAPI & Swagger contract verification", () => {
     );
     expect(jsonBody.paths).toHaveProperty(
       "/api/v1/tournaments/{id}/categories/{entryId}/bracket/complete"
+    );
+    expect(jsonBody.paths).toHaveProperty(
+      "/api/v1/leagues/profiles/me/links/{leaguePlayerId}"
+    );
+    expect(jsonBody.paths).toHaveProperty(
+      "/api/v1/clubs/profiles/{username}"
+    );
+    expect(jsonBody.paths).toHaveProperty(
+      "/api/v1/clubs/profiles/me/memberships/{clubId}"
+    );
+    expect(jsonBody.paths).toHaveProperty(
+      "/api/v1/tournaments/profiles/{username}/results"
+    );
+    expect(jsonBody.paths).toHaveProperty(
+      "/api/v1/tournaments/profiles/me/results/{participantId}"
+    );
+    expect(jsonBody.paths).toHaveProperty(
+      "/api/v1/tournaments/profiles/me/results/{participantId}/respond"
     );
 
     const uiRes = await app.inject({

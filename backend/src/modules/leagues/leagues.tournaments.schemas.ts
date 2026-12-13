@@ -3,6 +3,7 @@ import { errorResponseSchema } from "../../shared/http/error-schemas.js";
 import {
   leagueAuthenticatedHeadersSchema,
   leagueCategorySchema,
+  LeaguePlayerLinkStatusEnum,
   leagueStageCategoryParamsSchema,
   pointSchemeRulesSchema,
   tournamentStageSchema
@@ -146,6 +147,12 @@ export const tournamentParticipantViewSchema = z.object({
   partnerPlayerId: z.string().nullable(),
   partnerDisplayName: z.string().nullable(),
   partnerClubName: z.string().nullable(),
+  userId: z.string().nullable().optional(),
+  linkedUsername: z.string().nullable().optional(),
+  linkStatus: LeaguePlayerLinkStatusEnum.optional(),
+  partnerUserId: z.string().nullable().optional(),
+  partnerLinkedUsername: z.string().nullable().optional(),
+  partnerLinkStatus: LeaguePlayerLinkStatusEnum.optional(),
   seedNumber: z.number().int().nullable(),
   groupId: z.string().nullable(),
   manualTiebreakOrder: z.number().int().nullable(),

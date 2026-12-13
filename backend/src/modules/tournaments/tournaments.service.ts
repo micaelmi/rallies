@@ -26,22 +26,28 @@ import {
 import {
   DEFAULT_POINT_SCHEME_RULES,
   type LeagueMatchFormat,
+  type LeaguePlayerLinkStatus,
   type LeagueVisibility,
   type TournamentStatus
 } from "../leagues/leagues.types.js";
+import type { NotificationsWriter } from "../notifications/notifications.types.js";
 import {
   STANDALONE_TOURNAMENT_CREATE_COIN_COST,
   StandaloneTournamentNotFoundError,
   StandaloneTournamentResourceNotFoundError,
   TournamentValidationError,
   UnauthorizedTournamentActionError,
+  type ProfileStandaloneTournamentResultView,
+  type ProfileStandaloneTournamentResultsResponse,
   type StandaloneBracketEntryRecord,
   type StandaloneBracketResponse,
   type StandaloneCategorySummary,
   type StandaloneParticipantInputItem,
+  type StandaloneParticipantPersistenceItem,
   type StandaloneTournamentDetail,
   type StandaloneTournamentsRepository,
   type StandaloneTournamentSummary,
+  type TournamentProfilesLookup,
   type TournamentRequester
 } from "./tournaments.types.js";
 
@@ -49,7 +55,9 @@ export class StandaloneTournamentsService {
   public constructor(
     private readonly repository: StandaloneTournamentsRepository,
     private readonly walletService: WalletService,
-    private readonly scoreboardLookup?: ScoreboardMatchLookup
+    private readonly scoreboardLookup?: ScoreboardMatchLookup,
+    private readonly profilesLookup?: TournamentProfilesLookup,
+    private readonly notifications?: NotificationsWriter
   ) {}
 
   private canManage(
@@ -537,26 +545,59 @@ export class StandaloneTournamentsService {
     requester: TournamentRequester,
     participants: StandaloneParticipantInputItem[]
   ): Promise<StandaloneBracketResponse> {
-    const { category } = await this.resolveCategoryContext(
+    const { tournament, category, entry } = await this.resolveCategoryContext(
       tournamentId,
       entryId,
       requester,
       true
     );
 
+    const resolveLink = async (
+      rawUsername?: string | null
+    ): Promise<{
+      userId: string | null;
+      linkStatus: LeaguePlayerLinkStatus;
+    }> => {
+      const clean = rawUsername?.trim().replace(/^@+/, "") ?? "";
+      if (!clean) {
+        return { userId: null, linkStatus: "UNLINKED" };
+      }
+      if (!this.profilesLookup) {
+        throw new TournamentValidationError("Profile lookup is unavailable.");
+      }
+      const identity =
+        await this.profilesLookup.resolveProfileIdentityByUsername(clean);
+      if (!identity) {
+        throw new StandaloneTournamentResourceNotFoundError("profile", clean);
+      }
+      const autoAccept =
+        identity.userId === requester.userId ||
+        identity.autoImportTournamentResults === true;
+      return {
+        userId: identity.userId,
+        linkStatus: autoAccept ? "ACCEPTED" : "PENDING"
+      };
+    };
+
+    const persistedItems: StandaloneParticipantPersistenceItem[] = [];
     for (const p of participants) {
       if (category.matchFormat === "DOUBLES" && !p.partnerDisplayName?.trim()) {
         throw new TournamentValidationError(
           "Doubles categories require a partner name for every participant."
         );
       }
-    }
 
-    await this.repository.replaceParticipants(
-      entryId,
-      participants.map((p) => ({
+      const primaryLink = await resolveLink(p.username);
+      const partnerLink =
+        category.matchFormat === "DOUBLES"
+          ? await resolveLink(p.partnerUsername)
+          : { userId: null, linkStatus: "UNLINKED" as LeaguePlayerLinkStatus };
+
+      persistedItems.push({
         displayName: p.displayName.trim(),
         clubName: p.clubName?.trim() || null,
+        userId: primaryLink.userId,
+        linkStatus: primaryLink.linkStatus,
         partnerDisplayName:
           category.matchFormat === "DOUBLES"
             ? (p.partnerDisplayName?.trim() || null)
@@ -565,9 +606,93 @@ export class StandaloneTournamentsService {
           category.matchFormat === "DOUBLES"
             ? (p.partnerClubName?.trim() || null)
             : null,
+        partnerUserId: partnerLink.userId,
+        partnerLinkStatus: partnerLink.linkStatus,
         seedNumber: p.seedNumber ?? null
-      }))
+      });
+    }
+
+    if (this.notifications) {
+      for (const prev of entry.participants) {
+        if (prev.linkStatus === "PENDING") {
+          await this.notifications.expireByEntity(
+            "TOURNAMENT_PARTICIPANT",
+            `${prev.id}:PRIMARY`
+          );
+        }
+        if (prev.partnerLinkStatus === "PENDING") {
+          await this.notifications.expireByEntity(
+            "TOURNAMENT_PARTICIPANT",
+            `${prev.id}:PARTNER`
+          );
+        }
+      }
+    }
+
+    const created = await this.repository.replaceParticipants(
+      entryId,
+      persistedItems
     );
+
+    if (this.notifications && requester.userId) {
+      for (const row of created) {
+        const emitForRole = async (
+          role: "PRIMARY" | "PARTNER",
+          targetUserId: string | null,
+          linkStatus: LeaguePlayerLinkStatus,
+          playerName: string
+        ) => {
+          if (!targetUserId || targetUserId === requester.userId) return;
+          if (linkStatus === "PENDING") {
+            await this.notifications!.emit({
+              userId: targetUserId,
+              actorUserId: requester.userId,
+              type: "TOURNAMENT_PLAYER_INVITE",
+              actionStatus: "PENDING",
+              entityType: "TOURNAMENT_PARTICIPANT",
+              entityId: `${row.id}:${role}`,
+              dedupeKey: `tournament_invite:${row.id}:${role}`,
+              payload: {
+                participantId: row.id,
+                role,
+                tournamentId: tournament.id,
+                tournamentName: tournament.name,
+                categoryName: category.name,
+                playerName
+              }
+            });
+          } else if (linkStatus === "ACCEPTED") {
+            await this.notifications!.emit({
+              userId: targetUserId,
+              actorUserId: requester.userId,
+              type: "TOURNAMENT_RESULT_LINKED",
+              actionStatus: "NONE",
+              entityType: "TOURNAMENT_PARTICIPANT",
+              entityId: `${row.id}:${role}`,
+              dedupeKey: `tournament_linked:${tournament.id}:${row.id}:${role}`,
+              payload: {
+                participantId: row.id,
+                role,
+                tournamentId: tournament.id,
+                tournamentName: tournament.name,
+                categoryName: category.name,
+                playerName
+              }
+            });
+          }
+        };
+
+        await emitForRole("PRIMARY", row.userId, row.linkStatus, row.displayName);
+        if (row.partnerDisplayName) {
+          await emitForRole(
+            "PARTNER",
+            row.partnerUserId,
+            row.partnerLinkStatus,
+            row.partnerDisplayName
+          );
+        }
+      }
+    }
 
     return this.getBracket(tournamentId, entryId, requester);
   }
@@ -1006,6 +1131,192 @@ export class StandaloneTournamentsService {
       participantPlacements: computed.participantPlacements
     });
 
+    if (this.notifications && requester.userId) {
+      const placementByParticipant = new Map(
+        computed.participantPlacements.map((p) => [
+          p.participantId,
+          p.finalPlacement
+        ])
+      );
+      for (const participant of entry.participants) {
+        const placement = placementByParticipant.get(participant.id) ?? null;
+        if (
+          participant.userId &&
+          participant.linkStatus === "ACCEPTED" &&
+          participant.userId !== requester.userId
+        ) {
+          await this.notifications.emit({
+            userId: participant.userId,
+            actorUserId: requester.userId,
+            type: "TOURNAMENT_RESULT_LINKED",
+            actionStatus: "NONE",
+            entityType: "TOURNAMENT_PARTICIPANT",
+            entityId: `${participant.id}:PRIMARY`,
+            dedupeKey: `tournament_result:${tournament.id}:${participant.id}:PRIMARY`,
+            payload: {
+              participantId: participant.id,
+              tournamentId: tournament.id,
+              tournamentName: tournament.name,
+              categoryName: category.name,
+              playerName: participant.displayName,
+              placement
+            }
+          });
+        }
+        if (
+          participant.partnerUserId &&
+          participant.partnerLinkStatus === "ACCEPTED" &&
+          participant.partnerUserId !== requester.userId
+        ) {
+          await this.notifications.emit({
+            userId: participant.partnerUserId,
+            actorUserId: requester.userId,
+            type: "TOURNAMENT_RESULT_LINKED",
+            actionStatus: "NONE",
+            entityType: "TOURNAMENT_PARTICIPANT",
+            entityId: `${participant.id}:PARTNER`,
+            dedupeKey: `tournament_result:${tournament.id}:${participant.id}:PARTNER`,
+            payload: {
+              participantId: participant.id,
+              tournamentId: tournament.id,
+              tournamentName: tournament.name,
+              categoryName: category.name,
+              playerName: participant.partnerDisplayName ?? participant.displayName,
+              placement
+            }
+          });
+        }
+      }
+    }
+
     return this.getBracket(tournamentId, entryId, requester);
+  }
+
+  public async listProfileResults(
+    username: string,
+    requester?: TournamentRequester
+  ): Promise<ProfileStandaloneTournamentResultsResponse> {
+    if (!this.profilesLookup) {
+      throw new TournamentValidationError("Profile lookup is unavailable.");
+    }
+
+    const cleanUsername = username.trim().replace(/^@+/, "");
+    const owner = await this.profilesLookup.resolveVisibleProfileOwnerByUsername(
+      cleanUsername,
+      requester
+    );
+    const isOwnerOrAdmin =
+      requester?.role === "PLATFORM_ADMIN" ||
+      (requester?.userId !== undefined && requester.userId === owner.userId);
+
+    const records =
+      (await this.repository.listAcceptedProfileResults?.(owner.userId)) ?? [];
+
+    const items: ProfileStandaloneTournamentResultView[] = [];
+    for (const rec of records) {
+      const canViewTournament =
+        rec.tournamentVisibility === "PUBLIC" ||
+        isOwnerOrAdmin ||
+        (requester?.userId !== undefined &&
+          requester.userId === rec.tournamentCreatedById);
+      if (!canViewTournament) {
+        continue;
+      }
+      if (!isOwnerOrAdmin && !rec.showOnProfile) {
+        continue;
+      }
+      items.push({
+        participantId: rec.participantId,
+        tournamentId: rec.tournamentId,
+        tournamentName: rec.tournamentName,
+        location: rec.location,
+        startsAt: rec.startsAt,
+        tournamentStatus: rec.tournamentStatus,
+        categoryId: rec.categoryId,
+        categoryName: rec.categoryName,
+        categoryCode: rec.categoryCode,
+        matchFormat: rec.matchFormat,
+        playerDisplayName: rec.playerDisplayName,
+        partnerDisplayName: rec.partnerDisplayName,
+        finalPlacement: rec.finalPlacement,
+        engineStatus: rec.engineStatus,
+        showOnProfile: rec.showOnProfile
+      });
+    }
+
+    return {
+      username: owner.username,
+      canManageVisibility: isOwnerOrAdmin,
+      items
+    };
+  }
+
+  public async updateMyProfileResultVisibility(
+    participantId: string,
+    requester: TournamentRequester,
+    showOnProfile: boolean
+  ): Promise<{ participantId: string; showOnProfile: boolean }> {
+    if (!requester.userId) {
+      throw new UnauthorizedTournamentActionError();
+    }
+    const updated =
+      await this.repository.updateParticipantProfileVisibility?.(
+        participantId,
+        requester.userId,
+        showOnProfile
+      );
+    if (!updated) {
+      throw new StandaloneTournamentResourceNotFoundError(
+        "participant",
+        participantId
+      );
+    }
+    return updated;
+  }
+
+  public async respondToProfileInvite(
+    participantId: string,
+    requester: TournamentRequester,
+    action: "ACCEPT" | "DECLINE"
+  ): Promise<{ participantId: string; linkStatus: LeaguePlayerLinkStatus }> {
+    if (!requester.userId) {
+      throw new UnauthorizedTournamentActionError();
+    }
+
+    let result;
+    try {
+      result = await this.repository.respondToParticipantLinkInvite?.(
+        participantId,
+        requester.userId,
+        action
+      );
+    } catch (error) {
+      if (error instanceof Error && error.message === "INVITE_ALREADY_RESPONDED") {
+        throw new TournamentValidationError(
+          "This tournament invitation has already been responded to."
+        );
+      }
+      throw error;
+    }
+
+    if (!result) {
+      throw new StandaloneTournamentResourceNotFoundError(
+        "participant",
+        participantId
+      );
+    }
+
+    await this.notifications?.resolveByEntity({
+      entityType: "TOURNAMENT_PARTICIPANT",
+      entityId: `${result.participantId}:${result.role}`,
+      actionStatus: action === "ACCEPT" ? "ACCEPTED" : "DECLINED",
+      userId: requester.userId,
+      markAsRead: true
+    });
+
+    return {
+      participantId: result.participantId,
+      linkStatus: result.linkStatus
+    };
   }
 }

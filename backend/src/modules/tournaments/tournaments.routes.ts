@@ -1,4 +1,7 @@
 import type { FastifyInstance } from "fastify";
+import { createNotificationsServiceForApp } from "../notifications/notifications.routes.js";
+import { PrismaProfilesRepository } from "../profiles/profiles.repository.js";
+import { ProfilesService } from "../profiles/profiles.service.js";
 import { PrismaScoreboardRepository } from "../scoreboard/scoreboard.repository.js";
 import { PrismaWalletRepository } from "../wallet/wallet.repository.js";
 import { WalletService } from "../wallet/wallet.service.js";
@@ -14,13 +17,16 @@ import {
   deleteStandaloneCategoryRouteSchema,
   deleteStandaloneTournamentRouteSchema,
   generateStandaloneBracketRouteSchema,
+  getProfileTournamentResultsRouteSchema,
   getStandaloneBracketRouteSchema,
   getStandaloneTournamentRouteSchema,
   listMyTournamentsRouteSchema,
   replaceStandaloneParticipantsRouteSchema,
+  respondTournamentInviteRouteSchema,
   saveStandaloneTiebreakRouteSchema,
   searchTournamentsRouteSchema,
   syncStandaloneScoreboardRouteSchema,
+  updateMyTournamentResultVisibilityRouteSchema,
   updateStandaloneCategoryRouteSchema,
   updateStandaloneMatchRouteSchema,
   updateStandaloneTournamentRouteSchema
@@ -34,10 +40,15 @@ export const createStandaloneTournamentsServiceForApp = (
   const walletRepository = new PrismaWalletRepository(app.prisma);
   const walletService = new WalletService(walletRepository);
   const scoreboardRepository = new PrismaScoreboardRepository(app.prisma);
+  const profilesRepository = new PrismaProfilesRepository(app.prisma);
+  const profilesService = new ProfilesService(profilesRepository);
+  const notificationsService = createNotificationsServiceForApp(app);
   return new StandaloneTournamentsService(
     repository,
     walletService,
-    scoreboardRepository
+    scoreboardRepository,
+    profilesService,
+    notificationsService
   );
 };
 
@@ -62,6 +73,39 @@ export const registerTournamentsRoutes = async (
       schema: listMyTournamentsRouteSchema
     },
     controller.listMine
+  );
+
+  app.get<{ Params: { username: string } }>(
+    "/profiles/:username/results",
+    {
+      preHandler: app.optionalAuth,
+      schema: getProfileTournamentResultsRouteSchema
+    },
+    controller.listProfileResults
+  );
+
+  app.patch<{
+    Params: { participantId: string };
+    Body: { showOnProfile: boolean };
+  }>(
+    "/profiles/me/results/:participantId",
+    {
+      preHandler: app.requireAuth,
+      schema: updateMyTournamentResultVisibilityRouteSchema
+    },
+    controller.updateMyResultVisibility
+  );
+
+  app.post<{
+    Params: { participantId: string };
+    Body: { action: "ACCEPT" | "DECLINE" };
+  }>(
+    "/profiles/me/results/:participantId/respond",
+    {
+      preHandler: app.requireAuth,
+      schema: respondTournamentInviteRouteSchema
+    },
+    controller.respondToInvite
   );
 
   app.get<{ Params: { id: string } }>(

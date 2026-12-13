@@ -334,4 +334,77 @@ describe("Scoreboard WebSocket & Save-to-History integration", () => {
     ownerConn.ws.close();
     spectatorConn.ws.close();
   });
+
+  it("switches sides and server via REST, blocks unauthorized actors, and broadcasts room_state", async () => {
+    const createRes = await app.inject({
+      method: "POST",
+      url: "/api/v1/scoreboard/sessions",
+      headers: { authorization: "Bearer token_user_1" },
+      payload: {
+        matchFormat: "SINGLES",
+        playerAIds: ["user_1"],
+        playerBIds: ["user_2"],
+        bestOf: 5,
+        isPrivate: false
+      }
+    });
+    expect(createRes.statusCode).toBe(201);
+    const { sessionId } = createRes.json();
+
+    const spectatorConn = await connectWs(
+      `${wsBaseUrl}/api/v1/scoreboard/live/${sessionId}`
+    );
+    await spectatorConn.waitForMessage((m) => m.type === "room_state");
+
+    // Non-participant rejected with 403
+    const forbiddenSides = await app.inject({
+      method: "POST",
+      url: `/api/v1/scoreboard/sessions/${sessionId}/switch-sides`,
+      headers: { authorization: "Bearer token_user_3" }
+    });
+    expect(forbiddenSides.statusCode).toBe(403);
+
+    const forbiddenServer = await app.inject({
+      method: "POST",
+      url: `/api/v1/scoreboard/sessions/${sessionId}/switch-server`,
+      headers: { authorization: "Bearer token_user_3" }
+    });
+    expect(forbiddenServer.statusCode).toBe(403);
+
+    // Owner switches sides -> 200 + spectator WS update
+    const switchSidesRes = await app.inject({
+      method: "POST",
+      url: `/api/v1/scoreboard/sessions/${sessionId}/switch-sides`,
+      headers: { authorization: "Bearer token_user_1" }
+    });
+    expect(switchSidesRes.statusCode).toBe(200);
+    expect(switchSidesRes.json().sidesSwapped).toBe(true);
+    const wsAfterSides = await spectatorConn.waitForMessage(
+      (m) =>
+        m.type === "room_state" &&
+        (m.room as { sidesSwapped: boolean }).sidesSwapped === true
+    );
+    expect((wsAfterSides.room as { sidesSwapped: boolean }).sidesSwapped).toBe(
+      true
+    );
+
+    // Owner switches server -> 200 + spectator WS update
+    const switchServerRes = await app.inject({
+      method: "POST",
+      url: `/api/v1/scoreboard/sessions/${sessionId}/switch-server`,
+      headers: { authorization: "Bearer token_user_1" }
+    });
+    expect(switchServerRes.statusCode).toBe(200);
+    expect(switchServerRes.json().currentServerSide).toBe("B");
+    const wsAfterServer = await spectatorConn.waitForMessage(
+      (m) =>
+        m.type === "room_state" &&
+        (m.room as { currentServerSide: string }).currentServerSide === "B"
+    );
+    expect(
+      (wsAfterServer.room as { currentServerSide: string }).currentServerSide
+    ).toBe("B");
+
+    spectatorConn.ws.close();
+  });
 });

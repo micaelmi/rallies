@@ -125,6 +125,40 @@ export class ScoreboardController {
     return reply.status(200).send(room);
   };
 
+  public switchSides = async (
+    request: SessionIdRequest,
+    reply: FastifyReply
+  ) => {
+    const room = await this.scoreboardService.switchSides(
+      request.params.id,
+      getAuthenticatedUserId(request)
+    );
+
+    this.gateway.broadcastToRoom(request.params.id, {
+      type: "room_state",
+      room
+    });
+
+    return reply.status(200).send(room);
+  };
+
+  public switchServer = async (
+    request: SessionIdRequest,
+    reply: FastifyReply
+  ) => {
+    const room = await this.scoreboardService.switchServer(
+      request.params.id,
+      getAuthenticatedUserId(request)
+    );
+
+    this.gateway.broadcastToRoom(request.params.id, {
+      type: "room_state",
+      room
+    });
+
+    return reply.status(200).send(room);
+  };
+
   public finishSession = async (
     request: FinishSessionRequest,
     reply: FastifyReply

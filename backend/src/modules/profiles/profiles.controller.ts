@@ -36,6 +36,7 @@ type PublicProfileRequest = FastifyRequest<{
 }>;
 
 type SearchProfilesRequest = FastifyRequest<{
+  Headers: ProfileAuthenticatedHeaders;
   Querystring: SearchPublicProfilesQuery;
 }>;
 
@@ -135,7 +136,8 @@ export class ProfilesController {
     reply: FastifyReply
   ) => {
     const result = await this.profilesService.searchPublicProfiles(
-      request.query
+      request.query,
+      request.authUser?.userId
     );
 
     return reply.status(200).send(result);

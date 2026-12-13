@@ -37,6 +37,7 @@ import {
   searchLeaguesRouteSchema,
   unlinkLeaguePlayerRouteSchema,
   updateCategoryRouteSchema,
+  updateLeagueProfileLinkVisibilityRouteSchema,
   updateLeagueRouteSchema,
   updatePlayerRouteSchema,
   updatePointSchemeRouteSchema,
@@ -147,6 +148,18 @@ export const registerLeaguesRoutes = async (
       schema: getProfileLeagueRankingsRouteSchema
     },
     controller.getProfileLeagueRankings
+  );
+
+  app.patch<{
+    Params: { leaguePlayerId: string };
+    Body: { showOnProfile: boolean };
+  }>(
+    "/profiles/me/links/:leaguePlayerId",
+    {
+      preHandler: app.requireAuth,
+      schema: updateLeagueProfileLinkVisibilityRouteSchema
+    },
+    controller.updateMyProfileLinkVisibility
   );
 
   app.get<{ Params: { slugOrId: string } }>(

@@ -497,6 +497,7 @@ export class LeaguesService {
     username: string;
     fullName: string | null;
     avatarUrl: string | null;
+    autoImportTournamentResults?: boolean | undefined;
   }> {
     const cleanUsername = rawUsername.trim().replace(/^@+/, "");
     if (!cleanUsername) {
@@ -559,19 +560,46 @@ export class LeaguesService {
     });
 
     if (targetIdentity && requester.userId) {
+      const autoAccept =
+        targetIdentity.userId === requester.userId ||
+        targetIdentity.autoImportTournamentResults === true;
       const invited = await this.leaguesRepository.createPlayerInvite({
         leagueId: league.id,
         leaguePlayerId: created.id,
         invitedUserId: targetIdentity.userId,
-        invitedByUserId: requester.userId
+        invitedByUserId: requester.userId,
+        autoAccept
       });
-      await this.emitLeagueInviteNotification({
-        league,
-        player: invited.player,
-        inviteId: invited.invite.id,
-        targetUserId: targetIdentity.userId,
-        actorUserId: requester.userId
-      });
+
+      if (autoAccept) {
+        if (targetIdentity.userId !== requester.userId) {
+          await this.notifications?.emit({
+            userId: targetIdentity.userId,
+            actorUserId: requester.userId,
+            type: "TOURNAMENT_RESULT_LINKED",
+            actionStatus: "NONE",
+            entityType: "LEAGUE_PLAYER",
+            entityId: invited.player.id,
+            dedupeKey: `league_linked:${invited.player.id}:${targetIdentity.userId}`,
+            payload: {
+              leagueId: league.id,
+              leagueSlug: league.slug,
+              leagueName: league.name,
+              tournamentName: league.name,
+              leaguePlayerId: invited.player.id,
+              playerName: invited.player.displayName
+            }
+          });
+        }
+      } else {
+        await this.emitLeagueInviteNotification({
+          league,
+          player: invited.player,
+          inviteId: invited.invite.id,
+          targetUserId: targetIdentity.userId,
+          actorUserId: requester.userId
+        });
+      }
       return invited.player;
     }
 
@@ -1174,21 +1202,51 @@ export class LeaguesService {
         player.id
       )) ?? [];
 
+    const autoAccept =
+      targetIdentity.userId === requester.userId ||
+      targetIdentity.autoImportTournamentResults === true;
+
     const invited = await this.leaguesRepository.createPlayerInvite({
       leagueId: league.id,
       leaguePlayerId: player.id,
       invitedUserId: targetIdentity.userId,
-      invitedByUserId: requester.userId
+      invitedByUserId: requester.userId,
+      autoAccept
     });
 
-    await this.emitLeagueInviteNotification({
-      league,
-      player: invited.player,
-      inviteId: invited.invite.id,
-      targetUserId: targetIdentity.userId,
-      actorUserId: requester.userId,
-      supersededInviteIds
-    });
+    if (autoAccept) {
+      for (const oldId of supersededInviteIds) {
+        await this.notifications?.expireByEntity("LEAGUE_PLAYER_INVITE", oldId);
+      }
+      if (targetIdentity.userId !== requester.userId) {
+        await this.notifications?.emit({
+          userId: targetIdentity.userId,
+          actorUserId: requester.userId,
+          type: "TOURNAMENT_RESULT_LINKED",
+          actionStatus: "NONE",
+          entityType: "LEAGUE_PLAYER",
+          entityId: invited.player.id,
+          dedupeKey: `league_linked:${invited.player.id}:${targetIdentity.userId}`,
+          payload: {
+            leagueId: league.id,
+            leagueSlug: league.slug,
+            leagueName: league.name,
+            tournamentName: league.name,
+            leaguePlayerId: invited.player.id,
+            playerName: invited.player.displayName
+          }
+        });
+      }
+    } else {
+      await this.emitLeagueInviteNotification({
+        league,
+        player: invited.player,
+        inviteId: invited.invite.id,
+        targetUserId: targetIdentity.userId,
+        actorUserId: requester.userId,
+        supersededInviteIds
+      });
+    }
 
     return invited;
   }
@@ -1280,9 +1338,18 @@ export class LeaguesService {
       owner.userId
     );
 
+    const isOwnerOrAdmin =
+      requester?.role === "PLATFORM_ADMIN" ||
+      (requester?.userId !== undefined && requester.userId === owner.userId);
+
     const items: ProfileLeagueStandingCardView[] = [];
 
     for (const record of records) {
+      const isVisibleOnProfile = record.leaguePlayer.showOnProfile ?? true;
+      if (!isOwnerOrAdmin && !isVisibleOnProfile) {
+        continue;
+      }
+
       const canViewPrivate =
         record.league.visibility === "PUBLIC" ||
         requester?.role === "PLATFORM_ADMIN" ||
@@ -1376,7 +1443,8 @@ export class LeaguesService {
           totalPoints: row.totalPoints,
           stagesAttended: row.stagesAttended,
           partnerNames: row.partnerNames,
-          recentPodiums: recentPodiums.slice(0, 5)
+          recentPodiums: recentPodiums.slice(0, 5),
+          showOnProfile: record.leaguePlayer.showOnProfile ?? true
         });
       }
     }
@@ -1388,7 +1456,28 @@ export class LeaguesService {
 
     return {
       username: owner.username,
+      canManageVisibility: isOwnerOrAdmin,
       items
     };
+  }
+
+  public async updateMyProfileLinkVisibility(
+    leaguePlayerId: string,
+    requester: LeagueRequester,
+    showOnProfile: boolean
+  ): Promise<LeaguePlayerView> {
+    if (!requester.userId) {
+      throw new UnauthorizedLeagueActionError();
+    }
+    const updated =
+      await this.leaguesRepository.updateLinkedPlayerProfileVisibility?.(
+        leaguePlayerId,
+        requester.userId,
+        showOnProfile
+      );
+    if (!updated) {
+      throw new LeagueResourceNotFoundError("player", leaguePlayerId);
+    }
+    return updated;
   }
 }

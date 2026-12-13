@@ -29,6 +29,8 @@ const makeOwnProfile = (overrides: Partial<OwnProfile> = {}): OwnProfile => ({
   playStyle: null,
   category: null,
   hasNoRating: false,
+  autoImportTournamentResults: true,
+  showClubsOnProfile: true,
   ratings: [],
   bestResults: [],
   completionRewardGrantedAt: null,
@@ -664,6 +666,34 @@ describe("ProfilesService", () => {
         expect.objectContaining({
           fullName: "Micael Updated"
         })
+      );
+    });
+  });
+
+  describe("searchPublicProfiles", () => {
+    it("forwards requesterUserId only when excludeSelf is true", async () => {
+      const repo = createMockRepository();
+      const emptyResponse = {
+        items: [],
+        pagination: { page: 1, limit: 24, total: 0, totalPages: 0 }
+      };
+      repo.searchPublicProfiles.mockResolvedValue(emptyResponse);
+
+      const service = new ProfilesService(repo);
+
+      await service.searchPublicProfiles(
+        { page: 1, limit: 24, excludeSelf: true },
+        "user_1"
+      );
+      expect(repo.searchPublicProfiles).toHaveBeenLastCalledWith(
+        { page: 1, limit: 24, excludeSelf: true },
+        "user_1"
+      );
+
+      await service.searchPublicProfiles({ page: 1, limit: 24 }, "user_1");
+      expect(repo.searchPublicProfiles).toHaveBeenLastCalledWith(
+        { page: 1, limit: 24 },
+        undefined
       );
     });
   });

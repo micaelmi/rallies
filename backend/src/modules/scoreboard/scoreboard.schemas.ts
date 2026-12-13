@@ -108,6 +108,7 @@ export const roomStateResponseSchema = z.object({
   completedGames: z.array(completedGameSchema),
   initialServerSide: ScoringSideEnum,
   currentServerSide: ScoringSideEnum,
+  sidesSwapped: z.boolean().default(false),
   isDeuce: z.boolean(),
   gamePointSide: ScoringSideEnum.nullable(),
   matchPointSide: ScoringSideEnum.nullable(),
@@ -222,6 +223,36 @@ export const broadcastUnlockRouteSchema = {
     403: errorResponseSchema,
     404: errorResponseSchema,
     409: errorResponseSchema,
+    500: errorResponseSchema
+  }
+};
+
+export const switchSidesRouteSchema = {
+  ...protectedScoreboardRouteBaseSchema,
+  summary: "Swap left/right court sides in a live scoreboard room",
+  description:
+    "Toggles sidesSwapped in the ephemeral scoreboard room and broadcasts the updated state.",
+  params: scoreboardSessionIdParamsSchema,
+  response: {
+    200: roomStateResponseSchema,
+    401: errorResponseSchema,
+    403: errorResponseSchema,
+    404: errorResponseSchema,
+    500: errorResponseSchema
+  }
+};
+
+export const switchServerRouteSchema = {
+  ...protectedScoreboardRouteBaseSchema,
+  summary: "Switch active serve side in a live scoreboard room",
+  description:
+    "Flips the set's initial server side, recomputes currentServerSide, and broadcasts the updated state.",
+  params: scoreboardSessionIdParamsSchema,
+  response: {
+    200: roomStateResponseSchema,
+    401: errorResponseSchema,
+    403: errorResponseSchema,
+    404: errorResponseSchema,
     500: errorResponseSchema
   }
 };

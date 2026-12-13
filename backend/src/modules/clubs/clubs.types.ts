@@ -88,6 +88,49 @@ export type ClubDetailResponse = z.infer<typeof clubDetailResponseSchema>;
 export type SearchClubsResponse = z.infer<typeof searchClubsResponseSchema>;
 export type OwnedClubsResponse = z.infer<typeof ownedClubsResponseSchema>;
 
+export type MyClubMembershipSummary = ClubSummary & {
+  myRole: ClubMemberRole;
+  joinedAt: Date | null;
+};
+
+export type MyClubMembershipsResponse = {
+  items: MyClubMembershipSummary[];
+};
+
+export type ProfileClubMembershipView = {
+  clubId: string;
+  clubSlug: string;
+  clubName: string;
+  clubLogoUrl: string | null;
+  city: string | null;
+  state: string | null;
+  country: string;
+  role: ClubMemberRole;
+  joinedAt: Date | null;
+  showOnProfile: boolean;
+};
+
+export type ProfileClubsResponse = {
+  username: string;
+  showClubsOnProfile: boolean;
+  canManageVisibility: boolean;
+  items: ProfileClubMembershipView[];
+};
+
+export interface ClubProfilesLookup {
+  resolveVisibleProfileOwnerByUsername(
+    username: string,
+    requester?: {
+      userId?: string | undefined;
+      role?: "USER" | "PLATFORM_ADMIN" | undefined;
+    }
+  ): Promise<{
+    userId: string;
+    username: string;
+    showClubsOnProfile?: boolean | undefined;
+  }>;
+}
+
 export type CreateClubPersistenceInput = Omit<
   CreateClubInput,
   "idempotencyKey" | "slug" | "tier"
@@ -169,4 +212,13 @@ export interface ClubsRepository {
       billingCycleKey: string;
     }
   ): Promise<void>;
+  listActiveProfileClubs(
+    userId: string
+  ): Promise<ProfileClubMembershipView[]>;
+  updateMemberProfileVisibility(
+    clubId: string,
+    userId: string,
+    showOnProfile: boolean
+  ): Promise<ClubMemberView | null>;
+  listMemberClubs(userId: string): Promise<MyClubMembershipSummary[]>;
 }

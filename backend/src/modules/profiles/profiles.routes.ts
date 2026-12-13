@@ -40,9 +40,13 @@ export const registerProfilesRoutes = async (
   );
   const profilesController = new ProfilesController(profilesService);
 
-  app.get<{ Querystring: SearchPublicProfilesQuery }>(
+  app.get<{
+    Headers: ProfileAuthenticatedHeaders;
+    Querystring: SearchPublicProfilesQuery;
+  }>(
     "/profiles",
     {
+      preHandler: app.optionalAuth,
       schema: searchProfilesRouteSchema
     },
     profilesController.searchPublicProfiles

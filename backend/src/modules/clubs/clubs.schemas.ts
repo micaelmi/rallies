@@ -140,6 +140,7 @@ export const clubMemberViewSchema = z.object({
   avatarUrl: z.string().nullable(),
   role: ClubMemberRoleEnum,
   status: ClubMemberStatusEnum,
+  showOnProfile: z.boolean().default(true),
   joinedAt: z.date().nullable(),
   createdAt: z.date(),
   updatedAt: z.date()
@@ -193,6 +194,53 @@ export const ownedClubsResponseSchema = z.object({
   items: z.array(clubDetailResponseSchema)
 });
 
+export const myClubMembershipSummarySchema = clubSummarySchema.extend({
+  myRole: ClubMemberRoleEnum,
+  joinedAt: z.date().nullable()
+});
+
+export const myClubMembershipsResponseSchema = z.object({
+  items: z.array(myClubMembershipSummarySchema)
+});
+
+export const profileClubsParamsSchema = z
+  .object({
+    username: z.string().trim().min(1).max(40)
+  })
+  .strict();
+
+export const updateMyClubVisibilityParamsSchema = z
+  .object({
+    clubId: z.string().trim().min(1).max(191)
+  })
+  .strict();
+
+export const updateMyClubVisibilityBodySchema = z
+  .object({
+    showOnProfile: z.boolean()
+  })
+  .strict();
+
+export const profileClubMembershipSchema = z.object({
+  clubId: z.string(),
+  clubSlug: z.string(),
+  clubName: z.string(),
+  clubLogoUrl: z.string().nullable(),
+  city: z.string().nullable(),
+  state: z.string().nullable(),
+  country: z.string(),
+  role: ClubMemberRoleEnum,
+  joinedAt: z.date().nullable(),
+  showOnProfile: z.boolean()
+});
+
+export const profileClubsResponseSchema = z.object({
+  username: z.string(),
+  showClubsOnProfile: z.boolean(),
+  canManageVisibility: z.boolean(),
+  items: z.array(profileClubMembershipSchema)
+});
+
 const protectedClubsRouteBaseSchema = {
   tags: ["clubs"],
   headers: clubAuthenticatedHeadersSchema,
@@ -206,6 +254,18 @@ export const listOwnedClubsRouteSchema = {
     "Returns all clubs created/owned by the authenticated user across active and inactive statuses.",
   response: {
     200: ownedClubsResponseSchema,
+    401: errorResponseSchema,
+    500: errorResponseSchema
+  }
+};
+
+export const listMyClubMembershipsRouteSchema = {
+  ...protectedClubsRouteBaseSchema,
+  summary: "List active clubs the authenticated user is a member of",
+  description:
+    "Returns active clubs where the caller holds an active OWNER, ADMIN, or MEMBER role.",
+  response: {
+    200: myClubMembershipsResponseSchema,
     401: errorResponseSchema,
     500: errorResponseSchema
   }
@@ -334,6 +394,34 @@ export const archiveClubRouteSchema = {
     400: errorResponseSchema,
     401: errorResponseSchema,
     403: errorResponseSchema,
+    404: errorResponseSchema,
+    500: errorResponseSchema
+  }
+};
+
+export const getProfileClubsRouteSchema = {
+  tags: ["clubs"],
+  headers: clubAuthenticatedHeadersSchema,
+  summary: "Get active public clubs for a player profile",
+  params: profileClubsParamsSchema,
+  response: {
+    200: profileClubsResponseSchema,
+    400: errorResponseSchema,
+    403: errorResponseSchema,
+    404: errorResponseSchema,
+    500: errorResponseSchema
+  }
+};
+
+export const updateMyClubVisibilityRouteSchema = {
+  ...protectedClubsRouteBaseSchema,
+  summary: "Show or hide a club membership on the authenticated user's profile",
+  params: updateMyClubVisibilityParamsSchema,
+  body: updateMyClubVisibilityBodySchema,
+  response: {
+    200: clubMemberViewSchema,
+    400: errorResponseSchema,
+    401: errorResponseSchema,
     404: errorResponseSchema,
     500: errorResponseSchema
   }

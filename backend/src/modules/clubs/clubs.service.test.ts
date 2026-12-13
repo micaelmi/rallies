@@ -25,6 +25,7 @@ const makeMember = (
   avatarUrl: null,
   role: "OWNER",
   status: "ACTIVE",
+  showOnProfile: true,
   joinedAt: now,
   createdAt: now,
   updatedAt: now,
@@ -82,7 +83,10 @@ const createMockClubsRepository = (): {
   updateMemberStatus: vi.fn(),
   findDueRenewalClubs: vi.fn(),
   ensureBillingCycleKey: vi.fn(),
-  markClubRenewed: vi.fn()
+  markClubRenewed: vi.fn(),
+  listActiveProfileClubs: vi.fn(),
+  updateMemberProfileVisibility: vi.fn(),
+  listMemberClubs: vi.fn()
 });
 
 const createMockWalletService = () =>
@@ -600,5 +604,98 @@ describe("ClubsService", () => {
         actionStatus: "NONE"
       })
     );
+  });
+
+  it("respects showClubsOnProfile and per-membership showOnProfile for public vs owner in listProfileClubs", async () => {
+    const repo = createMockClubsRepository();
+    const wallet = createMockWalletService();
+    const memberships = [
+      {
+        clubId: "club_1",
+        clubSlug: "pinheiros-tt",
+        clubName: "Pinheiros TT",
+        clubLogoUrl: null,
+        city: "Sao Paulo",
+        state: "SP",
+        country: "Brazil",
+        role: "MEMBER" as const,
+        joinedAt: now,
+        showOnProfile: true
+      },
+      {
+        clubId: "club_2",
+        clubSlug: "hidden-club",
+        clubName: "Hidden Club",
+        clubLogoUrl: null,
+        city: "Campinas",
+        state: "SP",
+        country: "Brazil",
+        role: "ADMIN" as const,
+        joinedAt: now,
+        showOnProfile: false
+      }
+    ];
+    repo.listActiveProfileClubs = vi.fn(async () => memberships);
+    repo.updateMemberProfileVisibility = vi.fn(async () =>
+      makeMember({ clubId: "club_2", userId: "user_1", showOnProfile: true })
+    );
+
+    const profilesLookup = {
+      resolveVisibleProfileOwnerByUsername: vi.fn(async () => ({
+        userId: "user_1",
+        username: "hugo_tt",
+        showClubsOnProfile: true
+      }))
+    };
+
+    const service = new ClubsService(repo, wallet, undefined, profilesLookup);
+
+    const publicView = await service.listProfileClubs("hugo_tt");
+    expect(publicView.canManageVisibility).toBe(false);
+    expect(publicView.items.map((c) => c.clubId)).toEqual(["club_1"]);
+
+    const ownerView = await service.listProfileClubs("hugo_tt", {
+      userId: "user_1",
+      role: "USER"
+    });
+    expect(ownerView.canManageVisibility).toBe(true);
+    expect(ownerView.items.map((c) => c.clubId)).toEqual(["club_1", "club_2"]);
+
+    profilesLookup.resolveVisibleProfileOwnerByUsername.mockResolvedValueOnce({
+      userId: "user_1",
+      username: "hugo_tt",
+      showClubsOnProfile: false
+    });
+    const hiddenAllPublic = await service.listProfileClubs("hugo_tt");
+    expect(hiddenAllPublic.showClubsOnProfile).toBe(false);
+    expect(hiddenAllPublic.items).toHaveLength(0);
+
+    const toggled = await service.updateMyProfileMembershipVisibility(
+      "club_2",
+      "user_1",
+      true
+    );
+    expect(toggled.showOnProfile).toBe(true);
+  });
+
+  it("lists active club memberships for the authenticated user", async () => {
+    const repo = createMockClubsRepository();
+    const wallet = createMockWalletService();
+    const club = makeClub({ id: "club_member_1", slug: "club-member-1", name: "Member Club" });
+    repo.listMemberClubs = vi.fn(async () => [
+      {
+        ...club,
+        myRole: "MEMBER",
+        joinedAt: new Date("2026-12-01T10:00:00.000Z")
+      }
+    ]);
+
+    const service = new ClubsService(repo, wallet);
+    const result = await service.listMemberClubs("user_1");
+
+    expect(repo.listMemberClubs).toHaveBeenCalledWith("user_1");
+    expect(result.items).toHaveLength(1);
+    expect(result.items[0]?.myRole).toBe("MEMBER");
+    expect(result.items[0]?.slug).toBe("club-member-1");
   });
 });

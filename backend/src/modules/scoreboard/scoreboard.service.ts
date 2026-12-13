@@ -121,6 +121,9 @@ export const applyPointToRoomState = (
           : null;
 
     const nextInitialServer = flipSide(room.initialServerSide);
+    const nextSidesSwapped = matchWinnerSide
+      ? Boolean(room.sidesSwapped)
+      : !room.sidesSwapped;
     const nextGameNumber = matchWinnerSide
       ? room.currentGameNumber
       : room.currentGameNumber + 1;
@@ -139,6 +142,7 @@ export const applyPointToRoomState = (
       currentServerSide: matchWinnerSide
         ? room.currentServerSide
         : nextInitialServer,
+      sidesSwapped: nextSidesSwapped,
       isDeuce: false,
       gamePointSide: null,
       matchPointSide: null,
@@ -213,6 +217,7 @@ export class ScoreboardService {
       completedGames: [],
       initialServerSide: "A",
       currentServerSide: "A",
+      sidesSwapped: false,
       isDeuce: false,
       gamePointSide: null,
       matchPointSide: null,
@@ -275,6 +280,68 @@ export class ScoreboardService {
       setFinished,
       completedSet
     };
+  }
+
+  public async switchSides(
+    sessionId: string,
+    actorId: string
+  ): Promise<EphemeralRoomState> {
+    const room = await this.roomManager.getRoomState(sessionId);
+
+    if (!room) {
+      throw new ScoreboardRoomNotFoundError(sessionId);
+    }
+
+    if (!isAuthorizedRoomActor(room, actorId)) {
+      throw new UnauthorizedScoreboardActionError({ sessionId, actorId });
+    }
+
+    if (room.status === "FINISHED" || room.matchWinnerSide !== null) {
+      return room;
+    }
+
+    const updatedRoom: EphemeralRoomState = {
+      ...room,
+      sidesSwapped: !room.sidesSwapped,
+      updatedAt: new Date().toISOString()
+    };
+
+    return this.roomManager.saveRoomState(sessionId, updatedRoom);
+  }
+
+  public async switchServer(
+    sessionId: string,
+    actorId: string
+  ): Promise<EphemeralRoomState> {
+    const room = await this.roomManager.getRoomState(sessionId);
+
+    if (!room) {
+      throw new ScoreboardRoomNotFoundError(sessionId);
+    }
+
+    if (!isAuthorizedRoomActor(room, actorId)) {
+      throw new UnauthorizedScoreboardActionError({ sessionId, actorId });
+    }
+
+    if (room.status === "FINISHED" || room.matchWinnerSide !== null) {
+      return room;
+    }
+
+    const nextInitialServer = flipSide(room.initialServerSide);
+    const nextCurrentServer = computeCurrentServer(
+      room.pointsA,
+      room.pointsB,
+      nextInitialServer
+    );
+
+    const updatedRoom: EphemeralRoomState = {
+      ...room,
+      initialServerSide: nextInitialServer,
+      currentServerSide: nextCurrentServer,
+      updatedAt: new Date().toISOString()
+    };
+
+    return this.roomManager.saveRoomState(sessionId, updatedRoom);
   }
 
   public async unlockExtendedBroadcast(

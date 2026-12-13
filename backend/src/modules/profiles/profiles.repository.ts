@@ -92,6 +92,8 @@ const ownProfileSelect = {
   playStyle: true,
   category: true,
   hasNoRating: true,
+  autoImportTournamentResults: true,
+  showClubsOnProfile: true,
   completionRewardGrantedAt: true,
   createdAt: true,
   updatedAt: true,
@@ -120,6 +122,8 @@ const publicProfileSelect = {
   playStyle: true,
   category: true,
   hasNoRating: true,
+  autoImportTournamentResults: true,
+  showClubsOnProfile: true,
   createdAt: true,
   updatedAt: true,
   user: { select: userWithCountsSelect },
@@ -193,6 +197,8 @@ const toOwnProfile = (
     playStyle: record.playStyle ?? null,
     category: record.category ?? null,
     hasNoRating: record.hasNoRating ?? false,
+    autoImportTournamentResults: record.autoImportTournamentResults ?? true,
+    showClubsOnProfile: record.showClubsOnProfile ?? true,
     ratings,
     bestResults,
     completionRewardGrantedAt: record.completionRewardGrantedAt ?? null,
@@ -226,6 +232,8 @@ const toPublicProfileWithOwner = (
   playStyle: record.playStyle ?? null,
   category: record.category ?? null,
   hasNoRating: record.hasNoRating ?? false,
+  autoImportTournamentResults: record.autoImportTournamentResults ?? true,
+  showClubsOnProfile: record.showClubsOnProfile ?? true,
   ratings: record.ratings ?? [],
   bestResults: record.bestResults ?? [],
   followersCount: record.user?._count?.followers ?? 0,
@@ -292,6 +300,12 @@ const buildProfileUpdateData = (
   if (input.playStyle !== undefined) data.playStyle = input.playStyle;
   if (input.category !== undefined) data.category = input.category;
   if (input.hasNoRating !== undefined) data.hasNoRating = input.hasNoRating;
+  if (input.autoImportTournamentResults !== undefined) {
+    data.autoImportTournamentResults = input.autoImportTournamentResults;
+  }
+  if (input.showClubsOnProfile !== undefined) {
+    data.showClubsOnProfile = input.showClubsOnProfile;
+  }
 
   return data;
 };
@@ -367,7 +381,8 @@ export class PrismaProfilesRepository implements ProfilesRepository {
   }
 
   public async searchPublicProfiles(
-    query: SearchPublicProfilesQuery
+    query: SearchPublicProfilesQuery,
+    excludeUserId?: string
   ): Promise<SearchPublicProfilesResponse> {
     const searchTerm = query.q?.trim();
     const skip = (query.page - 1) * query.limit;
@@ -375,6 +390,7 @@ export class PrismaProfilesRepository implements ProfilesRepository {
     const where: Prisma.ProfileWhereInput = {
       status: PrismaProfileStatus.ACTIVE,
       visibility: PrismaProfileVisibility.PUBLIC,
+      ...(excludeUserId ? { userId: { not: excludeUserId } } : {}),
       ...(searchTerm
         ? {
             OR: [
@@ -506,6 +522,8 @@ export class PrismaProfilesRepository implements ProfilesRepository {
             playStyle: input.playStyle ?? null,
             category: input.category ?? null,
             hasNoRating: input.hasNoRating ?? false,
+            autoImportTournamentResults: input.autoImportTournamentResults ?? true,
+            showClubsOnProfile: input.showClubsOnProfile ?? true,
             ...(ratingsCreate.length > 0
               ? { ratings: { create: ratingsCreate } }
               : {}),

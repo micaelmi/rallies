@@ -150,6 +150,11 @@ enum AnnouncementStatus {
   ARCHIVED
 }
 
+enum AnnouncementVisibility {
+  MEMBERS_ONLY
+  PUBLIC
+}
+
 enum UserRole {
   USER
   PLATFORM_ADMIN
@@ -287,8 +292,10 @@ model User {
   receivedLeaguePlayerInvites LeaguePlayerInvite[] @relation("LeaguePlayerInvitedUser")
   sentLeaguePlayerInvites     LeaguePlayerInvite[] @relation("LeaguePlayerInvitedByUser")
   createdTournaments          Tournament[]         @relation("TournamentCreator")
-  notifications               Notification[]       @relation("NotificationRecipient")
-  actedNotifications          Notification[]       @relation("NotificationActor")
+  notifications                            Notification[]           @relation("NotificationRecipient")
+  actedNotifications                       Notification[]           @relation("NotificationActor")
+  standaloneTournamentParticipations       TournamentParticipant[]  @relation("TournamentParticipantUser")
+  standaloneTournamentPartnerParticipations TournamentParticipant[] @relation("TournamentParticipantPartnerUser")
 
   @@index([fullName])
 }
@@ -323,8 +330,10 @@ model Profile {
   dominantHand              DominantHand?
   playStyle                 PlayStyle?
   category                  String?           @db.VarChar(80)
-  hasNoRating               Boolean           @default(false)
-  completionRewardGrantedAt DateTime?         @db.Timestamp(3)
+  hasNoRating                 Boolean           @default(false)
+  autoImportTournamentResults Boolean           @default(true)
+  showClubsOnProfile          Boolean           @default(true)
+  completionRewardGrantedAt   DateTime?         @db.Timestamp(3)
   createdAt                 DateTime          @default(now()) @db.Timestamp(3)
   updatedAt                 DateTime          @updatedAt @db.Timestamp(3)
 
@@ -418,9 +427,10 @@ model ClubMember {
   id        String           @id @default(cuid()) @db.VarChar(191)
   clubId    String           @db.VarChar(191)
   userId    String           @db.VarChar(191)
-  role      ClubMemberRole
-  status    ClubMemberStatus @default(ACTIVE)
-  joinedAt  DateTime?        @db.Timestamp(3)
+  role          ClubMemberRole
+  status        ClubMemberStatus @default(ACTIVE)
+  showOnProfile Boolean          @default(true)
+  joinedAt      DateTime?        @db.Timestamp(3)
   createdAt DateTime         @default(now()) @db.Timestamp(3)
   updatedAt DateTime         @updatedAt @db.Timestamp(3)
 
@@ -530,20 +540,23 @@ model EventTagAssignment {
 }
 
 model ClubAnnouncement {
-  id          String             @id @default(cuid()) @db.VarChar(191)
-  clubId      String             @db.VarChar(191)
-  createdById String             @db.VarChar(191)
-  title       String             @db.VarChar(160)
+  id          String                 @id @default(cuid()) @db.VarChar(191)
+  clubId      String                 @db.VarChar(191)
+  createdById String                 @db.VarChar(191)
+  title       String                 @db.VarChar(160)
   content     String
-  isPinned    Boolean            @default(false)
-  status      AnnouncementStatus @default(PUBLISHED)
-  createdAt   DateTime           @default(now()) @db.Timestamp(3)
-  updatedAt   DateTime           @updatedAt @db.Timestamp(3)
+  imageUrl    String?                @db.VarChar(500)
+  visibility  AnnouncementVisibility @default(MEMBERS_ONLY)
+  isPinned    Boolean                @default(false)
+  status      AnnouncementStatus     @default(PUBLISHED)
+  createdAt   DateTime               @default(now()) @db.Timestamp(3)
+  updatedAt   DateTime               @updatedAt @db.Timestamp(3)
 
   club      Club @relation(fields: [clubId], references: [id], onDelete: Cascade)
   createdBy User @relation(fields: [createdById], references: [id], onDelete: Cascade)
 
   @@index([clubId, createdAt])
+  @@index([clubId, status, isPinned, createdAt])
   @@index([createdById])
 }
 
@@ -795,6 +808,7 @@ model LeaguePlayer {
   countryCode    String?                @db.VarChar(8)
   userId         String?                @db.VarChar(191)
   linkStatus     LeaguePlayerLinkStatus @default(UNLINKED)
+  showOnProfile  Boolean                @default(true)
   createdAt      DateTime               @default(now()) @db.Timestamp(3)
   updatedAt      DateTime               @updatedAt @db.Timestamp(3)
 
@@ -912,20 +926,26 @@ model TournamentParticipant {
   partnerPlayerId           String?  @db.VarChar(191)
   guestDisplayName          String?  @db.VarChar(120)
   guestClubName             String?  @db.VarChar(120)
-  userId                    String?  @db.VarChar(191)
-  partnerGuestDisplayName   String?  @db.VarChar(120)
-  partnerGuestClubName      String?  @db.VarChar(120)
-  partnerUserId             String?  @db.VarChar(191)
+  userId                    String?                @db.VarChar(191)
+  linkStatus                LeaguePlayerLinkStatus @default(UNLINKED)
+  showOnProfile             Boolean                @default(true)
+  partnerGuestDisplayName   String?                @db.VarChar(120)
+  partnerGuestClubName      String?                @db.VarChar(120)
+  partnerUserId             String?                @db.VarChar(191)
+  partnerLinkStatus         LeaguePlayerLinkStatus @default(UNLINKED)
+  partnerShowOnProfile      Boolean                @default(true)
   seedNumber                Int?
-  groupId                   String?  @db.VarChar(191)
+  groupId                   String?                @db.VarChar(191)
   manualTiebreakOrder       Int?
   finalPlacement            Int?
-  createdAt                 DateTime @default(now()) @db.Timestamp(3)
-  updatedAt                 DateTime @updatedAt @db.Timestamp(3)
+  createdAt                 DateTime               @default(now()) @db.Timestamp(3)
+  updatedAt                 DateTime               @updatedAt @db.Timestamp(3)
 
   tournamentCategoryEntry TournamentCategoryEntry @relation(fields: [tournamentCategoryEntryId], references: [id], onDelete: Cascade)
   leaguePlayer            LeaguePlayer?           @relation("TournamentParticipantPlayer", fields: [leaguePlayerId], references: [id], onDelete: Cascade)
   partnerPlayer           LeaguePlayer?           @relation("TournamentParticipantPartner", fields: [partnerPlayerId], references: [id], onDelete: SetNull)
+  user                    User?                   @relation("TournamentParticipantUser", fields: [userId], references: [id], onDelete: SetNull)
+  partnerUser             User?                   @relation("TournamentParticipantPartnerUser", fields: [partnerUserId], references: [id], onDelete: SetNull)
   group                   TournamentGroup?        @relation(fields: [groupId], references: [id], onDelete: SetNull)
   matchesAsPlayer1        TournamentMatch[]       @relation("TournamentMatchPlayer1")
   matchesAsPlayer2        TournamentMatch[]       @relation("TournamentMatchPlayer2")
@@ -935,6 +955,8 @@ model TournamentParticipant {
   @@index([tournamentCategoryEntryId, groupId])
   @@index([leaguePlayerId])
   @@index([partnerPlayerId])
+  @@index([userId, linkStatus])
+  @@index([partnerUserId, partnerLinkStatus])
 }
 
 model TournamentMatch {

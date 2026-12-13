@@ -1,6 +1,7 @@
 import { AppError } from "../../shared/errors/app-error.js";
 import type {
   LeagueCategoryView,
+  LeaguePlayerLinkStatus,
   PointSchemeRules,
   SaveStageResultPersistenceRow,
   TournamentStageView
@@ -75,6 +76,12 @@ export type TournamentParticipantView = {
   partnerPlayerId: string | null;
   partnerDisplayName: string | null;
   partnerClubName: string | null;
+  userId?: string | null | undefined;
+  linkedUsername?: string | null | undefined;
+  linkStatus?: LeaguePlayerLinkStatus | undefined;
+  partnerUserId?: string | null | undefined;
+  partnerLinkedUsername?: string | null | undefined;
+  partnerLinkStatus?: LeaguePlayerLinkStatus | undefined;
   seedNumber: number | null;
   groupId: string | null;
   manualTiebreakOrder: number | null;

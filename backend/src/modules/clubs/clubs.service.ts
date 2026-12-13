@@ -12,11 +12,14 @@ import {
   type ClubMemberRole,
   type ClubMemberStatus,
   type ClubMemberView,
+  type ClubProfilesLookup,
   type ClubsRepository,
   type ClubTier,
   type CreateClubInput,
+  type MyClubMembershipsResponse,
   type OwnedClubsResponse,
   type ProcessRenewalsResult,
+  type ProfileClubsResponse,
   type SearchClubsFilters,
   type SearchClubsResponse,
   type UpdateClubInput,
@@ -46,7 +49,8 @@ export class ClubsService {
   public constructor(
     private readonly clubsRepository: ClubsRepository,
     private readonly walletService: WalletService,
-    private readonly notifications?: NotificationsWriter
+    private readonly notifications?: NotificationsWriter,
+    private readonly profilesLookup?: ClubProfilesLookup
   ) {}
 
   public async createClub(
@@ -98,6 +102,13 @@ export class ClubsService {
 
   public async listOwnedClubs(ownerId: string): Promise<OwnedClubsResponse> {
     const items = await this.clubsRepository.listOwnedClubs(ownerId);
+    return { items };
+  }
+
+  public async listMemberClubs(
+    userId: string
+  ): Promise<MyClubMembershipsResponse> {
+    const items = await this.clubsRepository.listMemberClubs(userId);
     return { items };
   }
 
@@ -164,7 +175,7 @@ export class ClubsService {
     // Deactivating or archiving stops billing and removes non-owner members
     if (input.status === "INACTIVE" || input.status === "ARCHIVED") {
       return this.clubsRepository.deactivateClubAndRemoveMembers(
-        clubId,
+        club.id,
         input.status,
         persistenceData
       );
@@ -200,7 +211,7 @@ export class ClubsService {
       }
     }
 
-    return this.clubsRepository.updateClub(clubId, persistenceData);
+    return this.clubsRepository.updateClub(club.id, persistenceData);
   }
 
   public async deactivateClub(
@@ -214,7 +225,7 @@ export class ClubsService {
 
     this.assertOwnerOrAdmin(club, actor);
     return this.clubsRepository.deactivateClubAndRemoveMembers(
-      clubId,
+      club.id,
       "INACTIVE"
     );
   }
@@ -230,7 +241,7 @@ export class ClubsService {
 
     this.assertOwnerOrAdmin(club, actor);
     return this.clubsRepository.deactivateClubAndRemoveMembers(
-      clubId,
+      club.id,
       "ARCHIVED"
     );
   }
@@ -253,14 +264,14 @@ export class ClubsService {
       throw new ClubNotFoundError(clubId);
     }
 
-    const existing = await this.clubsRepository.getClubMember(clubId, userId);
+    const existing = await this.clubsRepository.getClubMember(club.id, userId);
 
     if (existing?.status === "ACTIVE") {
       throw new AppError({
         code: "ALREADY_CLUB_MEMBER",
         messageKey: "errors.clubs.already_member",
         statusCode: 409,
-        details: { clubId }
+        details: { clubId: club.id }
       });
     }
 
@@ -271,7 +282,7 @@ export class ClubsService {
     this.assertHasMemberSlot(club);
 
     const requestedMember = await this.clubsRepository.upsertClubMember(
-      clubId,
+      club.id,
       userId,
       "REQUESTED",
       "MEMBER",
@@ -329,18 +340,18 @@ export class ClubsService {
       throw new ClubNotFoundError(clubId);
     }
 
-    const actor = await this.clubsRepository.getClubMember(clubId, actorUserId);
+    const actor = await this.clubsRepository.getClubMember(club.id, actorUserId);
 
     if (
       !actor ||
       actor.status !== "ACTIVE" ||
       (actor.role !== "OWNER" && actor.role !== "ADMIN")
     ) {
-      throw new UnauthorizedClubActionError({ clubId, actorUserId });
+      throw new UnauthorizedClubActionError({ clubId: club.id, actorUserId });
     }
 
     const target = await this.clubsRepository.getClubMember(
-      clubId,
+      club.id,
       targetUserId
     );
 
@@ -349,7 +360,7 @@ export class ClubsService {
         code: "CLUB_MEMBER_NOT_FOUND",
         messageKey: "errors.clubs.member_not_found",
         statusCode: 404,
-        details: { clubId, userId: targetUserId }
+        details: { clubId: club.id, userId: targetUserId }
       });
     }
 
@@ -402,7 +413,7 @@ export class ClubsService {
     const wasRequested = target.status === "REQUESTED";
 
     const updated = await this.clubsRepository.updateMemberStatus(
-      clubId,
+      club.id,
       targetUserId,
       nextStatus,
       nextRole,
@@ -440,6 +451,75 @@ export class ClubsService {
       });
     }
 
+    return updated;
+  }
+
+  public async listProfileClubs(
+    username: string,
+    requester?: {
+      userId?: string | undefined;
+      role?: "USER" | "PLATFORM_ADMIN" | undefined;
+    }
+  ): Promise<ProfileClubsResponse> {
+    if (!this.profilesLookup) {
+      throw new AppError({
+        code: "PROFILE_LOOKUP_UNAVAILABLE",
+        messageKey: "errors.profiles.profile_not_found",
+        statusCode: 500
+      });
+    }
+
+    const cleanUsername = username.trim().replace(/^@+/, "");
+    const owner = await this.profilesLookup.resolveVisibleProfileOwnerByUsername(
+      cleanUsername,
+      requester
+    );
+    const isOwnerOrAdmin =
+      requester?.role === "PLATFORM_ADMIN" ||
+      (requester?.userId !== undefined && requester.userId === owner.userId);
+    const showClubsOnProfile = owner.showClubsOnProfile ?? true;
+
+    if (!isOwnerOrAdmin && !showClubsOnProfile) {
+      return {
+        username: owner.username,
+        showClubsOnProfile: false,
+        canManageVisibility: false,
+        items: []
+      };
+    }
+
+    const memberships =
+      (await this.clubsRepository.listActiveProfileClubs?.(owner.userId)) ??
+      [];
+
+    return {
+      username: owner.username,
+      showClubsOnProfile,
+      canManageVisibility: isOwnerOrAdmin,
+      items: isOwnerOrAdmin
+        ? memberships
+        : memberships.filter((item) => item.showOnProfile)
+    };
+  }
+
+  public async updateMyProfileMembershipVisibility(
+    clubId: string,
+    userId: string,
+    showOnProfile: boolean
+  ): Promise<ClubMemberView> {
+    const updated = await this.clubsRepository.updateMemberProfileVisibility?.(
+      clubId,
+      userId,
+      showOnProfile
+    );
+    if (!updated) {
+      throw new AppError({
+        code: "CLUB_MEMBER_NOT_FOUND",
+        messageKey: "errors.clubs.member_not_found",
+        statusCode: 404,
+        details: { clubId, userId }
+      });
+    }
     return updated;
   }
 

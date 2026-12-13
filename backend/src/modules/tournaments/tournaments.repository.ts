@@ -1,4 +1,5 @@
 import {
+  LeaguePlayerLinkStatus as PrismaLeaguePlayerLinkStatus,
   LeagueVisibility as PrismaLeagueVisibility,
   type MatchFormat as PrismaMatchFormat,
   TournamentCategoryEntryStatus as PrismaTournamentCategoryEntryStatus,
@@ -31,15 +32,18 @@ import type {
 import {
   DEFAULT_POINT_SCHEME_RULES,
   type LeagueMatchFormat,
+  type LeaguePlayerLinkStatus,
   type LeagueVisibility,
   type PointSchemeRules,
   type TournamentMode,
   type TournamentStatus
 } from "../leagues/leagues.types.js";
 import type {
+  AcceptedStandaloneResultRecord,
+  CreatedStandaloneParticipantRecord,
   StandaloneBracketEntryRecord,
   StandaloneCategorySummary,
-  StandaloneParticipantInputItem,
+  StandaloneParticipantPersistenceItem,
   StandaloneTournamentDetail,
   StandaloneTournamentsRepository,
   StandaloneTournamentSummary
@@ -206,8 +210,12 @@ const entryDetailSelect = {
       partnerPlayerId: true,
       guestDisplayName: true,
       guestClubName: true,
+      userId: true,
+      linkStatus: true,
       partnerGuestDisplayName: true,
       partnerGuestClubName: true,
+      partnerUserId: true,
+      partnerLinkStatus: true,
       seedNumber: true,
       groupId: true,
       manualTiebreakOrder: true,
@@ -217,6 +225,12 @@ const entryDetailSelect = {
       },
       partnerPlayer: {
         select: { displayName: true, clubName: true }
+      },
+      user: {
+        select: { profile: { select: { username: true } } }
+      },
+      partnerUser: {
+        select: { profile: { select: { username: true } } }
       }
     }
   },
@@ -335,6 +349,12 @@ const toBracketEntry = (
         p.partnerGuestDisplayName ?? p.partnerPlayer?.displayName ?? null,
       partnerClubName:
         p.partnerGuestClubName ?? p.partnerPlayer?.clubName ?? null,
+      userId: p.userId ?? null,
+      linkedUsername: p.user?.profile?.username ?? null,
+      linkStatus: (p.linkStatus ?? "UNLINKED") as LeaguePlayerLinkStatus,
+      partnerUserId: p.partnerUserId ?? null,
+      partnerLinkedUsername: p.partnerUser?.profile?.username ?? null,
+      partnerLinkStatus: (p.partnerLinkStatus ?? "UNLINKED") as LeaguePlayerLinkStatus,
       seedNumber: p.seedNumber,
       groupId: p.groupId,
       manualTiebreakOrder: p.manualTiebreakOrder,
@@ -690,10 +710,10 @@ export class PrismaStandaloneTournamentsRepository
 
   public async replaceParticipants(
     entryId: string,
-    participants: StandaloneParticipantInputItem[]
-  ): Promise<void> {
+    participants: StandaloneParticipantPersistenceItem[]
+  ): Promise<CreatedStandaloneParticipantRecord[]> {
     try {
-      await this.prisma.$transaction(async (tx) => {
+      return await this.prisma.$transaction(async (tx) => {
         await tx.tournamentMatch.deleteMany({
           where: { tournamentCategoryEntryId: entryId }
         });
@@ -704,17 +724,40 @@ export class PrismaStandaloneTournamentsRepository
           where: { tournamentCategoryEntryId: entryId }
         });
 
-        if (participants.length > 0) {
-          await tx.tournamentParticipant.createMany({
-            data: participants.map((p) => ({
+        const created: CreatedStandaloneParticipantRecord[] = [];
+        for (const p of participants) {
+          const row = await tx.tournamentParticipant.create({
+            data: {
               tournamentCategoryEntryId: entryId,
               leaguePlayerId: null,
               guestDisplayName: p.displayName,
               guestClubName: p.clubName ?? null,
+              userId: p.userId ?? null,
+              linkStatus: p.linkStatus as PrismaLeaguePlayerLinkStatus,
               partnerGuestDisplayName: p.partnerDisplayName ?? null,
               partnerGuestClubName: p.partnerClubName ?? null,
+              partnerUserId: p.partnerUserId ?? null,
+              partnerLinkStatus: p.partnerLinkStatus as PrismaLeaguePlayerLinkStatus,
               seedNumber: p.seedNumber ?? null
-            }))
+            },
+            select: {
+              id: true,
+              guestDisplayName: true,
+              userId: true,
+              linkStatus: true,
+              partnerGuestDisplayName: true,
+              partnerUserId: true,
+              partnerLinkStatus: true
+            }
+          });
+          created.push({
+            id: row.id,
+            displayName: row.guestDisplayName ?? p.displayName,
+            userId: row.userId ?? null,
+            linkStatus: row.linkStatus as LeaguePlayerLinkStatus,
+            partnerDisplayName: row.partnerGuestDisplayName ?? null,
+            partnerUserId: row.partnerUserId ?? null,
+            partnerLinkStatus: row.partnerLinkStatus as LeaguePlayerLinkStatus
           });
         }
 
@@ -725,9 +768,11 @@ export class PrismaStandaloneTournamentsRepository
             publishedAt: null
           }
         });
+
+        return created;
       });
     } catch (error) {
-      mapPrismaError(error);
+      return mapPrismaError(error);
     }
   }
 
@@ -1078,5 +1123,203 @@ export class PrismaStandaloneTournamentsRepository
     } catch (error) {
       mapPrismaError(error);
     }
+  }
+
+  public async listAcceptedProfileResults(
+    userId: string
+  ): Promise<AcceptedStandaloneResultRecord[]> {
+    const rows = await this.prisma.tournamentParticipant.findMany({
+      where: {
+        tournamentCategoryEntry: {
+          tournament: {
+            leagueId: null,
+            status: { not: PrismaTournamentStatus.CANCELLED }
+          }
+        },
+        OR: [
+          {
+            userId,
+            linkStatus: PrismaLeaguePlayerLinkStatus.ACCEPTED
+          },
+          {
+            partnerUserId: userId,
+            partnerLinkStatus: PrismaLeaguePlayerLinkStatus.ACCEPTED
+          }
+        ]
+      },
+      orderBy: [
+        { tournamentCategoryEntry: { tournament: { startsAt: "desc" } } },
+        { createdAt: "desc" }
+      ],
+      select: {
+        id: true,
+        guestDisplayName: true,
+        userId: true,
+        showOnProfile: true,
+        partnerGuestDisplayName: true,
+        partnerUserId: true,
+        partnerShowOnProfile: true,
+        finalPlacement: true,
+        tournamentCategoryEntry: {
+          select: {
+            id: true,
+            customCategoryName: true,
+            customCategoryCode: true,
+            matchFormat: true,
+            engineStatus: true,
+            tournament: {
+              select: {
+                id: true,
+                name: true,
+                location: true,
+                startsAt: true,
+                status: true,
+                visibility: true,
+                createdById: true
+              }
+            }
+          }
+        }
+      }
+    });
+
+    return rows.map((row) => {
+      const isPrimary = row.userId === userId;
+      const primaryName = row.guestDisplayName ?? "Player";
+      const partnerName = row.partnerGuestDisplayName ?? null;
+
+      return {
+        participantId: row.id,
+        tournamentId: row.tournamentCategoryEntry.tournament.id,
+        tournamentName: row.tournamentCategoryEntry.tournament.name,
+        location: row.tournamentCategoryEntry.tournament.location ?? null,
+        startsAt: row.tournamentCategoryEntry.tournament.startsAt,
+        tournamentStatus: row.tournamentCategoryEntry.tournament
+          .status as TournamentStatus,
+        tournamentVisibility: row.tournamentCategoryEntry.tournament
+          .visibility as LeagueVisibility,
+        tournamentCreatedById:
+          row.tournamentCategoryEntry.tournament.createdById,
+        categoryId: row.tournamentCategoryEntry.id,
+        categoryName:
+          row.tournamentCategoryEntry.customCategoryName ?? "Category",
+        categoryCode: row.tournamentCategoryEntry.customCategoryCode ?? "OPEN",
+        matchFormat: row.tournamentCategoryEntry
+          .matchFormat as LeagueMatchFormat,
+        playerDisplayName: isPrimary ? primaryName : (partnerName ?? primaryName),
+        partnerDisplayName: isPrimary ? partnerName : primaryName,
+        finalPlacement: row.finalPlacement ?? null,
+        engineStatus: row.tournamentCategoryEntry
+          .engineStatus as TournamentEngineStatus,
+        showOnProfile: isPrimary ? row.showOnProfile : row.partnerShowOnProfile
+      };
+    });
+  }
+
+  public async updateParticipantProfileVisibility(
+    participantId: string,
+    userId: string,
+    showOnProfile: boolean
+  ): Promise<{ participantId: string; showOnProfile: boolean } | null> {
+    const existing = await this.prisma.tournamentParticipant.findFirst({
+      where: {
+        id: participantId,
+        tournamentCategoryEntry: {
+          tournament: { leagueId: null }
+        },
+        OR: [
+          { userId, linkStatus: PrismaLeaguePlayerLinkStatus.ACCEPTED },
+          {
+            partnerUserId: userId,
+            partnerLinkStatus: PrismaLeaguePlayerLinkStatus.ACCEPTED
+          }
+        ]
+      },
+      select: {
+        id: true,
+        userId: true,
+        partnerUserId: true
+      }
+    });
+
+    if (!existing) {
+      return null;
+    }
+
+    const isPrimary = existing.userId === userId;
+    await this.prisma.tournamentParticipant.update({
+      where: { id: existing.id },
+      data: isPrimary ? { showOnProfile } : { partnerShowOnProfile: showOnProfile }
+    });
+
+    return {
+      participantId: existing.id,
+      showOnProfile
+    };
+  }
+
+  public async respondToParticipantLinkInvite(
+    participantId: string,
+    userId: string,
+    action: "ACCEPT" | "DECLINE"
+  ): Promise<{
+    participantId: string;
+    role: "PRIMARY" | "PARTNER";
+    linkStatus: LeaguePlayerLinkStatus;
+  } | null> {
+    const existing = await this.prisma.tournamentParticipant.findFirst({
+      where: {
+        id: participantId,
+        tournamentCategoryEntry: {
+          tournament: { leagueId: null }
+        },
+        OR: [{ userId }, { partnerUserId: userId }]
+      },
+      select: {
+        id: true,
+        userId: true,
+        linkStatus: true,
+        partnerUserId: true,
+        partnerLinkStatus: true
+      }
+    });
+
+    if (!existing) {
+      return null;
+    }
+
+    const role: "PRIMARY" | "PARTNER" =
+      existing.userId === userId ? "PRIMARY" : "PARTNER";
+    const currentStatus =
+      role === "PRIMARY" ? existing.linkStatus : existing.partnerLinkStatus;
+
+    if (currentStatus !== PrismaLeaguePlayerLinkStatus.PENDING) {
+      throw new Error("INVITE_ALREADY_RESPONDED");
+    }
+
+    const nextStatus =
+      action === "ACCEPT"
+        ? PrismaLeaguePlayerLinkStatus.ACCEPTED
+        : PrismaLeaguePlayerLinkStatus.DECLINED;
+
+    await this.prisma.tournamentParticipant.update({
+      where: { id: existing.id },
+      data:
+        role === "PRIMARY"
+          ? {
+              linkStatus: nextStatus,
+              ...(action === "ACCEPT" ? { showOnProfile: true } : {})
+            }
+          : {
+              partnerLinkStatus: nextStatus,
+              ...(action === "ACCEPT" ? { partnerShowOnProfile: true } : {})
+            }
+    });
+
+    return {
+      participantId: existing.id,
+      role,
+      linkStatus: nextStatus as LeaguePlayerLinkStatus
+    };
   }
 }

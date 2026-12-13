@@ -235,4 +235,62 @@ describe("ScoreboardService & ITTF Table Tennis Rules", () => {
     expect(repo.saveMatchHistory).toHaveBeenCalledTimes(1);
     await expect(roomManager.getRoomState(room.sessionId)).resolves.toBeNull();
   });
+
+  it("auto-swaps sides each set and supports manual switchSides and switchServer", async () => {
+    const roomManager = new InMemoryRoomManager();
+    const repo = createMockScoreboardRepo();
+    const wallet = createMockWalletService();
+    const service = new ScoreboardService(roomManager, repo, wallet);
+
+    const room = await service.createSession("owner_1", {
+      matchFormat: "SINGLES",
+      playerAIds: ["owner_1"],
+      playerBIds: ["player_2"],
+      bestOf: 5,
+      isPrivate: true
+    });
+    expect(room.sidesSwapped).toBe(false);
+    expect(room.initialServerSide).toBe("A");
+    expect(room.currentServerSide).toBe("A");
+
+    // Manual switchSides & switchServer before playing
+    const swappedManual = await service.switchSides(room.sessionId, "owner_1");
+    expect(swappedManual.sidesSwapped).toBe(true);
+
+    const switchedServe = await service.switchServer(room.sessionId, "owner_1");
+    expect(switchedServe.initialServerSide).toBe("B");
+    expect(switchedServe.currentServerSide).toBe("B");
+
+    // Unauthorized actor gets 403
+    await expect(
+      service.switchSides(room.sessionId, "intruder_9")
+    ).rejects.toBeInstanceOf(UnauthorizedScoreboardActionError);
+    await expect(
+      service.switchServer(room.sessionId, "intruder_9")
+    ).rejects.toBeInstanceOf(UnauthorizedScoreboardActionError);
+
+    // Score 4-3 mid-set: total=7 -> block 3 -> opposite of initialServerSide ("B") = "A"
+    for (let i = 0; i < 4; i++) {
+      await service.handlePointScored(room.sessionId, "A", 1, "owner_1");
+    }
+    for (let i = 0; i < 3; i++) {
+      await service.handlePointScored(room.sessionId, "B", 1, "owner_1");
+    }
+    const midSet = await roomManager.getRoomState(room.sessionId);
+    expect(midSet?.currentServerSide).toBe("A");
+
+    const switchedMidSet = await service.switchServer(room.sessionId, "owner_1");
+    expect(switchedMidSet.initialServerSide).toBe("A");
+    expect(switchedMidSet.currentServerSide).toBe("B");
+
+    // Finish Set 1 (A goes 4 -> 11, B at 3): Set 2 flips sidesSwapped (true -> false) and initialServerSide (A -> B)
+    for (let i = 0; i < 7; i++) {
+      await service.handlePointScored(room.sessionId, "A", 1, "owner_1");
+    }
+    const set2Room = await roomManager.getRoomState(room.sessionId);
+    expect(set2Room?.currentGameNumber).toBe(2);
+    expect(set2Room?.sidesSwapped).toBe(false);
+    expect(set2Room?.initialServerSide).toBe("B");
+    expect(set2Room?.currentServerSide).toBe("B");
+  });
 });

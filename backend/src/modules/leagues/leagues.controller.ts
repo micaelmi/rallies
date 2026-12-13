@@ -21,6 +21,7 @@ import type {
   standingsQuerySchema,
   updateCategoryBodySchema,
   updateLeagueBodySchema,
+  updateLeagueProfileLinkVisibilityBodySchema,
   updatePlayerBodySchema,
   updatePointSchemeBodySchema,
   updateSeasonBodySchema,
@@ -564,5 +565,21 @@ export class LeaguesController {
       getRequester(request)
     );
     return reply.status(200).send(result);
+  };
+
+  public updateMyProfileLinkVisibility = async (
+    request: FastifyRequest<{
+      Params: { leaguePlayerId: string };
+      Body: z.infer<typeof updateLeagueProfileLinkVisibilityBodySchema>;
+    }>,
+    reply: FastifyReply
+  ) => {
+    getAuthenticatedUserId(request);
+    const updated = await this.leaguesService.updateMyProfileLinkVisibility(
+      request.params.leaguePlayerId,
+      getRequester(request),
+      request.body.showOnProfile
+    );
+    return reply.status(200).send(updated);
   };
 }

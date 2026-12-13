@@ -41,6 +41,7 @@ export interface LeagueProfilesLookup {
     username: string;
     fullName: string | null;
     avatarUrl: string | null;
+    autoImportTournamentResults?: boolean | undefined;
   } | null>;
   resolveVisibleProfileOwnerByUsername(
     username: string,
@@ -153,6 +154,7 @@ export type LeaguePlayerView = {
   linkedFullName: string | null;
   linkedAvatarUrl: string | null;
   pendingInviteId: string | null;
+  showOnProfile?: boolean | undefined;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -210,10 +212,12 @@ export type ProfileLeagueStandingCardView = {
   stagesAttended: number;
   partnerNames: string[];
   recentPodiums: ProfileLeaguePodiumView[];
+  showOnProfile: boolean;
 };
 
 export type ProfileLeagueRankingsResponse = {
   username: string;
+  canManageVisibility: boolean;
   items: ProfileLeagueStandingCardView[];
 };
 
@@ -707,8 +711,14 @@ export interface LeaguesRepository {
     leaguePlayerId: string;
     invitedUserId: string;
     invitedByUserId: string;
+    autoAccept?: boolean | undefined;
   }): Promise<{ player: LeaguePlayerView; invite: LeaguePlayerInviteView }>;
   findPendingInviteIdsByPlayerId?(leaguePlayerId: string): Promise<string[]>;
+  updateLinkedPlayerProfileVisibility?(
+    leaguePlayerId: string,
+    userId: string,
+    showOnProfile: boolean
+  ): Promise<LeaguePlayerView | null>;
   unlinkPlayer(
     leagueId: string,
     playerId: string

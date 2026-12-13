@@ -1619,6 +1619,28 @@ describe("Profiles routes integration", () => {
         followersCount: 0,
         followingCount: 0
       });
+
+      // user_1 updates autoImportTournamentResults and showClubsOnProfile on /profiles/me without leaking publicly
+      const prefRes = await app.inject({
+        method: "PUT",
+        url: "/api/v1/profiles/me",
+        headers: { authorization: "Bearer token_user_1" },
+        payload: {
+          autoImportTournamentResults: false,
+          showClubsOnProfile: false
+        }
+      });
+      expect(prefRes.statusCode).toBe(200);
+      expect(prefRes.json().autoImportTournamentResults).toBe(false);
+      expect(prefRes.json().showClubsOnProfile).toBe(false);
+
+      const publicCheck = await app.inject({
+        method: "GET",
+        url: "/api/v1/profiles/hugo_tt"
+      });
+      expect(publicCheck.statusCode).toBe(200);
+      expect(publicCheck.json()).not.toHaveProperty("autoImportTournamentResults");
+      expect(publicCheck.json()).not.toHaveProperty("showClubsOnProfile");
     });
   });
 });

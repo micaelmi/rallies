@@ -98,6 +98,8 @@ export type OwnProfile = {
   playStyle: PlayStyle | null;
   category: string | null;
   hasNoRating: boolean;
+  autoImportTournamentResults: boolean;
+  showClubsOnProfile: boolean;
   ratings: ProfileRatingRecord[];
   bestResults: ProfileResultRecord[];
   completionRewardGrantedAt: Date | null;
@@ -135,6 +137,8 @@ export type PublicProfile = {
 
 export type PublicProfileWithOwner = Omit<PublicProfile, "isFollowing"> & {
   userId: string;
+  autoImportTournamentResults?: boolean | undefined;
+  showClubsOnProfile?: boolean | undefined;
 };
 
 export type FollowListItem = {
@@ -216,6 +220,8 @@ export type CreateProfileRepositoryInput = {
   playStyle?: PlayStyle | null | undefined;
   category?: string | null | undefined;
   hasNoRating?: boolean | undefined;
+  autoImportTournamentResults?: boolean | undefined;
+  showClubsOnProfile?: boolean | undefined;
   ratings?: ProfileRatingInput[] | undefined;
   bestResults?: ProfileResultInput[] | undefined;
 };
@@ -236,6 +242,8 @@ export type UpdateProfileRepositoryInput = {
   playStyle?: PlayStyle | null | undefined;
   category?: string | null | undefined;
   hasNoRating?: boolean | undefined;
+  autoImportTournamentResults?: boolean | undefined;
+  showClubsOnProfile?: boolean | undefined;
   ratings?: ProfileRatingInput[] | undefined;
   bestResults?: ProfileResultInput[] | undefined;
 };
@@ -248,7 +256,8 @@ export interface ProfilesRepository {
     username: string
   ): Promise<PublicProfileWithOwner | null>;
   searchPublicProfiles(
-    query: SearchPublicProfilesQuery
+    query: SearchPublicProfilesQuery,
+    excludeUserId?: string
   ): Promise<SearchPublicProfilesResponse>;
   isUsernameTaken(
     username: string

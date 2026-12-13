@@ -1,6 +1,7 @@
 import { AppError } from "../../shared/errors/app-error.js";
 import type {
   LeagueMatchFormat,
+  LeaguePlayerLinkStatus,
   LeagueVisibility,
   PointSchemeRules,
   TournamentMode,
@@ -102,10 +103,95 @@ export type StandaloneBracketResponse = {
 export type StandaloneParticipantInputItem = {
   displayName: string;
   clubName?: string | null | undefined;
+  username?: string | null | undefined;
   partnerDisplayName?: string | null | undefined;
   partnerClubName?: string | null | undefined;
+  partnerUsername?: string | null | undefined;
   seedNumber?: number | null | undefined;
 };
+
+export type StandaloneParticipantPersistenceItem = {
+  displayName: string;
+  clubName: string | null;
+  userId: string | null;
+  linkStatus: LeaguePlayerLinkStatus;
+  partnerDisplayName: string | null;
+  partnerClubName: string | null;
+  partnerUserId: string | null;
+  partnerLinkStatus: LeaguePlayerLinkStatus;
+  seedNumber: number | null;
+};
+
+export type CreatedStandaloneParticipantRecord = {
+  id: string;
+  displayName: string;
+  userId: string | null;
+  linkStatus: LeaguePlayerLinkStatus;
+  partnerDisplayName: string | null;
+  partnerUserId: string | null;
+  partnerLinkStatus: LeaguePlayerLinkStatus;
+};
+
+export type ProfileStandaloneTournamentResultView = {
+  participantId: string;
+  tournamentId: string;
+  tournamentName: string;
+  location: string | null;
+  startsAt: Date;
+  tournamentStatus: TournamentStatus;
+  categoryId: string;
+  categoryName: string;
+  categoryCode: string;
+  matchFormat: LeagueMatchFormat;
+  playerDisplayName: string;
+  partnerDisplayName: string | null;
+  finalPlacement: number | null;
+  engineStatus: TournamentEngineStatus;
+  showOnProfile: boolean;
+};
+
+export type ProfileStandaloneTournamentResultsResponse = {
+  username: string;
+  canManageVisibility: boolean;
+  items: ProfileStandaloneTournamentResultView[];
+};
+
+export type AcceptedStandaloneResultRecord = {
+  participantId: string;
+  tournamentId: string;
+  tournamentName: string;
+  location: string | null;
+  startsAt: Date;
+  tournamentStatus: TournamentStatus;
+  tournamentVisibility: LeagueVisibility;
+  tournamentCreatedById: string;
+  categoryId: string;
+  categoryName: string;
+  categoryCode: string;
+  matchFormat: LeagueMatchFormat;
+  playerDisplayName: string;
+  partnerDisplayName: string | null;
+  finalPlacement: number | null;
+  engineStatus: TournamentEngineStatus;
+  showOnProfile: boolean;
+};
+
+export interface TournamentProfilesLookup {
+  resolveProfileIdentityByUsername(username: string): Promise<{
+    userId: string;
+    username: string;
+    fullName: string | null;
+    avatarUrl: string | null;
+    autoImportTournamentResults?: boolean | undefined;
+  } | null>;
+  resolveVisibleProfileOwnerByUsername(
+    username: string,
+    requester?: TournamentRequester
+  ): Promise<{
+    userId: string;
+    username: string;
+  }>;
+}
 
 export interface StandaloneTournamentsRepository {
   searchPublic(filters: {
@@ -181,8 +267,25 @@ export interface StandaloneTournamentsRepository {
   ): Promise<void>;
   replaceParticipants(
     entryId: string,
-    participants: StandaloneParticipantInputItem[]
-  ): Promise<void>;
+    participants: StandaloneParticipantPersistenceItem[]
+  ): Promise<CreatedStandaloneParticipantRecord[]>;
+  listAcceptedProfileResults?(
+    userId: string
+  ): Promise<AcceptedStandaloneResultRecord[]>;
+  updateParticipantProfileVisibility?(
+    participantId: string,
+    userId: string,
+    showOnProfile: boolean
+  ): Promise<{ participantId: string; showOnProfile: boolean } | null>;
+  respondToParticipantLinkInvite?(
+    participantId: string,
+    userId: string,
+    action: "ACCEPT" | "DECLINE"
+  ): Promise<{
+    participantId: string;
+    role: "PRIMARY" | "PARTNER";
+    linkStatus: LeaguePlayerLinkStatus;
+  } | null>;
   saveGeneratedDraw(params: {
     entryId: string;
     engineStatus: TournamentEngineStatus;

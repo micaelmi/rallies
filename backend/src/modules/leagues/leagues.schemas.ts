@@ -407,6 +407,7 @@ export const leaguePlayerSchema = z.object({
   linkedFullName: z.string().nullable(),
   linkedAvatarUrl: z.string().nullable(),
   pendingInviteId: z.string().nullable(),
+  showOnProfile: z.boolean().default(true),
   createdAt: z.date(),
   updatedAt: z.date()
 });
@@ -463,13 +464,27 @@ export const profileLeagueStandingCardSchema = z.object({
   totalPoints: z.number().int(),
   stagesAttended: z.number().int(),
   partnerNames: z.array(z.string()),
-  recentPodiums: z.array(profileLeaguePodiumSchema)
+  recentPodiums: z.array(profileLeaguePodiumSchema),
+  showOnProfile: z.boolean()
 });
 
 export const profileLeagueRankingsResponseSchema = z.object({
   username: z.string(),
+  canManageVisibility: z.boolean(),
   items: z.array(profileLeagueStandingCardSchema)
 });
+
+export const updateLeagueProfileLinkVisibilityParamsSchema = z
+  .object({
+    leaguePlayerId: z.string().trim().min(1)
+  })
+  .strict();
+
+export const updateLeagueProfileLinkVisibilityBodySchema = z
+  .object({
+    showOnProfile: z.boolean()
+  })
+  .strict();
 
 export const leaguePlayerWithHintsSchema = leaguePlayerSchema.extend({
   potentialDuplicates: z.array(
@@ -1132,5 +1147,18 @@ export const getProfileLeagueRankingsRouteSchema = {
     403: errorResponseSchema,
     404: errorResponseSchema,
     500: errorResponseSchema
+  }
+};
+
+export const updateLeagueProfileLinkVisibilityRouteSchema = {
+  tags: ["leagues"],
+  summary: "Show or hide a linked league entry on the authenticated user's public profile",
+  security: [{ bearerAuth: [] }],
+  headers: leagueAuthenticatedHeadersSchema,
+  params: updateLeagueProfileLinkVisibilityParamsSchema,
+  body: updateLeagueProfileLinkVisibilityBodySchema,
+  response: {
+    200: leaguePlayerSchema,
+    ...standardErrorResponses
   }
 };

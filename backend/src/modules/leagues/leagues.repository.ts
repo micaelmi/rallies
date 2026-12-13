@@ -171,6 +171,7 @@ const playerSelect = {
   countryCode: true,
   userId: true,
   linkStatus: true,
+  showOnProfile: true,
   createdAt: true,
   updatedAt: true,
   user: {
@@ -428,6 +429,7 @@ const toPlayerView = (
   linkedFullName: resolveUserFullName(record.user),
   linkedAvatarUrl: record.user?.avatarUrl ?? null,
   pendingInviteId: record.invites?.[0]?.id ?? null,
+  showOnProfile: record.showOnProfile ?? true,
   createdAt: record.createdAt,
   updatedAt: record.updatedAt
 });
@@ -1666,6 +1668,7 @@ export class PrismaLeaguesRepository implements LeaguesRepository {
     leaguePlayerId: string;
     invitedUserId: string;
     invitedByUserId: string;
+    autoAccept?: boolean | undefined;
   }): Promise<{ player: LeaguePlayerView; invite: LeaguePlayerInviteView }> {
     return this.prisma.$transaction(async (tx) => {
       await tx.leaguePlayerInvite.updateMany({
@@ -1678,11 +1681,17 @@ export class PrismaLeaguesRepository implements LeaguesRepository {
         }
       });
 
+      const autoAccept = Boolean(params.autoAccept);
+      const now = new Date();
+
       await tx.leaguePlayer.update({
         where: { id: params.leaguePlayerId },
         data: {
           userId: params.invitedUserId,
-          linkStatus: PrismaLeaguePlayerLinkStatus.PENDING
+          linkStatus: autoAccept
+            ? PrismaLeaguePlayerLinkStatus.ACCEPTED
+            : PrismaLeaguePlayerLinkStatus.PENDING,
+          ...(autoAccept ? { showOnProfile: true } : {})
         }
       });
 
@@ -1691,7 +1700,10 @@ export class PrismaLeaguesRepository implements LeaguesRepository {
           leaguePlayerId: params.leaguePlayerId,
           invitedUserId: params.invitedUserId,
           invitedByUserId: params.invitedByUserId,
-          status: PrismaLeaguePlayerInviteStatus.PENDING
+          status: autoAccept
+            ? PrismaLeaguePlayerInviteStatus.ACCEPTED
+            : PrismaLeaguePlayerInviteStatus.PENDING,
+          ...(autoAccept ? { respondedAt: now } : {})
         },
         select: inviteSelect
       });
@@ -1706,6 +1718,32 @@ export class PrismaLeaguesRepository implements LeaguesRepository {
         invite: toInviteView(invite)
       };
     });
+  }
+
+  public async updateLinkedPlayerProfileVisibility(
+    leaguePlayerId: string,
+    userId: string,
+    showOnProfile: boolean
+  ): Promise<LeaguePlayerView | null> {
+    const existing = await this.prisma.leaguePlayer.findFirst({
+      where: {
+        id: leaguePlayerId,
+        userId,
+        linkStatus: PrismaLeaguePlayerLinkStatus.ACCEPTED
+      },
+      select: { id: true }
+    });
+    if (!existing) {
+      return null;
+    }
+
+    const updated = await this.prisma.leaguePlayer.update({
+      where: { id: existing.id },
+      data: { showOnProfile },
+      select: playerSelect
+    });
+
+    return toPlayerView(updated);
   }
 
   public async findPendingInviteIdsByPlayerId(

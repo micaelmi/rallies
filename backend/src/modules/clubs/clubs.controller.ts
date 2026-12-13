@@ -30,6 +30,15 @@ type UpdateClubMemberRequest = FastifyRequest<{
   Body: UpdateClubMemberInput;
 }>;
 
+type ProfileClubsRequest = FastifyRequest<{
+  Params: { username: string };
+}>;
+
+type UpdateClubVisibilityRequest = FastifyRequest<{
+  Params: { clubId: string };
+  Body: { showOnProfile: boolean };
+}>;
+
 const getAuthenticatedUserId = (request: FastifyRequest): string => {
   const userId = request.authUser?.userId;
 
@@ -60,6 +69,16 @@ export class ClubsController {
     reply: FastifyReply
   ) => {
     const result = await this.clubsService.listOwnedClubs(
+      getAuthenticatedUserId(request)
+    );
+    return reply.status(200).send(result);
+  };
+
+  public listMemberClubs = async (
+    request: FastifyRequest,
+    reply: FastifyReply
+  ) => {
+    const result = await this.clubsService.listMemberClubs(
       getAuthenticatedUserId(request)
     );
     return reply.status(200).send(result);
@@ -151,6 +170,32 @@ export class ClubsController {
       getAuthenticatedUserId(request)
     );
 
+    return reply.status(200).send(result);
+  };
+
+  public listProfileClubs = async (
+    request: ProfileClubsRequest,
+    reply: FastifyReply
+  ) => {
+    const result = await this.clubsService.listProfileClubs(
+      request.params.username,
+      {
+        userId: request.authUser?.userId,
+        role: request.authUser?.role
+      }
+    );
+    return reply.status(200).send(result);
+  };
+
+  public updateMyClubVisibility = async (
+    request: UpdateClubVisibilityRequest,
+    reply: FastifyReply
+  ) => {
+    const result = await this.clubsService.updateMyProfileMembershipVisibility(
+      request.params.clubId,
+      getAuthenticatedUserId(request),
+      request.body.showOnProfile
+    );
     return reply.status(200).send(result);
   };
 }

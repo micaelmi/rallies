@@ -11,7 +11,9 @@ import {
   finishScoreboardSessionRouteSchema,
   getScoreboardSessionRouteSchema,
   matchHistoryRouteSchema,
-  recordPointRouteSchema
+  recordPointRouteSchema,
+  switchServerRouteSchema,
+  switchSidesRouteSchema
 } from "./scoreboard.schemas.js";
 import { ScoreboardService } from "./scoreboard.service.js";
 
@@ -82,6 +84,22 @@ export const registerScoreboardRoutes = async (
         schema: broadcastUnlockRouteSchema
       },
       controller.unlockBroadcast
+    );
+
+    protectedApp.post(
+      "/sessions/:id/switch-sides",
+      {
+        schema: switchSidesRouteSchema
+      },
+      controller.switchSides
+    );
+
+    protectedApp.post(
+      "/sessions/:id/switch-server",
+      {
+        schema: switchServerRouteSchema
+      },
+      controller.switchServer
     );
 
     protectedApp.post(

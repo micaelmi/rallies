@@ -193,6 +193,7 @@ const createInMemoryLeaguesPrisma = () => {
     countryCode: string | null;
     userId: string | null;
     linkStatus: LeaguePlayerLinkStatus;
+    showOnProfile: boolean;
     createdAt: Date;
     updatedAt: Date;
   };
@@ -273,6 +274,8 @@ const createInMemoryLeaguesPrisma = () => {
       playStyle: null,
       category: null,
       hasNoRating: true,
+      autoImportTournamentResults: userId === "user_owner",
+      showClubsOnProfile: true,
       completionRewardGrantedAt: null,
       createdAt: new Date(),
       updatedAt: new Date(),
@@ -299,6 +302,7 @@ const createInMemoryLeaguesPrisma = () => {
 
     return {
       ...p,
+      showOnProfile: p.showOnProfile ?? true,
       user: u
         ? {
             firstName: u.firstName,
@@ -745,13 +749,13 @@ const createInMemoryLeaguesPrisma = () => {
       }: {
         where: {
           id?: string | { not: string };
-          leagueId: string;
+          leagueId?: string;
           userId?: string;
           linkStatus?: LeaguePlayerLinkStatus;
         };
       }) => {
         const found = players.find((p) => {
-          if (p.leagueId !== where.leagueId) return false;
+          if (where.leagueId !== undefined && p.leagueId !== where.leagueId) return false;
           if (typeof where.id === "string" && p.id !== where.id) return false;
           if (
             typeof where.id === "object" &&
@@ -790,6 +794,7 @@ const createInMemoryLeaguesPrisma = () => {
           ...data,
           userId: null,
           linkStatus: "UNLINKED",
+          showOnProfile: true,
           createdAt: now,
           updatedAt: now
         };
@@ -1570,6 +1575,50 @@ describe("Leagues API routes", () => {
     });
     expect(selfRankings.statusCode).toBe(200);
     expect(selfRankings.json().items).toHaveLength(2);
+    expect(selfRankings.json().canManageVisibility).toBe(true);
+
+    // 7b. Owner hides pPubMain on their profile -> hidden for anonymous, still visible for owner
+    const hideLeagueRes = await app.inject({
+      method: "PATCH",
+      url: `/api/v1/leagues/profiles/me/links/${pPubMain.id}`,
+      headers: { authorization: "Bearer token-other" },
+      payload: { showOnProfile: false }
+    });
+    expect(hideLeagueRes.statusCode).toBe(200);
+    expect(hideLeagueRes.json().showOnProfile).toBe(false);
+
+    const anonAfterHide = await app.inject({
+      method: "GET",
+      url: "/api/v1/leagues/profiles/other_user/rankings"
+    });
+    expect(anonAfterHide.statusCode).toBe(200);
+    expect(anonAfterHide.json().items).toHaveLength(0);
+
+    const selfAfterHide = await app.inject({
+      method: "GET",
+      url: "/api/v1/leagues/profiles/other_user/rankings",
+      headers: { authorization: "Bearer token-other" }
+    });
+    expect(selfAfterHide.json().items).toHaveLength(2);
+    expect(selfAfterHide.json().items.find((i: { leaguePlayerId: string }) => i.leaguePlayerId === pPubMain.id)?.showOnProfile).toBe(false);
+
+    await app.inject({
+      method: "PATCH",
+      url: `/api/v1/leagues/profiles/me/links/${pPubMain.id}`,
+      headers: { authorization: "Bearer token-other" },
+      payload: { showOnProfile: true }
+    });
+
+    // 7c. Self-linking owner's own profile auto-accepts immediately
+    const pOwnerSelf = (
+      await app.inject({
+        method: "POST",
+        url: `/api/v1/leagues/${pubLeague.id}/players`,
+        headers: { authorization: "Bearer token-owner" },
+        payload: { displayName: "Rafael Self", username: "@rafael_owner" }
+      })
+    ).json();
+    expect(pOwnerSelf.linkStatus).toBe("ACCEPTED");
 
     // 8. Unlink pPubMain -> UNLINKED, then invite pPubDup & Decline -> DECLINED keeping standings
     const unlinkRes = await app.inject({

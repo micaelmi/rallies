@@ -25,6 +25,7 @@ import type {
 import {
   DEFAULT_POINT_SCHEME_RULES,
   type LeagueMatchFormat,
+  type LeaguePlayerLinkStatus,
   type LeagueVisibility,
   type PointSchemeRules,
   type TournamentCategoryEntryStatus,
@@ -55,7 +56,11 @@ const createInMemoryStandalonePrisma = () => {
         email: "owner@example.com",
         role: "USER" as const,
         firstName: "Rafael",
-        lastName: "Mendes"
+        lastName: "Mendes",
+        fullName: "Rafael Mendes",
+        avatarUrl: null,
+        username: "rafael_owner",
+        autoImportTournamentResults: true
       }
     ],
     [
@@ -66,7 +71,11 @@ const createInMemoryStandalonePrisma = () => {
         email: "other@example.com",
         role: "USER" as const,
         firstName: "Lucas",
-        lastName: "Sato"
+        lastName: "Sato",
+        fullName: "Lucas Sato",
+        avatarUrl: null,
+        username: "lucas_other",
+        autoImportTournamentResults: false
       }
     ]
   ]);
@@ -178,8 +187,14 @@ const createInMemoryStandalonePrisma = () => {
     partnerPlayerId: string | null;
     guestDisplayName: string | null;
     guestClubName: string | null;
+    userId: string | null;
+    linkStatus: LeaguePlayerLinkStatus;
+    showOnProfile: boolean;
     partnerGuestDisplayName: string | null;
     partnerGuestClubName: string | null;
+    partnerUserId: string | null;
+    partnerLinkStatus: LeaguePlayerLinkStatus;
+    partnerShowOnProfile: boolean;
     seedNumber: number | null;
     groupId: string | null;
     manualTiebreakOrder: number | null;
@@ -258,11 +273,17 @@ const createInMemoryStandalonePrisma = () => {
       .sort((a, b) => a.displayOrder - b.displayOrder),
     participants: participants
       .filter((p) => p.tournamentCategoryEntryId === e.id)
-      .map((p) => ({
-        ...p,
-        leaguePlayer: null,
-        partnerPlayer: null
-      })),
+      .map((p) => {
+        const u = p.userId ? users.get(p.userId) ?? null : null;
+        const pu = p.partnerUserId ? users.get(p.partnerUserId) ?? null : null;
+        return {
+          ...p,
+          leaguePlayer: null,
+          partnerPlayer: null,
+          user: u ? { profile: { username: u.username } } : null,
+          partnerUser: pu ? { profile: { username: pu.username } } : null
+        };
+      }),
     matches: matches
       .filter((m) => m.tournamentCategoryEntryId === e.id)
       .sort((a, b) => a.roundNumber - b.roundNumber || a.matchOrder - b.matchOrder)
@@ -306,6 +327,130 @@ const createInMemoryStandalonePrisma = () => {
         }
         return null;
       }
+    },
+    profile: {
+      findUnique: async ({
+        where
+      }: {
+        where: { username?: string; userId?: string };
+      }) => {
+        for (const u of users.values()) {
+          if (
+            (where.username && u.username === where.username) ||
+            (where.userId && u.id === where.userId)
+          ) {
+            return {
+              id: `prof_${u.id}`,
+              userId: u.id,
+              username: u.username,
+              city: "São Paulo",
+              state: "SP",
+              country: "BR",
+              instagramUrl: null,
+              description: null,
+              preferredLocale: "en",
+              status: "ACTIVE",
+              visibility: "PUBLIC",
+              gripStyle: null,
+              dominantHand: null,
+              playStyle: null,
+              category: null,
+              hasNoRating: true,
+              autoImportTournamentResults: u.autoImportTournamentResults,
+              showClubsOnProfile: true,
+              completionRewardGrantedAt: null,
+              createdAt: new Date(),
+              updatedAt: new Date(),
+              ratings: [],
+              bestResults: [],
+              user: {
+                firstName: u.firstName,
+                lastName: u.lastName,
+                fullName: u.fullName,
+                avatarUrl: u.avatarUrl,
+                _count: { followers: 0, following: 0 }
+              }
+            };
+          }
+        }
+        return null;
+      },
+      findFirst: async ({
+        where
+      }: {
+        where: { username?: string };
+      }) => {
+        for (const u of users.values()) {
+          if (where.username && u.username === where.username) {
+            return {
+              id: `prof_${u.id}`,
+              userId: u.id,
+              username: u.username,
+              city: "São Paulo",
+              state: "SP",
+              country: "BR",
+              instagramUrl: null,
+              description: null,
+              preferredLocale: "en",
+              status: "ACTIVE",
+              visibility: "PUBLIC",
+              gripStyle: null,
+              dominantHand: null,
+              playStyle: null,
+              category: null,
+              hasNoRating: true,
+              autoImportTournamentResults: u.autoImportTournamentResults,
+              showClubsOnProfile: true,
+              completionRewardGrantedAt: null,
+              createdAt: new Date(),
+              updatedAt: new Date(),
+              ratings: [],
+              bestResults: [],
+              user: {
+                firstName: u.firstName,
+                lastName: u.lastName,
+                fullName: u.fullName,
+                avatarUrl: u.avatarUrl,
+                _count: { followers: 0, following: 0 }
+              }
+            };
+          }
+        }
+        return null;
+      }
+    },
+    notification: {
+      upsert: async ({ create }: { create: Record<string, unknown> }) => ({
+        id: nextId("notif"),
+        userId: String(create.userId ?? ""),
+        actorUserId: (create.actorUserId as string | null) ?? null,
+        actor: null,
+        type: String(create.type ?? "TOURNAMENT_PLAYER_INVITE"),
+        actionStatus: String(create.actionStatus ?? "NONE"),
+        entityType: (create.entityType as string | null) ?? null,
+        entityId: (create.entityId as string | null) ?? null,
+        payload: (create.payload as Record<string, unknown>) ?? {},
+        readAt: null,
+        actedAt: null,
+        createdAt: new Date(),
+        updatedAt: new Date()
+      }),
+      create: async ({ data }: { data: Record<string, unknown> }) => ({
+        id: nextId("notif"),
+        userId: String(data.userId ?? ""),
+        actorUserId: (data.actorUserId as string | null) ?? null,
+        actor: null,
+        type: String(data.type ?? "TOURNAMENT_PLAYER_INVITE"),
+        actionStatus: String(data.actionStatus ?? "NONE"),
+        entityType: (data.entityType as string | null) ?? null,
+        entityId: (data.entityId as string | null) ?? null,
+        payload: (data.payload as Record<string, unknown>) ?? {},
+        readAt: null,
+        actedAt: null,
+        createdAt: new Date(),
+        updatedAt: new Date()
+      }),
+      updateMany: async () => ({ count: 0 })
     },
     wallet: {
       findUnique: async ({ where }: { where: { userId?: string; id?: string } }) => {
@@ -629,6 +774,108 @@ const createInMemoryStandalonePrisma = () => {
           }
         }
       },
+      create: async ({
+        data
+      }: {
+        data: {
+          tournamentCategoryEntryId: string;
+          leaguePlayerId?: string | null;
+          guestDisplayName: string;
+          guestClubName?: string | null;
+          userId?: string | null;
+          linkStatus?: LeaguePlayerLinkStatus;
+          partnerGuestDisplayName?: string | null;
+          partnerGuestClubName?: string | null;
+          partnerUserId?: string | null;
+          partnerLinkStatus?: LeaguePlayerLinkStatus;
+          seedNumber?: number | null;
+        };
+      }) => {
+        const created: StoredParticipant = {
+          id: nextId("tp"),
+          tournamentCategoryEntryId: data.tournamentCategoryEntryId,
+          leaguePlayerId: null,
+          partnerPlayerId: null,
+          guestDisplayName: data.guestDisplayName,
+          guestClubName: data.guestClubName ?? null,
+          userId: data.userId ?? null,
+          linkStatus: data.linkStatus ?? "UNLINKED",
+          showOnProfile: true,
+          partnerGuestDisplayName: data.partnerGuestDisplayName ?? null,
+          partnerGuestClubName: data.partnerGuestClubName ?? null,
+          partnerUserId: data.partnerUserId ?? null,
+          partnerLinkStatus: data.partnerLinkStatus ?? "UNLINKED",
+          partnerShowOnProfile: true,
+          seedNumber: data.seedNumber ?? null,
+          groupId: null,
+          manualTiebreakOrder: null,
+          finalPlacement: null
+        };
+        participants.push(created);
+        return created;
+      },
+      findFirst: async ({
+        where
+      }: {
+        where: {
+          id?: string;
+          OR?: Array<Record<string, unknown>>;
+        };
+      }) => {
+        const found = participants.find((p) => {
+          if (where.id && p.id !== where.id) return false;
+          if (where.OR) {
+            return where.OR.some(
+              (clause) =>
+                (clause.userId && p.userId === clause.userId) ||
+                (clause.partnerUserId && p.partnerUserId === clause.partnerUserId)
+            );
+          }
+          return true;
+        });
+        return found ?? null;
+      },
+      findMany: async ({
+        where
+      }: {
+        where: { OR?: Array<Record<string, unknown>> };
+      }) =>
+        participants
+          .filter((p) => {
+            if (!where.OR) return true;
+            return where.OR.some(
+              (clause) =>
+                (clause.userId &&
+                  p.userId === clause.userId &&
+                  (!clause.linkStatus || p.linkStatus === clause.linkStatus)) ||
+                (clause.partnerUserId &&
+                  p.partnerUserId === clause.partnerUserId &&
+                  (!clause.partnerLinkStatus ||
+                    p.partnerLinkStatus === clause.partnerLinkStatus))
+            );
+          })
+          .map((p) => {
+            const entry = entries.find((e) => e.id === p.tournamentCategoryEntryId)!;
+            const tourn = tournaments.find((t) => t.id === entry.tournamentId)!;
+            return {
+              ...p,
+              tournamentCategoryEntry: {
+                ...entry,
+                tournament: tourn
+              }
+            };
+          }),
+      update: async ({
+        where,
+        data
+      }: {
+        where: { id: string };
+        data: Partial<StoredParticipant>;
+      }) => {
+        const p = participants.find((item) => item.id === where.id)!;
+        Object.assign(p, data);
+        return p;
+      },
       createMany: async ({
         data
       }: {
@@ -650,8 +897,14 @@ const createInMemoryStandalonePrisma = () => {
             partnerPlayerId: null,
             guestDisplayName: row.guestDisplayName,
             guestClubName: row.guestClubName ?? null,
+            userId: null,
+            linkStatus: "UNLINKED",
+            showOnProfile: true,
             partnerGuestDisplayName: row.partnerGuestDisplayName ?? null,
             partnerGuestClubName: row.partnerGuestClubName ?? null,
+            partnerUserId: null,
+            partnerLinkStatus: "UNLINKED",
+            partnerShowOnProfile: true,
             seedNumber: row.seedNumber ?? null,
             groupId: null,
             manualTiebreakOrder: null,
@@ -1208,5 +1461,100 @@ describe("Standalone Tournaments API routes", () => {
       headers: { authorization: "Bearer token-owner" }
     });
     expect(delRes.statusCode).toBe(200);
+  });
+
+  it("links standalone participants by @username respecting autoImportTournamentResults, respondToInvite, and showOnProfile", async () => {
+    const createRes = await app.inject({
+      method: "POST",
+      url: "/api/v1/tournaments",
+      headers: { authorization: "Bearer token-owner" },
+      payload: {
+        name: "Torneio Perfil Link",
+        startsAt: "2026-09-10T10:00:00.000Z",
+        visibility: "PUBLIC",
+        initialCategoryName: "Absoluto",
+        initialCategoryCode: "ABS",
+        initialMatchFormat: "SINGLES",
+        idempotencyKey: randomUUID()
+      }
+    });
+    expect(createRes.statusCode).toBe(201);
+    const t = createRes.json();
+    const entryId = t.categories[0].id;
+
+    // Add both @rafael_owner (autoImport=true -> ACCEPTED) and @lucas_other (autoImport=false -> PENDING)
+    const rosterRes = await app.inject({
+      method: "PUT",
+      url: `/api/v1/tournaments/${t.id}/categories/${entryId}/bracket/participants`,
+      headers: { authorization: "Bearer token-owner" },
+      payload: {
+        participants: [
+          { displayName: "Rafael", username: "rafael_owner", seedNumber: 1 },
+          { displayName: "Lucas", username: "@lucas_other", seedNumber: 2 }
+        ]
+      }
+    });
+    expect(rosterRes.statusCode).toBe(200);
+    const parts = rosterRes.json().participants;
+    const rafPart = parts.find((p: { displayName: string }) => p.displayName === "Rafael");
+    const lucPart = parts.find((p: { displayName: string }) => p.displayName === "Lucas");
+    expect(rafPart.linkStatus).toBe("ACCEPTED");
+    expect(lucPart.linkStatus).toBe("PENDING");
+
+    // Rafael immediately appears on /profiles/rafael_owner/results; Lucas not yet
+    const rafResults = await app.inject({
+      method: "GET",
+      url: "/api/v1/tournaments/profiles/rafael_owner/results"
+    });
+    expect(rafResults.statusCode).toBe(200);
+    expect(rafResults.json().items).toHaveLength(1);
+
+    const lucBefore = await app.inject({
+      method: "GET",
+      url: "/api/v1/tournaments/profiles/lucas_other/results"
+    });
+    expect(lucBefore.statusCode).toBe(200);
+    expect(lucBefore.json().items).toHaveLength(0);
+
+    // Lucas accepts pending invite -> appears on profile
+    const acceptRes = await app.inject({
+      method: "POST",
+      url: `/api/v1/tournaments/profiles/me/results/${lucPart.id}/respond`,
+      headers: { authorization: "Bearer token-other" },
+      payload: { action: "ACCEPT" }
+    });
+    expect(acceptRes.statusCode).toBe(200);
+    expect(acceptRes.json().linkStatus).toBe("ACCEPTED");
+
+    const lucAfterAccept = await app.inject({
+      method: "GET",
+      url: "/api/v1/tournaments/profiles/lucas_other/results"
+    });
+    expect(lucAfterAccept.json().items).toHaveLength(1);
+
+    // Lucas hides it on his profile -> hidden publicly, visible to owner
+    const hideRes = await app.inject({
+      method: "PATCH",
+      url: `/api/v1/tournaments/profiles/me/results/${lucPart.id}`,
+      headers: { authorization: "Bearer token-other" },
+      payload: { showOnProfile: false }
+    });
+    expect(hideRes.statusCode).toBe(200);
+    expect(hideRes.json().showOnProfile).toBe(false);
+
+    const lucAnonHidden = await app.inject({
+      method: "GET",
+      url: "/api/v1/tournaments/profiles/lucas_other/results"
+    });
+    expect(lucAnonHidden.json().items).toHaveLength(0);
+
+    const lucOwnerHidden = await app.inject({
+      method: "GET",
+      url: "/api/v1/tournaments/profiles/lucas_other/results",
+      headers: { authorization: "Bearer token-other" }
+    });
+    expect(lucOwnerHidden.json().canManageVisibility).toBe(true);
+    expect(lucOwnerHidden.json().items).toHaveLength(1);
+    expect(lucOwnerHidden.json().items[0].showOnProfile).toBe(false);
   });
 });
