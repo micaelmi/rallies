@@ -166,13 +166,13 @@ jobs:
               exit 1
             fi
 
-            /opt/rallies/dev/backup-db.sh
+            /opt/rallies/dev/backup-db.sh < /dev/null
             cd /opt/rallies/dev
 
             export IMAGE_TAG="${IMAGE_TAG}"
             docker compose -f docker-compose.dev.yml pull
             docker compose -f docker-compose.dev.yml up -d --wait postgres redis
-            docker compose -f docker-compose.dev.yml run --rm --no-deps backend ./node_modules/.bin/prisma migrate deploy
+            docker compose -f docker-compose.dev.yml run -T --rm --no-deps backend ./node_modules/.bin/prisma migrate deploy < /dev/null
             docker compose -f docker-compose.dev.yml up -d --remove-orphans --wait
             docker image prune -f
           EOF
