@@ -101,7 +101,7 @@ export class AdminService {
       reason: input.reason
     };
 
-    let outcome: { id: string; status: string; auditLogId: string } | null = null;
+    let outcome: { id: string; status: string; auditLogId: string } | null;
 
     if (input.entityType === "CLUB") {
       outcome = await this.adminRepository.moderateClub(

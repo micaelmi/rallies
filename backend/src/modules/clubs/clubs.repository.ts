@@ -2,7 +2,7 @@ import {
   ClubMemberRole as PrismaClubMemberRole,
   ClubMemberStatus as PrismaClubMemberStatus,
   ClubStatus as PrismaClubStatus,
-  ClubTier as PrismaClubTier,
+  type ClubTier as PrismaClubTier,
   type Prisma,
   type PrismaClient
 } from "@prisma/client";

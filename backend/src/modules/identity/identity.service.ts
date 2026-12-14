@@ -266,7 +266,7 @@ export class IdentityService {
       existingByEmail.clerkUserId !== clerkUserId &&
       verifyClerkUserExists
     ) {
-      let stillExistsInClerk = true;
+      let stillExistsInClerk: boolean;
       try {
         stillExistsInClerk = await verifyClerkUserExists(
           existingByEmail.clerkUserId
@@ -420,7 +420,7 @@ export class IdentityService {
       return { deleted: false };
     }
 
-    let stillExists = true;
+    let stillExists: boolean;
     try {
       stillExists = await verifyClerkUserExists(clerkUserId);
     } catch {
