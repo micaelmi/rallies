@@ -25,12 +25,14 @@
     "signOut": "Sign out",
     "myProfile": "My Profile",
     "wallet": "Wallet",
-    "notifications": "Notifications"
+    "notifications": "Notifications",
+    "privacy": "Privacy Policy",
+    "terms": "Terms of Use"
   },
   "landing": {
     "eyebrow": "Table tennis, connected",
-    "title": "The home court for players, clubs and live match stories.",
-    "description": "Rallies brings discovery, public player presence and match-day tooling into one multilingual platform built for mobile first.",
+    "title": "Your table tennis, leveled up.",
+    "description": "Keep live score right at the table, climb league rankings, and discover clubs and tournaments near you.",
     "primaryCta": "Sign up for free",
     "secondaryCta": "Try free scoreboard",
     "highlightsTitle": "Foundation priorities",
@@ -1461,6 +1463,110 @@
       "GENERIC": {
         "title": "Notification",
         "description": "You have a new update."
+      }
+    }
+  },
+  "legal": {
+    "eyebrow": "Legal & Trust",
+    "lastUpdated": "Last updated: December 15, 2026",
+    "backHome": "Back to Home",
+    "contactSupport": "Contact Support",
+    "footerCopyright": "© {year} Rallies. Built for the table tennis community.",
+    "privacy": {
+      "metaTitle": "Privacy Policy — Rallies",
+      "metaDescription": "Learn how Rallies collects, uses, and protects your personal data across profiles, clubs, events, and scoreboards.",
+      "title": "Privacy Policy",
+      "intro": "Your privacy matters to us. This Privacy Policy explains what information Rallies collects, how we use it to power table tennis profiles, clubs, events, leagues, tournaments, and live scoreboards, and the controls you have over your data.",
+      "switchLabel": "Read Terms of Use",
+      "sections": {
+        "collection": {
+          "title": "1. Information We Collect",
+          "items": [
+            "Account & Identity Data: When you sign up, our authentication partner (Clerk) processes your email address, name, avatar, and authentication credentials so we can link your internal Rallies account.",
+            "Player Profile Data: Information you choose to add to your player card, including your @username, display name, bio, grip style, dominant hand, play style, category, official ratings, tournament achievements, location (city/state/country), and optional Instagram link.",
+            "Clubs, Events, Tournaments & Matches: Details you publish or participate in, such as club memberships, training schedules, announcements, event listings, league/tournament rosters, brackets, and saved match histories.",
+            "Wallet & Payment Metadata: We record your Rallies Coin balance and transaction ledger. Credit or debit card details are processed directly by Stripe and are never stored on Rallies servers.",
+            "Support & Preferences: Messages submitted through the Support portal, plus browser preferences such as your selected language (EN / PT-BR), theme, and optional preferred location filter."
+          ]
+        },
+        "usage": {
+          "title": "2. How We Use Your Information",
+          "items": [
+            "Operate core features including player cards, club management, event discovery, automated tournament brackets, league standings, and real-time scoreboard synchronization.",
+            "Process Rallies Coin purchases and deductions accurately and maintain an auditable financial ledger.",
+            "Deliver in-app notifications for club requests, league or tournament profile-link invitations, and club announcements.",
+            "Protect platform security, prevent abuse, enforce rate limits, and respond to support or feedback requests."
+          ]
+        },
+        "sharing": {
+          "title": "3. Third-Party Services & Public Visibility",
+          "items": [
+            "Trusted Providers: Rallies relies on Clerk (authentication), Stripe (payments), and UploadThing (uploaded club logos and event banners) to operate the platform.",
+            "Public vs. Club-Mates Visibility: You control whether your Player Card is Public to everyone or restricted to Club Mates Only, whether your clubs appear on your profile, and whether tournament results auto-import.",
+            "Scoreboard Privacy: Scoreboard sessions default to Private unless you explicitly unlock Public Broadcast or share a spectator link."
+          ]
+        },
+        "rights": {
+          "title": "4. Data Retention & Your Rights",
+          "items": [
+            "You can update your profile details, visibility settings, and language preference at any time from My Profile.",
+            "Depending on your region (including Brazil's LGPD and the EU's GDPR), you may request access, correction, export, or deletion of your personal data.",
+            "Financial ledger records may be retained as required for accounting, fraud prevention, and legal compliance."
+          ]
+        },
+        "contact": {
+          "title": "5. Contact Us",
+          "body": "If you have questions about this Privacy Policy or want to exercise your data rights, reach out through our in-app Support page or email micaelmiranda124@gmail.com."
+        }
+      }
+    },
+    "terms": {
+      "metaTitle": "Terms of Use — Rallies",
+      "metaDescription": "Terms and conditions for using Rallies, including accounts, community conduct, Rallies Coins, and event organization.",
+      "title": "Terms of Use",
+      "intro": "Welcome to Rallies. By accessing or using our website, mobile experience, or services, you agree to be bound by these Terms of Use and our Privacy Policy.",
+      "switchLabel": "Read Privacy Policy",
+      "sections": {
+        "accounts": {
+          "title": "1. Accounts & Eligibility",
+          "items": [
+            "You must provide accurate information when creating your account and keep your login credentials secure.",
+            "You are responsible for all activity that occurs under your account, including clubs, events, leagues, or tournaments you create or administer."
+          ]
+        },
+        "conduct": {
+          "title": "2. Acceptable Use & Community Conduct",
+          "items": [
+            "Treat players, coaches, clubs, and organizers with respect. Do not post unlawful, harassing, defamatory, or misleading content.",
+            "Do not attempt to bypass authentication, manipulate scoreboard sessions, scrape data, or interfere with platform availability."
+          ]
+        },
+        "coins": {
+          "title": "3. Rallies Coins & Payments",
+          "items": [
+            "Rallies Coins are digital platform credits used to unlock features such as club plans, event publishing/boosting, standalone tournaments, leagues, and public scoreboard broadcasts.",
+            "Payments are processed securely via Stripe. Coins have no monetary value outside Rallies, are non-transferable, and are generally non-refundable once spent, except where required by applicable law.",
+            "During testing or sandbox phases, Stripe test-mode transactions do not charge real money and grant test credits only."
+          ]
+        },
+        "content": {
+          "title": "4. User Content & Organizer Responsibility",
+          "items": [
+            "You retain ownership of logos, banners, descriptions, and announcements you upload, and you grant Rallies a license to host and display them to provide the service.",
+            "Club owners and tournament/league organizers are solely responsible for the accuracy of their schedules, fees, rules, prizes, and the safe operation of real-world events."
+          ]
+        },
+        "liability": {
+          "title": "5. Moderation, Disclaimers & Liability",
+          "items": [
+            "Rallies may moderate, archive, or suspend content or accounts that violate these Terms or harm the community.",
+            "The platform is provided on an 'as is' and 'as available' basis. To the fullest extent permitted by law, Rallies is not liable for real-world event disputes, cancellations, or indirect damages."
+          ]
+        },
+        "contact": {
+          "title": "6. Updates & Contact",
+          "body": "We may update these Terms from time to time as Rallies evolves. Continued use after updates means you accept the revised Terms. Questions? Contact us via the Support page or at micaelmiranda124@gmail.com."
+        }
       }
     }
   }

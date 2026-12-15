@@ -2,7 +2,7 @@
 
 import React, { useCallback, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { Plus, Search, Tag, X } from "lucide-react";
+import { ChevronDown, Plus, Search, Tag, X } from "lucide-react";
 import { Link } from "@/i18n/navigation";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -35,6 +35,7 @@ export const EventsMarketplaceClient: React.FC<
   const [nameFilter, setNameFilter] = useState("");
   const [locationFilter, setLocationFilter] = useState("");
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
+  const [isTagsOpen, setIsTagsOpen] = useState(false);
   const [hasActiveFilter, setHasActiveFilter] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
 
@@ -161,33 +162,52 @@ export const EventsMarketplaceClient: React.FC<
 
           {availableTags.length > 0 ? (
             <div className="space-y-2">
-              <div className="flex items-center gap-1.5 text-muted-foreground text-xs font-medium">
+              <button
+                type="button"
+                onClick={() => setIsTagsOpen((prev) => !prev)}
+                aria-expanded={isTagsOpen}
+                data-testid="events-tags-toggle"
+                className="inline-flex items-center gap-1.5 rounded-md py-1 text-muted-foreground text-xs font-medium transition-colors hover:text-foreground"
+              >
                 <Tag className="h-3.5 w-3.5 text-primary" />
                 <span>{t("tagsFilterLabel")}</span>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                {availableTags.map((tag) => {
-                  const isSelected = selectedTags.includes(tag.slug);
-                  return (
-                    <button
-                      key={tag.id}
-                      type="button"
-                      disabled={isLoading}
-                      onClick={() => void handleToggleTag(tag.slug)}
-                      data-testid={`events-tag-filter-${tag.slug}`}
-                      aria-pressed={isSelected}
-                      className={cn(
-                        "inline-flex items-center rounded-full border px-3 py-1 text-xs font-medium transition-colors",
-                        isSelected
-                          ? "border-primary bg-primary text-primary-foreground"
-                          : "border-border bg-background text-muted-foreground hover:border-primary/50 hover:text-foreground"
-                      )}
-                    >
-                      {getEventTagLabel(tag, locale)}
-                    </button>
-                  );
-                })}
-              </div>
+                {selectedTags.length > 0 ? (
+                  <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-primary/15 px-1.5 text-[10px] font-semibold text-primary">
+                    {selectedTags.length}
+                  </span>
+                ) : null}
+                <ChevronDown
+                  className={cn(
+                    "h-3.5 w-3.5 transition-transform duration-200",
+                    isTagsOpen && "rotate-180"
+                  )}
+                />
+              </button>
+              {isTagsOpen ? (
+                <div className="flex flex-wrap gap-2">
+                  {availableTags.map((tag) => {
+                    const isSelected = selectedTags.includes(tag.slug);
+                    return (
+                      <button
+                        key={tag.id}
+                        type="button"
+                        disabled={isLoading}
+                        onClick={() => void handleToggleTag(tag.slug)}
+                        data-testid={`events-tag-filter-${tag.slug}`}
+                        aria-pressed={isSelected}
+                        className={cn(
+                          "inline-flex items-center rounded-full border px-3 py-1 text-xs font-medium transition-colors",
+                          isSelected
+                            ? "border-primary bg-primary text-primary-foreground"
+                            : "border-border bg-background text-muted-foreground hover:border-primary/50 hover:text-foreground"
+                        )}
+                      >
+                        {getEventTagLabel(tag, locale)}
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : null}
             </div>
           ) : null}
         </form>
@@ -203,7 +223,7 @@ export const EventsMarketplaceClient: React.FC<
             title={t("sections.promoted")}
             subtitle={t("sections.promotedSubtitle")}
             items={marketplace.promoted}
-            rows={2}
+            rows={1}
             locale={locale}
             emptyLabel={t("sections.emptySection")}
             sectionTestId="events-section-promoted"

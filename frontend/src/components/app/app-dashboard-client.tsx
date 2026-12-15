@@ -198,26 +198,6 @@ export function AppDashboardClient({
             <p className="mt-3 max-w-2xl text-muted-foreground leading-relaxed">
               {t("description")}
             </p>
-            <div className="mt-6 flex flex-wrap gap-3">
-              <Link
-                href={`/profiles/${encodeURIComponent(username)}`}
-                className={cn(buttonVariants({ variant: "default" }))}
-              >
-                {t("viewPublicProfile")}
-              </Link>
-              <Link
-                href="/profiles/me"
-                className={cn(buttonVariants({ variant: "outline" }))}
-              >
-                {t("myProfile")}
-              </Link>
-              <Link
-                href="/leagues"
-                className={cn(buttonVariants({ variant: "outline" }))}
-              >
-                {t("browseLeagues")}
-              </Link>
-            </div>
           </div>
 
           <div className="flex justify-center md:justify-end">

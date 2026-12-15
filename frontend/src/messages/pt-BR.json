@@ -25,12 +25,14 @@
     "signOut": "Sair",
     "myProfile": "Meu Perfil",
     "wallet": "Carteira",
-    "notifications": "Notificações"
+    "notifications": "Notificações",
+    "privacy": "Privacidade",
+    "terms": "Termos de Uso"
   },
   "landing": {
     "eyebrow": "Tênis de mesa conectado",
-    "title": "O ponto de encontro para jogadores, clubes e histórias de partidas ao vivo.",
-    "description": "Rallies reúne descoberta, presença pública do atleta e ferramentas de dia de jogo em uma plataforma multilíngue pensada para mobile primeiro.",
+    "title": "Seu tênis de mesa em outro nível.",
+    "description": "Controle o placar ponto a ponto na beira da mesa, suba nos rankings das ligas e encontre clubes e torneios perto de você.",
     "primaryCta": "Criar conta grátis",
     "secondaryCta": "Testar placar grátis",
     "highlightsTitle": "Prioridades da base",
@@ -1461,6 +1463,110 @@
       "GENERIC": {
         "title": "Notificação",
         "description": "Você tem uma nova atualização."
+      }
+    }
+  },
+  "legal": {
+    "eyebrow": "Legal e Privacidade",
+    "lastUpdated": "Última atualização: 15 de dezembro de 2026",
+    "backHome": "Voltar ao Início",
+    "contactSupport": "Falar com o Suporte",
+    "footerCopyright": "© {year} Rallies. Feito para a comunidade do tênis de mesa.",
+    "privacy": {
+      "metaTitle": "Política de Privacidade — Rallies",
+      "metaDescription": "Saiba como o Rallies coleta, utiliza e protege seus dados em perfis, clubes, eventos e placares.",
+      "title": "Política de Privacidade",
+      "intro": "A sua privacidade é importante para nós. Esta Política de Privacidade explica quais informações o Rallies coleta, como as utilizamos para operar perfis de atletas, clubes, eventos, ligas, torneios e placares ao vivo, e quais controles você tem sobre seus dados.",
+      "switchLabel": "Ler Termos de Uso",
+      "sections": {
+        "collection": {
+          "title": "1. Informações que Coletamos",
+          "items": [
+            "Dados de Conta e Identidade: Ao criar sua conta, nosso parceiro de autenticação (Clerk) processa seu e-mail, nome, foto de perfil e identificadores de acesso para vincular sua conta interna no Rallies.",
+            "Dados do Perfil de Atleta: Informações que você escolhe exibir no seu cartão, como @usuário, nome de exibição, biografia, empunhadura, mão dominante, estilo de jogo, categoria, ratings oficiais, conquistas, localização (cidade/estado/país) e Instagram opcional.",
+            "Clubes, Eventos, Torneios e Partidas: Informações publicadas ou vinculadas a você, incluindo filiações a clubes, horários de treino, avisos, eventos, elencos de ligas/torneios, chaves e histórico de partidas salvas.",
+            "Dados de Carteira e Pagamento: Registramos seu saldo de Moedas Rallies e o histórico de lançamentos. Dados de cartão são processados diretamente pelo Stripe e nunca são armazenados nos servidores do Rallies.",
+            "Suporte e Preferências: Mensagens enviadas pelo portal de Suporte, além de preferências do navegador como idioma (PT-BR / EN), tema e filtro opcional de região."
+          ]
+        },
+        "usage": {
+          "title": "2. Como Usamos Suas Informações",
+          "items": [
+            "Operar os recursos principais da plataforma, incluindo cartões de atleta, gestão de clubes, descoberta de eventos, chaves automáticas, rankings de ligas e placares em tempo real.",
+            "Processar compras e usos de Moedas Rallies com segurança e manter um extrato auditável.",
+            "Enviar notificações no aplicativo sobre pedidos de clube, convites de vínculo em ligas/torneios e comunicados de clubes.",
+            "Proteger a segurança da plataforma, prevenir abusos, aplicar limites de uso e responder a chamados de suporte ou feedback."
+          ]
+        },
+        "sharing": {
+          "title": "3. Serviços Terceiros e Visibilidade Pública",
+          "items": [
+            "Provedores Confiáveis: O Rallies utiliza Clerk (autenticação), Stripe (pagamentos) e UploadThing (armazenamento de logos e banners) para operar seus serviços.",
+            "Visibilidade Pública vs. Colegas de Clube: Você decide se seu perfil é Público para todos ou exclusivo para Colegas de Clube, se seus clubes aparecem no perfil e se resultados de torneios são importados automaticamente.",
+            "Privacidade do Placar: As sessões de placar iniciam como Privadas por padrão, a menos que você libere a Transmissão Pública ou compartilhe o link de espectador."
+          ]
+        },
+        "rights": {
+          "title": "4. Retenção e Seus Direitos (LGPD / GDPR)",
+          "items": [
+            "Você pode atualizar os dados do seu perfil, visibilidade e idioma preferido a qualquer momento em Meu Perfil.",
+            "Nos termos da LGPD e demais legislações aplicáveis, você pode solicitar acesso, correção, portabilidade ou exclusão dos seus dados pessoais.",
+            "Registros financeiros do extrato de moedas podem ser mantidos pelo prazo necessário para auditoria, prevenção a fraudes e cumprimento legal."
+          ]
+        },
+        "contact": {
+          "title": "5. Contato",
+          "body": "Se tiver dúvidas sobre esta Política de Privacidade ou quiser exercer seus direitos sobre seus dados, entre em contato pela página de Suporte ou pelo e-mail micaelmiranda124@gmail.com."
+        }
+      }
+    },
+    "terms": {
+      "metaTitle": "Termos de Uso — Rallies",
+      "metaDescription": "Termos e condições de uso do Rallies, incluindo contas, conduta na comunidade, Moedas Rallies e organização de eventos.",
+      "title": "Termos de Uso",
+      "intro": "Bem-vindo ao Rallies. Ao acessar ou utilizar nosso site, aplicativo ou serviços, você concorda com estes Termos de Uso e com a nossa Política de Privacidade.",
+      "switchLabel": "Ler Política de Privacidade",
+      "sections": {
+        "accounts": {
+          "title": "1. Contas e Elegibilidade",
+          "items": [
+            "Você deve fornecer informações verdadeiras ao criar sua conta e manter suas credenciais de acesso em segurança.",
+            "Você é responsável por todas as atividades realizadas na sua conta, incluindo clubes, eventos, ligas e torneios que criar ou administrar."
+          ]
+        },
+        "conduct": {
+          "title": "2. Uso Aceitável e Conduta",
+          "items": [
+            "Trate jogadores, técnicos, clubes e organizadores com respeito. Não publique conteúdo ilegal, ofensivo, difamatório ou enganoso.",
+            "Não tente burlar mecanismos de autenticação, manipular placares de terceiros, extrair dados de forma abusiva ou comprometer a estabilidade da plataforma."
+          ]
+        },
+        "coins": {
+          "title": "3. Moedas Rallies e Pagamentos",
+          "items": [
+            "As Moedas Rallies são créditos digitais da plataforma usados para recursos como planos de clubes, publicação/impulsionamento de eventos, torneios independentes, ligas e transmissões públicas de placar.",
+            "Os pagamentos são processados com segurança pelo Stripe. As moedas não possuem valor monetário fora do Rallies, são intransferíveis e não são reembolsáveis após utilizadas, salvo exigência legal.",
+            "Durante fases de teste ou sandbox, transações em modo de teste do Stripe não realizam cobranças reais e concedem apenas créditos de teste."
+          ]
+        },
+        "content": {
+          "title": "4. Conteúdo do Usuário e Organizadores",
+          "items": [
+            "Você mantém a titularidade de logos, banners, descrições e avisos enviados, concedendo ao Rallies licença para hospedá-los e exibi-los no funcionamento da plataforma.",
+            "Donos de clubes e organizadores de torneios ou ligas são integralmente responsáveis pela veracidade de horários, taxas, regras, premiações e segurança dos eventos presenciais."
+          ]
+        },
+        "liability": {
+          "title": "5. Moderação, Garantias e Responsabilidade",
+          "items": [
+            "O Rallies pode moderar, arquivar ou suspender conteúdos e contas que violem estes Termos ou prejudiquem a comunidade.",
+            "A plataforma é oferecida 'como está' e 'conforme disponível'. Na máxima extensão permitida por lei, o Rallies não se responsabiliza por disputas, cancelamentos de eventos reais ou danos indiretos."
+          ]
+        },
+        "contact": {
+          "title": "6. Atualizações e Contato",
+          "body": "Podemos atualizar estes Termos periodicamente conforme o Rallies evolui. O uso contínuo após alterações indica concordância com os Termos revisados. Dúvidas? Fale conosco na página de Suporte ou pelo e-mail micaelmiranda124@gmail.com."
+        }
       }
     }
   }

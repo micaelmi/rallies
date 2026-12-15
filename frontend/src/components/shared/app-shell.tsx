@@ -250,6 +250,7 @@ type AppShellProps = {
 
 export function AppShell({ locale, hasClerk, authSlot, children }: AppShellProps) {
   const t = useTranslations("nav");
+  const tLegal = useTranslations("legal");
   const pathname = usePathname();
 
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -553,8 +554,29 @@ export function AppShell({ locale, hasClerk, authSlot, children }: AppShellProps
         ) : null}
 
         {/* Main Content Area (padded on bottom only when mobile tab bar is visible) */}
-        <div className={cn("min-w-0 flex-1", isSignedIn ? "pb-20 md:pb-0" : "pb-0")}>
-          {children}
+        <div
+          className={cn(
+            "flex min-w-0 flex-1 flex-col",
+            isSignedIn ? "pb-20 md:pb-0" : "pb-0"
+          )}
+        >
+          <div className="flex-1">{children}</div>
+          <footer className="border-t border-border/60 px-4 py-5 text-xs text-muted-foreground sm:px-6 lg:px-8">
+            <div className="mx-auto flex max-w-content flex-wrap items-center justify-between gap-3">
+              <span>{tLegal("footerCopyright", { year: 2026 })}</span>
+              <nav className="flex flex-wrap items-center gap-4" aria-label="Legal navigation">
+                <Link href="/privacy" className="transition-colors hover:text-foreground">
+                  {t("privacy")}
+                </Link>
+                <Link href="/terms" className="transition-colors hover:text-foreground">
+                  {t("terms")}
+                </Link>
+                <Link href="/support" className="transition-colors hover:text-foreground">
+                  {t("support")}
+                </Link>
+              </nav>
+            </div>
+          </footer>
         </div>
       </div>
 

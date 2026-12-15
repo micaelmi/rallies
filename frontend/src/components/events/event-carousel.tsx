@@ -43,28 +43,45 @@ export const EventCarousel: React.FC<EventCarouselProps> = ({
 }) => {
   const t = useTranslations("events");
   const trackRef = useRef<HTMLDivElement | null>(null);
+  const firstSetRef = useRef<HTMLDivElement | null>(null);
+  const secondSetRef = useRef<HTMLDivElement | null>(null);
   const [isPaused, setIsPaused] = useState(false);
   const [hasOverflow, setHasOverflow] = useState(false);
   const touchResumeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const smoothScrollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const isSmoothScrollingRef = useRef(false);
+
+  const getLoopWidth = useCallback((): number => {
+    const first = firstSetRef.current;
+    const second = secondSetRef.current;
+    if (first && second) {
+      const distance = second.offsetLeft - first.offsetLeft;
+      if (distance > 0) return distance;
+    }
+    return first?.offsetWidth ?? 0;
+  }, []);
 
   const measureOverflow = useCallback(() => {
     const el = trackRef.current;
-    if (!el) {
+    const first = firstSetRef.current;
+    if (!el || !first) {
       setHasOverflow(false);
       return;
     }
-    setHasOverflow(el.scrollWidth > el.clientWidth + 8);
+    setHasOverflow(first.offsetWidth > el.clientWidth + 8);
   }, []);
 
   useEffect(() => {
     measureOverflow();
     const el = trackRef.current;
-    if (!el || typeof ResizeObserver === "undefined") {
+    const first = firstSetRef.current;
+    if (!el || !first || typeof ResizeObserver === "undefined") {
       return;
     }
 
     const observer = new ResizeObserver(() => measureOverflow());
     observer.observe(el);
+    observer.observe(first);
     return () => observer.disconnect();
   }, [items, rows, measureOverflow]);
 
@@ -90,15 +107,14 @@ export const EventCarousel: React.FC<EventCarouselProps> = ({
       lastTimestamp = now;
       carry += dtSec * AUTO_SCROLL_SPEED_PX_PER_SEC;
 
-      if (carry >= 1) {
+      if (carry >= 1 && !isSmoothScrollingRef.current) {
         const delta = Math.floor(carry);
         carry -= delta;
-        const maxScroll = el.scrollWidth - el.clientWidth;
-        if (maxScroll > 4) {
-          if (el.scrollLeft + delta >= maxScroll) {
-            el.scrollLeft = 0;
-          } else {
-            el.scrollLeft += delta;
+        const loopWidth = getLoopWidth();
+        if (loopWidth > 4) {
+          el.scrollLeft += delta;
+          if (el.scrollLeft >= loopWidth) {
+            el.scrollLeft -= loopWidth;
           }
         }
       }
@@ -108,34 +124,62 @@ export const EventCarousel: React.FC<EventCarouselProps> = ({
 
     rafId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(rafId);
-  }, [items.length, isPaused, hasOverflow]);
+  }, [items.length, isPaused, hasOverflow, getLoopWidth]);
 
   useEffect(() => {
     return () => {
       if (touchResumeTimerRef.current) {
         clearTimeout(touchResumeTimerRef.current);
       }
+      if (smoothScrollTimerRef.current) {
+        clearTimeout(smoothScrollTimerRef.current);
+      }
     };
   }, []);
+
+  const normalizeScrollLoop = useCallback(() => {
+    const el = trackRef.current;
+    if (!el || !hasOverflow || isSmoothScrollingRef.current) return;
+    const loopWidth = getLoopWidth();
+    if (loopWidth > 4 && el.scrollLeft >= loopWidth) {
+      el.scrollLeft -= loopWidth;
+    }
+  }, [hasOverflow, getLoopWidth]);
 
   const handleStepScroll = (direction: "prev" | "next") => {
     const el = trackRef.current;
     if (!el) return;
     const step = Math.max(280, Math.floor(el.clientWidth * 0.75));
+    const loopWidth = getLoopWidth();
     const maxScroll = el.scrollWidth - el.clientWidth;
-    if (maxScroll <= 0) return;
+    if (maxScroll <= 0 || loopWidth <= 0) return;
+
+    if (smoothScrollTimerRef.current) {
+      clearTimeout(smoothScrollTimerRef.current);
+    }
 
     if (direction === "next") {
-      if (el.scrollLeft + step >= maxScroll - 4) {
-        el.scrollTo({ left: 0, behavior: "smooth" });
-      } else {
-        el.scrollBy({ left: step, behavior: "smooth" });
+      if (el.scrollLeft >= loopWidth) {
+        el.scrollLeft -= loopWidth;
       }
-    } else if (el.scrollLeft <= 4) {
-      el.scrollTo({ left: maxScroll, behavior: "smooth" });
+      isSmoothScrollingRef.current = true;
+      el.scrollBy({ left: step, behavior: "smooth" });
     } else {
-      el.scrollBy({ left: -step, behavior: "smooth" });
+      if (el.scrollLeft <= 4 && loopWidth <= maxScroll) {
+        el.scrollLeft += loopWidth;
+      }
+      isSmoothScrollingRef.current = true;
+      if (el.scrollLeft <= 4) {
+        el.scrollTo({ left: maxScroll, behavior: "smooth" });
+      } else {
+        el.scrollBy({ left: -step, behavior: "smooth" });
+      }
     }
+
+    smoothScrollTimerRef.current = setTimeout(() => {
+      isSmoothScrollingRef.current = false;
+      normalizeScrollLoop();
+    }, 450);
   };
 
   const handleTouchStart = () => {
@@ -156,6 +200,125 @@ export const EventCarousel: React.FC<EventCarouselProps> = ({
   };
 
   const effectiveRows = rows === 2 && items.length > 1 ? 2 : 1;
+
+  const setLayoutClass =
+    effectiveRows === 2
+      ? "grid shrink-0 grid-flow-col grid-rows-2 auto-cols-[minmax(285px,330px)] gap-4"
+      : "flex shrink-0 gap-4";
+
+  const renderEventCard = (event: EventRecordView, isClone: boolean) => {
+    const locationParts = [
+      event.city,
+      event.state,
+      event.country
+    ].filter(Boolean);
+    const visibleTags = (event.tags ?? []).slice(0, 3);
+    const extraTagCount = Math.max(0, (event.tags ?? []).length - 3);
+
+    return (
+      <Card
+        key={isClone ? `clone-${event.id}` : event.id}
+        className={cn(
+          "group flex flex-col justify-between overflow-hidden transition-colors",
+          effectiveRows === 1
+            ? "w-[285px] sm:w-[325px] shrink-0"
+            : "h-full",
+          event.isBoosted
+            ? "border-primary/60 bg-primary/5"
+            : "border-border"
+        )}
+      >
+        <div>
+          <div className="relative h-36 w-full overflow-hidden bg-gradient-to-br from-primary/20 via-muted to-background">
+            {event.imageUrl ? (
+              <img
+                src={event.imageUrl}
+                alt={event.title}
+                className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+              />
+            ) : (
+              <div className="flex h-full w-full items-center justify-center">
+                <Calendar className="h-9 w-9 text-primary/40" />
+              </div>
+            )}
+
+            <div className="absolute inset-x-3 top-3 flex flex-wrap items-center justify-between gap-1.5">
+              <Badge
+                variant="secondary"
+                className="bg-background/90 backdrop-blur-sm"
+              >
+                {t(`statuses.${event.status}`)}
+              </Badge>
+              {event.isBoosted ? (
+                <Badge variant="default" className="gap-1 shadow-sm">
+                  <Sparkles className="h-3 w-3" />
+                  <span>{t("promotedBadge")}</span>
+                </Badge>
+              ) : null}
+            </div>
+          </div>
+
+          <div className="space-y-2.5 p-5">
+            <h3 className="font-bold text-foreground text-lg leading-snug line-clamp-2">
+              {event.title}
+            </h3>
+
+            <div className="space-y-1 text-muted-foreground text-xs">
+              <p className="flex items-center gap-1.5">
+                <Calendar className="h-3.5 w-3.5 shrink-0 text-primary" />
+                <span className="truncate">
+                  {formatDateShort(event.startAt, locale)} —{" "}
+                  {formatDateShort(event.endAt, locale)}
+                </span>
+              </p>
+              <p className="flex items-center gap-1.5">
+                <MapPin className="h-3.5 w-3.5 shrink-0 text-primary" />
+                <span className="truncate">
+                  {locationParts.join(", ")}
+                </span>
+              </p>
+            </div>
+
+            {visibleTags.length > 0 ? (
+              <div className="flex flex-wrap gap-1.5 pt-0.5">
+                {visibleTags.map((tag) => (
+                  <Badge
+                    key={tag.id}
+                    variant="outline"
+                    className="text-[11px] font-medium"
+                  >
+                    {getEventTagLabel(tag, locale)}
+                  </Badge>
+                ))}
+                {extraTagCount > 0 ? (
+                  <Badge variant="outline" className="text-[11px]">
+                    +{extraTagCount}
+                  </Badge>
+                ) : null}
+              </div>
+            ) : null}
+
+            <p className="text-muted-foreground text-sm line-clamp-2">
+              {event.description}
+            </p>
+          </div>
+        </div>
+
+        <div className="px-5 pb-5">
+          <Link
+            href={`/events/${event.id}`}
+            tabIndex={isClone ? -1 : undefined}
+            className={cn(
+              buttonVariants({ variant: "outline", size: "sm" }),
+              "w-full"
+            )}
+          >
+            {t("viewEvent")}
+          </Link>
+        </div>
+      </Card>
+    );
+  };
 
   return (
     <section
@@ -209,131 +372,23 @@ export const EventCarousel: React.FC<EventCarouselProps> = ({
       ) : (
         <div
           ref={trackRef}
+          onScroll={normalizeScrollLoop}
           onMouseEnter={() => setIsPaused(true)}
           onMouseLeave={() => setIsPaused(false)}
           onFocusCapture={() => setIsPaused(true)}
           onBlurCapture={() => setIsPaused(false)}
           onTouchStart={handleTouchStart}
           onTouchEnd={handleTouchEnd}
-          className={cn(
-            "overflow-x-auto pb-2 [scrollbar-width:thin]",
-            effectiveRows === 2
-              ? "grid grid-flow-col grid-rows-2 auto-cols-[minmax(285px,330px)] gap-4"
-              : "flex gap-4"
-          )}
+          className="flex gap-4 overflow-x-auto pb-2 [scrollbar-width:thin]"
         >
-          {items.map((event) => {
-            const locationParts = [
-              event.city,
-              event.state,
-              event.country
-            ].filter(Boolean);
-            const visibleTags = (event.tags ?? []).slice(0, 3);
-            const extraTagCount = Math.max(0, (event.tags ?? []).length - 3);
-
-            return (
-              <Card
-                key={event.id}
-                className={cn(
-                  "group flex flex-col justify-between overflow-hidden transition-colors",
-                  effectiveRows === 1
-                    ? "w-[285px] sm:w-[325px] shrink-0"
-                    : "h-full",
-                  event.isBoosted
-                    ? "border-primary/60 bg-primary/5"
-                    : "border-border"
-                )}
-              >
-                <div>
-                  <div className="relative h-36 w-full overflow-hidden bg-gradient-to-br from-primary/20 via-muted to-background">
-                    {event.imageUrl ? (
-                      <img
-                        src={event.imageUrl}
-                        alt={event.title}
-                        className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-                      />
-                    ) : (
-                      <div className="flex h-full w-full items-center justify-center">
-                        <Calendar className="h-9 w-9 text-primary/40" />
-                      </div>
-                    )}
-
-                    <div className="absolute inset-x-3 top-3 flex flex-wrap items-center justify-between gap-1.5">
-                      <Badge
-                        variant="secondary"
-                        className="bg-background/90 backdrop-blur-sm"
-                      >
-                        {t(`statuses.${event.status}`)}
-                      </Badge>
-                      {event.isBoosted ? (
-                        <Badge variant="default" className="gap-1 shadow-sm">
-                          <Sparkles className="h-3 w-3" />
-                          <span>{t("promotedBadge")}</span>
-                        </Badge>
-                      ) : null}
-                    </div>
-                  </div>
-
-                  <div className="space-y-2.5 p-5">
-                    <h3 className="font-bold text-foreground text-lg leading-snug line-clamp-2">
-                      {event.title}
-                    </h3>
-
-                    <div className="space-y-1 text-muted-foreground text-xs">
-                      <p className="flex items-center gap-1.5">
-                        <Calendar className="h-3.5 w-3.5 shrink-0 text-primary" />
-                        <span className="truncate">
-                          {formatDateShort(event.startAt, locale)} —{" "}
-                          {formatDateShort(event.endAt, locale)}
-                        </span>
-                      </p>
-                      <p className="flex items-center gap-1.5">
-                        <MapPin className="h-3.5 w-3.5 shrink-0 text-primary" />
-                        <span className="truncate">
-                          {locationParts.join(", ")}
-                        </span>
-                      </p>
-                    </div>
-
-                    {visibleTags.length > 0 ? (
-                      <div className="flex flex-wrap gap-1.5 pt-0.5">
-                        {visibleTags.map((tag) => (
-                          <Badge
-                            key={tag.id}
-                            variant="outline"
-                            className="text-[11px] font-medium"
-                          >
-                            {getEventTagLabel(tag, locale)}
-                          </Badge>
-                        ))}
-                        {extraTagCount > 0 ? (
-                          <Badge variant="outline" className="text-[11px]">
-                            +{extraTagCount}
-                          </Badge>
-                        ) : null}
-                      </div>
-                    ) : null}
-
-                    <p className="text-muted-foreground text-sm line-clamp-2">
-                      {event.description}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="px-5 pb-5">
-                  <Link
-                    href={`/events/${event.id}`}
-                    className={cn(
-                      buttonVariants({ variant: "outline", size: "sm" }),
-                      "w-full"
-                    )}
-                  >
-                    {t("viewEvent")}
-                  </Link>
-                </div>
-              </Card>
-            );
-          })}
+          <div ref={firstSetRef} className={setLayoutClass}>
+            {items.map((event) => renderEventCard(event, false))}
+          </div>
+          {hasOverflow ? (
+            <div ref={secondSetRef} aria-hidden="true" className={setLayoutClass}>
+              {items.map((event) => renderEventCard(event, true))}
+            </div>
+          ) : null}
         </div>
       )}
     </section>
