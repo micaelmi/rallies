@@ -295,14 +295,27 @@ describe("Scoreboard WebSocket & Save-to-History integration", () => {
     await ownerConn.waitForMessage((m) => m.type === "room_state");
     await spectatorConn.waitForMessage((m) => m.type === "room_state");
 
+    for (let point = 1; point <= 10; point += 1) {
+      ownerConn.ws.send(
+        JSON.stringify({ scoringSide: "A", pointsDelta: 1 })
+      );
+      const update = await spectatorConn.waitForMessage(
+        (m) =>
+          m.type === "point_scored" &&
+          (m.room as { pointsA: number }).pointsA === point
+      );
+      if (point === 1) {
+        expect((update.room as { pointsA: number }).pointsA).toBe(1);
+      }
+    }
+
     ownerConn.ws.send(
       JSON.stringify({ scoringSide: "A", pointsDelta: 1 })
     );
-
-    const spectatorUpdate = await spectatorConn.waitForMessage(
-      (m) => m.type === "point_scored"
+    const setFinishedMsg = await spectatorConn.waitForMessage(
+      (m) => m.type === "set_finished"
     );
-    expect((spectatorUpdate.room as { pointsA: number }).pointsA).toBe(1);
+    expect((setFinishedMsg.room as { setsWonA: number }).setsWonA).toBe(1);
     expect(db.getMatchCreateCalls()).toBe(0);
 
     // Finish via REST and verify durable Postgres write + ephemeral room deletion
@@ -315,6 +328,7 @@ describe("Scoreboard WebSocket & Save-to-History integration", () => {
 
     expect(finishRes.statusCode).toBe(200);
     expect(finishRes.json().matchId).toBe("match_1");
+    expect(finishRes.json().saved).toBe(true);
     expect(db.getMatchCreateCalls()).toBe(1);
     await expect(roomManager.getRoomState(sessionId)).resolves.toBeNull();
 
@@ -327,7 +341,7 @@ describe("Scoreboard WebSocket & Save-to-History integration", () => {
     expect(historyRes.json().items).toHaveLength(1);
     expect(historyRes.json().items[0].games[0]).toMatchObject({
       gameNumber: 1,
-      team1Points: 1,
+      team1Points: 11,
       team2Points: 0
     });
 
