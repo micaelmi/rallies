@@ -303,7 +303,7 @@ export function AppShell({ locale, hasClerk, authSlot, children }: AppShellProps
   const logoHref = isSignedIn ? "/app" : "/";
 
   return (
-    <div className="page-shell flex min-h-screen flex-col">
+    <div className="page-shell court-grid-bg flex min-h-screen flex-col">
       {hasClerk ? (
         <ClerkAuthObserver pathname={pathname} onAuthChange={handleAuthChange} />
       ) : (
@@ -311,7 +311,7 @@ export function AppShell({ locale, hasClerk, authSlot, children }: AppShellProps
       )}
 
       {/* Minimal sticky top bar */}
-      <header className="sticky top-0 z-30 border-b border-border bg-background/85 backdrop-blur-md">
+      <header className="sticky top-0 z-30 border-b border-border bg-card">
         {isSignedIn ? (
           <div className="flex h-14 items-center justify-between px-4 md:h-16 md:px-6">
             {/* Desktop top bar left: Logo + Sidebar Trigger */}
@@ -402,7 +402,7 @@ export function AppShell({ locale, hasClerk, authSlot, children }: AppShellProps
         {/* Mobile collapsible burger dropdown (signed-in users only) */}
         {isSignedIn && mobileMenuOpen ? (
           <div
-            className="border-t border-border bg-background/95 px-4 py-3 shadow-lg backdrop-blur-md md:hidden"
+            className="border-t border-border bg-card px-4 py-3 shadow-lg md:hidden"
             data-testid="mobile-burger-menu"
           >
             <nav className="space-y-1">
@@ -419,7 +419,7 @@ export function AppShell({ locale, hasClerk, authSlot, children }: AppShellProps
                     className={cn(
                       "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
                       active
-                        ? "bg-primary/15 text-primary"
+                        ? "bg-[#2563EB] text-white shadow-md shadow-blue-950/40 font-semibold"
                         : "text-muted-foreground hover:bg-accent hover:text-accent-foreground"
                     )}
                   >
@@ -463,7 +463,7 @@ export function AppShell({ locale, hasClerk, authSlot, children }: AppShellProps
             data-testid="desktop-sidebar"
             data-collapsed={sidebarCollapsed ? "true" : "false"}
             className={cn(
-              "sticky top-16 hidden h-[calc(100vh-4rem)] shrink-0 flex-col justify-between border-r border-border bg-card/40 transition-[width] duration-200 md:flex",
+              "sticky top-16 hidden h-[calc(100vh-4rem)] shrink-0 flex-col justify-between border-r border-border bg-card transition-[width] duration-200 md:flex",
               sidebarCollapsed ? "w-16" : "w-60"
             )}
           >
@@ -483,7 +483,7 @@ export function AppShell({ locale, hasClerk, authSlot, children }: AppShellProps
                       "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
                       sidebarCollapsed && "justify-center px-2",
                       active
-                        ? "bg-primary/15 text-primary"
+                        ? "bg-[#2563EB] text-white shadow-md shadow-blue-950/40 font-semibold"
                         : "text-muted-foreground hover:bg-accent hover:text-accent-foreground"
                     )}
                   >
@@ -510,7 +510,7 @@ export function AppShell({ locale, hasClerk, authSlot, children }: AppShellProps
                           "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
                           sidebarCollapsed && "justify-center px-2",
                           active
-                            ? "bg-primary/15 text-primary"
+                            ? "bg-[#2563EB] text-white shadow-md shadow-blue-950/40 font-semibold"
                             : "text-muted-foreground hover:bg-accent hover:text-accent-foreground"
                         )}
                       >
@@ -561,7 +561,7 @@ export function AppShell({ locale, hasClerk, authSlot, children }: AppShellProps
           )}
         >
           <div className="flex-1">{children}</div>
-          <footer className="border-t border-border/60 px-4 py-5 text-xs text-muted-foreground sm:px-6 lg:px-8">
+          <footer className="border-t border-border bg-card px-4 py-5 text-xs text-muted-foreground sm:px-6 lg:px-8">
             <div className="mx-auto flex max-w-content flex-wrap items-center justify-between gap-3">
               <span>{tLegal("footerCopyright", { year: 2026 })}</span>
               <nav className="flex flex-wrap items-center gap-4" aria-label="Legal navigation">
@@ -586,7 +586,7 @@ export function AppShell({ locale, hasClerk, authSlot, children }: AppShellProps
           aria-label="Mobile navigation"
           data-testid="mobile-bottom-nav"
           className={cn(
-            "fixed inset-x-0 bottom-0 z-30 grid border-t border-border bg-background/95 backdrop-blur-md pb-[env(safe-area-inset-bottom)] md:hidden",
+            "fixed inset-x-0 bottom-0 z-30 grid border-t border-border bg-card pb-[env(safe-area-inset-bottom)] md:hidden",
             primaryItems.length === 5 ? "grid-cols-5" : "grid-cols-4"
           )}
         >

@@ -178,9 +178,9 @@
       },
       "playStyleLabel": "Play Style",
       "playStyles": {
-        "OFFENSIVE": "Offensive (Attack)",
+        "OFFENSIVE": "Offensive",
         "ALLROUND": "Allround",
-        "DEFENSIVE": "Defensive (Defence)"
+        "DEFENSIVE": "Defensive"
       },
       "categoryLabel": "Category",
       "categoryPlaceholder": "e.g. U19 M, Senior, Open",
@@ -235,9 +235,9 @@
         "AMBIDEXTROUS": "Ambidextrous"
       },
       "playStyle": {
-        "OFFENSIVE": "Offensive (Attack)",
+        "OFFENSIVE": "Offensive",
         "ALLROUND": "Allround",
-        "DEFENSIVE": "Defensive (Defence)"
+        "DEFENSIVE": "Defensive"
       },
       "ratingSystem": {
         "CBTM": "CBTM",
@@ -373,7 +373,25 @@
       "tournamentsEmpty": "No tournament results linked to this profile yet.",
       "placementRank": "#{placement} Place",
       "inProgressStatus": "In Progress",
-      "completedStatus": "Completed"
+      "completedStatus": "Completed",
+      "playerCardEyebrow": "PLAYER CARD",
+      "technicalDetailsTitle": "Technical Details & Bio",
+      "shareModalTitle": "Share Player Profile",
+      "shareModalSubtitle": "Copy the public link or share this athlete card across social platforms.",
+      "shareCopyLink": "Copy Link",
+      "shareLinkCopied": "Copied!",
+      "shareViaWhatsApp": "WhatsApp",
+      "shareViaX": "X (Twitter)",
+      "shareViaLinkedIn": "LinkedIn",
+      "shareNative": "Share...",
+      "shareCardSectionTitle": "Share Player Card Image",
+      "shareCardSectionSubtitle": "Generate and share your collectible PNG player card.",
+      "shareFormatCard": "Card (4:5)",
+      "shareFormatStory": "Story (9:16)",
+      "downloadPlayerCard": "Download PNG",
+      "shareCardImage": "Share Card Image",
+      "shareMessageTemplate": "Check out {name} (@{username}) on Rallies!",
+      "ratingSummaryLabel": "RATING"
     },
     "edit": {
       "title": "Edit Player Card",
@@ -435,7 +453,9 @@
       "successMessage": "Profile updated successfully.",
       "conflictError": "This username is already taken. Try another.",
       "forbiddenError": "You do not have permission to edit this profile.",
-      "genericError": "Could not update profile. Please check your inputs and try again."
+      "genericError": "Could not update profile. Please check your inputs and try again.",
+      "expandHint": "Expand",
+      "collapseHint": "Collapse"
     }
   },
   "common": {
@@ -858,6 +878,13 @@
     "switchServer": "Switch Server",
     "unauthorizedControlError": "Only the match organizer or linked players can update this scoreboard.",
     "openWatchModeLink": "Open Spectator View",
+    "archiveMatch": "Archive match",
+    "archivingMatch": "Archiving...",
+    "archiveMatchConfirmTitle": "Archive this match?",
+    "archiveMatchConfirmDescription": "This match will be hidden from your personal match history.",
+    "archiveMatchConfirmAction": "Archive Match",
+    "archiveMatchCancel": "Cancel",
+    "zeroZeroNotSavedHint": "Matches finished with 0-0 sets are not saved to history.",
     "unknownError": "Something went wrong. Please try again."
   },
   "support": {
@@ -944,6 +971,7 @@
     "clearFilters": "Clear",
     "myLeaguesTitle": "Leagues You Manage",
     "publicLeaguesTitle": "Public Leagues",
+    "openLeagueCta": "Open League",
     "emptyPublic": "No public leagues found matching your search.",
     "seasonsCount": "{count} seasons",
     "stagesCount": "{count} stages",
@@ -990,6 +1018,9 @@
     "podiumPlace1": "1st Place",
     "podiumPlace2": "2nd Place",
     "podiumPlace3": "3rd Place",
+    "championRibbonSingular": "CHAMPION",
+    "championsRibbon": "CHAMPIONS",
+    "youBadge": "You",
     "pointsUnit": "pts",
     "partnerPrefix": "Partner",
     "partnersLabel": "Partners",
@@ -1337,6 +1368,7 @@
     "myTournamentsTitle": "My Tournaments",
     "publicTournamentsTitle": "Public Tournaments",
     "categoriesCount": "{count} categories",
+    "openTournamentCta": "Open Tournament",
     "emptyPublic": "No public standalone tournaments found.",
     "backToTournaments": "Back to Tournaments",
     "editTournamentCta": "Edit Tournament",

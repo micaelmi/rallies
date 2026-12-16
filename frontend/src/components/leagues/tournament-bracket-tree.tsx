@@ -166,7 +166,7 @@ export function TournamentBracketTree({
         <span className="flex min-w-0 items-center gap-1.5">
           <span className="truncate">{playerName}</span>
           {source?.type === "GROUP_RANK" && sourceLabel ? (
-            <span className="shrink-0 rounded bg-background/70 px-1 py-0.5 text-[9px] font-normal text-muted-foreground">
+            <span className="shrink-0 rounded bg-background px-1 py-0.5 text-[9px] font-normal text-muted-foreground">
               {sourceLabel}
             </span>
           ) : null}
@@ -207,9 +207,9 @@ export function TournamentBracketTree({
         onClick={() => playable && onSelectMatch(m)}
         data-testid={`bracket-match-card-${m.id}`}
         className={cn(
-          "w-full rounded-xl border border-border/80 bg-card/85 p-3 text-left text-xs shadow-sm transition-all",
+          "w-full rounded-xl border border-border bg-card p-3 text-left text-xs shadow-sm transition-all",
           matchIsProjected && "border-dashed",
-          playable && "hover:border-primary/60 hover:bg-muted/25 cursor-pointer",
+          playable && "hover:border-primary/60 hover:bg-muted cursor-pointer",
           isBye && "opacity-75 border-dashed",
           hasSearch &&
             isMatchHit &&
@@ -225,7 +225,7 @@ export function TournamentBracketTree({
                 : `#${m.matchOrder}`}
             </span>
             {m.tableNumber ? (
-              <span className="rounded bg-muted/50 px-1 py-0.5 text-[9px]">
+              <span className="rounded bg-muted px-1 py-0.5 text-[9px]">
                 {t("tableBadge", { table: m.tableNumber })}
               </span>
             ) : null}
@@ -261,7 +261,7 @@ export function TournamentBracketTree({
           <div
             className={cn(
               "flex items-center justify-between gap-2 rounded-md px-2 py-1",
-              p1Won ? "bg-primary/15 font-semibold text-primary" : "bg-muted/20",
+              p1Won ? "bg-primary/15 font-semibold text-primary" : "bg-muted",
               p1Hit && "ring-1 ring-primary/60 bg-primary/15 font-semibold"
             )}
           >
@@ -280,7 +280,7 @@ export function TournamentBracketTree({
           <div
             className={cn(
               "flex items-center justify-between gap-2 rounded-md px-2 py-1",
-              p2Won ? "bg-primary/15 font-semibold text-primary" : "bg-muted/20",
+              p2Won ? "bg-primary/15 font-semibold text-primary" : "bg-muted",
               p2Hit && "ring-1 ring-primary/60 bg-primary/15 font-semibold"
             )}
           >

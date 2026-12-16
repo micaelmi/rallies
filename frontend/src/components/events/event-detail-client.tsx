@@ -476,7 +476,7 @@ export function EventDetailClient({
               </div>
             ) : null}
 
-            <div className="space-y-4 rounded-xl border border-border/80 bg-muted/20 p-4">
+            <div className="space-y-4 rounded-xl border border-border bg-muted p-4">
               <h3 className="font-semibold text-foreground text-sm">
                 {t("contactSectionTitle")}
               </h3>
@@ -689,7 +689,7 @@ export function EventDetailClient({
           </p>
 
           {hasContactInfo ? (
-            <div className="rounded-xl border border-border/80 bg-muted/20 p-4 space-y-2">
+            <div className="rounded-xl border border-border bg-muted p-4 space-y-2">
               <h2 className="font-semibold text-foreground text-sm">
                 {t("contactOrganizerTitle")}
               </h2>

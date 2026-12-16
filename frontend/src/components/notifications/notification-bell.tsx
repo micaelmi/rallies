@@ -318,7 +318,7 @@ export function NotificationBell({ hasClerk }: NotificationBellProps) {
             )}
           </div>
 
-          <div className="border-t border-border bg-muted/20 px-4 py-2.5 text-center">
+          <div className="border-t border-border bg-muted px-4 py-2.5 text-center">
             <Link
               href="/notifications"
               onClick={() => setOpen(false)}

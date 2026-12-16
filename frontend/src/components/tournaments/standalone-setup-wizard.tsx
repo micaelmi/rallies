@@ -311,7 +311,7 @@ export function StandaloneSetupWizard({
 
   return (
     <Card
-      className="space-y-6 border-border/70 bg-card/85 p-6"
+      className="space-y-6 border-border bg-card p-6"
       data-testid="standalone-setup-wizard"
     >
       <div className="space-y-1">
@@ -328,7 +328,7 @@ export function StandaloneSetupWizard({
       </div>
 
       {/* Step 1: Format & Best-Of Rules */}
-      <div className="space-y-4 rounded-xl border border-border/60 bg-muted/20 p-4">
+      <div className="space-y-4 rounded-xl border border-border bg-muted p-4">
         <h4 className="font-medium text-foreground text-sm">
           {t("stepFormatTitle")}
         </h4>
@@ -527,7 +527,7 @@ export function StandaloneSetupWizard({
       </div>
 
       {/* Step 2: Ad-Hoc Guest Roster */}
-      <div className="space-y-4 rounded-xl border border-border/60 bg-muted/20 p-4">
+      <div className="space-y-4 rounded-xl border border-border bg-muted p-4">
         <div className="flex items-center justify-between gap-2">
           <h4 className="flex items-center gap-2 font-medium text-foreground text-sm">
             <Users className="h-4 w-4 text-primary" />
@@ -620,7 +620,7 @@ export function StandaloneSetupWizard({
             {rows.map((r, idx) => (
               <div
                 key={`${r.displayName}-${idx}`}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/60 bg-background/60 px-3 py-2 text-xs"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-background px-3 py-2 text-xs"
                 data-testid={`standalone-participant-row-${idx}`}
               >
                 <div className="flex min-w-0 flex-wrap items-center gap-2">

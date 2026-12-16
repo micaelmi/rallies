@@ -425,7 +425,7 @@ export const CreateEventWizardClient: React.FC = () => {
               </div>
             </div>
 
-            <div className="space-y-4 rounded-xl border border-border/80 bg-muted/20 p-4 sm:p-5">
+            <div className="space-y-4 rounded-xl border border-border bg-muted p-4 sm:p-5">
               <h2 className="font-semibold text-foreground text-base">
                 {t("contactSectionTitle")}
               </h2>

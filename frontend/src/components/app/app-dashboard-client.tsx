@@ -3,41 +3,71 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   ArrowRight,
-  Calendar,
+  Crown,
   MapPin,
   Megaphone,
   Pin,
-  Sparkles,
   Trophy,
   Users,
   X
 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
+import { ClubPennantCard } from "@/components/clubs/club-pennant-card";
 import type {
   ClubAnnouncementFeedItemView,
-  ListClubAnnouncementsFeedResponseView,
+  ClubSummaryView,
   MyClubMembershipSummaryView,
   MyClubMembershipsResponseView
 } from "@/components/clubs/club-types";
-import type { LandingClubItem, LandingEventItem } from "@/components/landing/landing-page-view";
+import { EventPassCard } from "@/components/events/event-pass-card";
+import type { EventRecordView } from "@/components/events/event-types";
+import type {
+  LandingClubItem,
+  LandingEventItem
+} from "@/components/landing/landing-page-view";
 import { useOptionalAuthToken } from "@/components/shared/client-auth-token";
+import { MascotLottie } from "@/components/shared/mascot-lottie";
+import { ClubShieldCrest } from "@/components/shared/sport-svgs";
+import {
+  TactileButton,
+  tactileButtonClasses
+} from "@/components/shared/tactile-button";
 import { Badge } from "@/components/ui/badge";
-import { Button, buttonVariants } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { getApiBaseUrl } from "@/lib/api/config";
-import { cn } from "@/lib/utils";
 
 const PREFERRED_LOCATION_STORAGE_KEY = "rallies:preferred-location";
+
+export type DashboardEventItem = LandingEventItem &
+  Partial<
+    Pick<
+      EventRecordView,
+      "endAt" | "imageUrl" | "description" | "tags" | "status"
+    >
+  >;
+
+export type DashboardClubItem = LandingClubItem &
+  Partial<
+    Pick<
+      ClubSummaryView,
+      | "description"
+      | "logoUrl"
+      | "backgroundImageUrl"
+      | "backgroundColorHex"
+      | "maxMembers"
+      | "tier"
+    >
+  >;
 
 type AppDashboardClientProps = {
   username: string;
   firstName?: string;
   defaultLocation: string;
   locale: string;
-  initialEvents: LandingEventItem[];
-  initialClubs: LandingClubItem[];
+  initialEvents: DashboardEventItem[];
+  initialClubs: DashboardClubItem[];
   initialClubAnnouncements?: ClubAnnouncementFeedItemView[];
   initialMyClubs?: MyClubMembershipSummaryView[];
 };
@@ -51,7 +81,11 @@ function normalizeLocationTerm(value: string): string {
 }
 
 function matchesLocationFilter(
-  location: { city: string | null; state: string | null; country: string | null },
+  location: {
+    city: string | null;
+    state: string | null;
+    country: string | null;
+  },
   query: string
 ): boolean {
   const normalizedQuery = normalizeLocationTerm(query);
@@ -62,8 +96,7 @@ function matchesLocationFilter(
   const haystack = normalizeLocationTerm(
     [location.city, location.state, location.country].filter(Boolean).join(" ")
   );
-  const tokens = normalizedQuery.split(/[\s,]+/).filter(Boolean);
-  return tokens.every((token) => haystack.includes(token));
+  return haystack.includes(normalizedQuery);
 }
 
 export function AppDashboardClient({
@@ -78,9 +111,7 @@ export function AppDashboardClient({
 }: AppDashboardClientProps) {
   const t = useTranslations("appHome");
   const tClubs = useTranslations("clubs");
-  const tLanding = useTranslations("landing");
   const getToken = useOptionalAuthToken();
-  const displayName = firstName?.trim() || username;
 
   const [preferredLocation, setPreferredLocation] = useState(defaultLocation);
   const [clubAnnouncements, setClubAnnouncements] = useState<
@@ -89,33 +120,36 @@ export function AppDashboardClient({
   const [myClubs, setMyClubs] =
     useState<MyClubMembershipSummaryView[]>(initialMyClubs);
 
+  const displayName = firstName?.trim() || username;
+
   useEffect(() => {
     let cancelled = false;
     async function loadClubData() {
       try {
         const token = await getToken();
-        const headers: Record<string, string> = {
-          ...(token ? { Authorization: `Bearer ${token}` } : {})
-        };
+        const headers: HeadersInit = token
+          ? { Authorization: `Bearer ${token}` }
+          : {};
         const [feedRes, membershipsRes] = await Promise.all([
           fetch(`${getApiBaseUrl()}/clubs/announcements/feed?page=1&limit=10`, {
             headers,
             cache: "no-store"
-          }).catch(() => null),
+          }),
           fetch(`${getApiBaseUrl()}/clubs/memberships/me`, {
             headers,
             cache: "no-store"
-          }).catch(() => null)
+          })
         ]);
 
-        if (!cancelled && feedRes?.ok) {
-          const payload =
-            (await feedRes.json()) as ListClubAnnouncementsFeedResponseView;
+        if (!cancelled && feedRes.ok) {
+          const payload = (await feedRes.json()) as {
+            items?: ClubAnnouncementFeedItemView[];
+          };
           if (Array.isArray(payload.items)) {
             setClubAnnouncements(payload.items);
           }
         }
-        if (!cancelled && membershipsRes?.ok) {
+        if (!cancelled && membershipsRes.ok) {
           const payload =
             (await membershipsRes.json()) as MyClubMembershipsResponseView;
           if (Array.isArray(payload.items)) {
@@ -185,44 +219,46 @@ export function AppDashboardClient({
 
   return (
     <div className="space-y-10">
-      {/* Welcome Hero Section with Pingo */}
-      <Card className="overflow-hidden border-primary/20 bg-gradient-to-br from-slate-900 via-slate-900 to-sky-950/60 p-6 sm:p-10">
-        <div className="grid items-center gap-8 md:grid-cols-[1.2fr_0.8fr]">
+      {/* Welcome Hero Banner with Court Geometry & Amber-Ringed Mascot */}
+      <Card className="relative overflow-hidden rounded-2xl border-[#1E3354] bg-gradient-to-br from-[#0F1E36] via-[#0F1E36] to-[#0B3B60] p-6 shadow-soft sm:p-10">
+        <div className="relative z-10 grid items-center gap-8 md:grid-cols-[1.25fr_0.75fr]">
           <div>
-            <p className="font-semibold text-primary text-xs uppercase tracking-[0.2em]">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-sky-400/30 bg-sky-500/10 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.2em] text-sky-300">
               Rallies
-            </p>
-            <h1 className="mt-3 font-bold text-foreground text-3xl tracking-tight sm:text-4xl">
+            </span>
+            <h1 className="font-heading mt-3 text-3xl font-bold tracking-tight text-white sm:text-4xl">
               {t("title", { name: displayName, username: displayName })}
             </h1>
-            <p className="mt-3 max-w-2xl text-muted-foreground leading-relaxed">
+            <p className="mt-3 max-w-2xl text-sm leading-relaxed text-slate-300 sm:text-base">
               {t("description")}
             </p>
           </div>
 
           <div className="flex justify-center md:justify-end">
-            <div className="relative flex h-48 w-48 items-center justify-center rounded-full border border-sky-400/20 bg-gradient-to-br from-sky-500/15 via-emerald-500/10 to-transparent p-4 shadow-xl shadow-sky-950/40 sm:h-56 sm:w-56">
-              <img
-                src="/mascot-4.png"
+            <div className="relative flex h-48 w-48 items-center justify-center rounded-full border-2 border-[#FF9F1C]/65 bg-gradient-to-br from-amber-500/20 via-sky-500/15 to-[#070D19]/70 p-4 shadow-[0_0_44px_-8px_rgba(255,159,28,0.45)] md:-my-4 sm:h-56 sm:w-56">
+              <div className="pointer-events-none absolute inset-2 rounded-full border border-amber-300/25" />
+              <MascotLottie
+                variant="heroIdle"
                 alt="Pingo mascot welcoming you back"
-                data-testid="app-welcome-mascot"
-                className="h-40 w-40 object-contain drop-shadow-xl sm:h-48 sm:w-48"
+                testId="app-welcome-mascot"
+                className="h-40 w-40 sm:h-48 sm:w-48"
               />
             </div>
           </div>
         </div>
       </Card>
 
-      {/* My Clubs + Latest Announcements (2-column on desktop, stacked on mobile) */}
+      {/* My Clubs (Emerald Top Accent) + Latest Announcements (Crimson Top Accent) */}
       <section className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <Card
-          className="flex flex-col p-5 lg:col-span-5"
+          className="relative flex flex-col overflow-hidden rounded-2xl border-border bg-card p-5 pt-6 lg:col-span-5"
           data-testid="app-my-clubs-section"
         >
+          <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-emerald-400 via-emerald-500 to-teal-400" />
           <div className="mb-4 flex items-start justify-between gap-3">
             <div>
-              <h2 className="flex items-center gap-2 text-lg font-bold tracking-tight text-foreground">
-                <Users className="h-4 w-4 text-primary" />
+              <h2 className="font-heading flex items-center gap-2 text-xl font-bold tracking-tight text-foreground">
+                <Users className="h-5 w-5 text-emerald-500" />
                 <span>{t("myClubsTitle")}</span>
               </h2>
               <p className="mt-0.5 text-xs text-muted-foreground">
@@ -231,28 +267,31 @@ export function AppDashboardClient({
             </div>
             <Link
               href="/clubs"
-              className={cn(
-                buttonVariants({ variant: "ghost", size: "sm" }),
-                "h-7 shrink-0 gap-1 px-2 text-xs"
-              )}
+              className={tactileButtonClasses("slate", "sm", "shrink-0 gap-1")}
             >
-              {t("myClubsBrowseCta")}
-              <ArrowRight className="h-3 w-3" />
+              <span>{t("browseClubs")}</span>
+              <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           </div>
 
           {myClubs.length === 0 ? (
-            <div
-              className="flex flex-1 flex-col items-center justify-center rounded-xl border border-dashed border-border/70 px-4 py-8 text-center"
-              data-testid="app-my-clubs-empty"
-            >
-              <p className="text-xs text-muted-foreground">{t("myClubsEmpty")}</p>
-              <Link
+            <div className="flex flex-1 flex-col items-center justify-center rounded-xl border border-dashed border-border/80 px-4 py-6 text-center">
+              <MascotLottie
+                variant="emptyTable"
+                alt={t("myClubsTitle")}
+                className="mb-2 h-20 w-20"
+              />
+              <p className="text-xs text-muted-foreground">
+                {t("myClubsEmpty")}
+              </p>
+              <TactileButton
                 href="/clubs"
-                className={cn(buttonVariants({ variant: "outline", size: "sm" }), "mt-3")}
+                tone="emerald"
+                size="sm"
+                className="mt-3"
               >
                 {t("myClubsBrowseCta")}
-              </Link>
+              </TactileButton>
             </div>
           ) : (
             <div
@@ -263,27 +302,30 @@ export function AppDashboardClient({
                 const loc = [club.city, club.state, club.country]
                   .filter(Boolean)
                   .join(", ");
+                const maxMembers = club.maxMembers ?? null;
+                const fillPct =
+                  maxMembers && maxMembers > 0
+                    ? Math.min(
+                        100,
+                        Math.round((club.memberCount / maxMembers) * 100)
+                      )
+                    : null;
+
                 return (
                   <Link
                     key={club.id}
                     href={`/clubs/${encodeURIComponent(club.slug)}`}
-                    className="group flex items-center justify-between gap-3 rounded-xl border border-border/80 bg-muted/15 p-3 transition-colors hover:border-primary/40 hover:bg-muted/30"
+                    className="group flex items-center justify-between gap-3 rounded-xl border border-border bg-muted p-3 transition-all hover:border-emerald-500/45 hover:bg-accent"
                     data-testid={`app-my-club-card-${club.slug}`}
                   >
                     <div className="flex min-w-0 items-center gap-3">
-                      <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-background font-bold text-xs text-primary">
-                        {club.logoUrl ? (
-                          <img
-                            src={club.logoUrl}
-                            alt={club.name}
-                            className="h-full w-full object-cover"
-                          />
-                        ) : (
-                          club.name.slice(0, 2).toUpperCase()
-                        )}
-                      </div>
+                      <ClubShieldCrest
+                        name={club.name}
+                        logoUrl={club.logoUrl}
+                        size="sm"
+                      />
                       <div className="min-w-0">
-                        <p className="truncate font-semibold text-sm text-foreground group-hover:text-primary">
+                        <p className="truncate text-sm font-semibold text-foreground group-hover:text-primary">
                           {club.name}
                         </p>
                         {loc ? (
@@ -291,14 +333,34 @@ export function AppDashboardClient({
                             {loc}
                           </p>
                         ) : null}
+                        {fillPct !== null && maxMembers ? (
+                          <div className="mt-1.5 flex items-center gap-2">
+                            <div className="h-1.5 w-24 overflow-hidden rounded-full bg-background">
+                              <div
+                                className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-blue-500"
+                                style={{ width: `${Math.max(8, fillPct)}%` }}
+                              />
+                            </div>
+                            <span className="text-[10px] font-medium tabular-nums text-muted-foreground">
+                              {club.memberCount}/{maxMembers}
+                            </span>
+                          </div>
+                        ) : null}
                       </div>
                     </div>
 
                     <div className="flex shrink-0 flex-col items-end gap-1">
-                      <Badge variant="secondary" className="text-[11px]">
-                        {roleLabel(club.myRole)}
-                      </Badge>
-                      <span className="text-[11px] text-muted-foreground">
+                      {club.myRole === "OWNER" ? (
+                        <Badge className="gap-1 border-amber-400/50 bg-gradient-to-r from-amber-400 to-amber-500 text-[11px] font-bold text-slate-950 shadow-sm">
+                          <Crown className="h-3 w-3" />
+                          {roleLabel(club.myRole)}
+                        </Badge>
+                      ) : (
+                        <Badge variant="secondary" className="text-[11px]">
+                          {roleLabel(club.myRole)}
+                        </Badge>
+                      )}
+                      <span className="text-[11px] tabular-nums text-muted-foreground">
                         {tClubs("membersCount", { count: club.memberCount })}
                       </span>
                     </div>
@@ -310,12 +372,13 @@ export function AppDashboardClient({
         </Card>
 
         <Card
-          className="flex flex-col p-5 lg:col-span-7"
+          className="relative flex flex-col overflow-hidden rounded-2xl border-border bg-card p-5 pt-6 lg:col-span-7"
           data-testid="app-club-announcements-section"
         >
+          <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-rose-500 via-[#E63946] to-amber-500" />
           <div className="mb-4">
-            <h2 className="flex items-center gap-2 text-lg font-bold tracking-tight text-foreground">
-              <Megaphone className="h-4 w-4 text-primary" />
+            <h2 className="font-heading flex items-center gap-2 text-xl font-bold tracking-tight text-foreground">
+              <Megaphone className="h-5 w-5 text-[#E63946]" />
               <span>{t("clubAnnouncementsTitle")}</span>
             </h2>
             <p className="mt-0.5 text-xs text-muted-foreground">
@@ -325,10 +388,17 @@ export function AppDashboardClient({
 
           {clubAnnouncements.length === 0 ? (
             <div
-              className="flex flex-1 items-center justify-center rounded-xl border border-dashed border-border/70 px-4 py-8 text-center text-xs text-muted-foreground"
+              className="flex flex-1 flex-col items-center justify-center rounded-xl border border-dashed border-border/80 px-4 py-6 text-center"
               data-testid="app-club-announcements-empty"
             >
-              {t("clubAnnouncementsEmpty")}
+              <MascotLottie
+                variant="emptyTable"
+                alt={t("clubAnnouncementsTitle")}
+                className="mb-2 h-20 w-20"
+              />
+              <p className="text-xs text-muted-foreground">
+                {t("clubAnnouncementsEmpty")}
+              </p>
             </div>
           ) : (
             <div
@@ -339,29 +409,32 @@ export function AppDashboardClient({
                 <Link
                   key={item.id}
                   href={`/clubs/${encodeURIComponent(item.clubSlug)}?tab=announcements&announcementId=${encodeURIComponent(item.id)}`}
-                  className="group block rounded-xl border border-border/80 bg-muted/15 p-3.5 transition-colors hover:border-primary/40 hover:bg-muted/30"
+                  className="group block rounded-xl border border-border bg-muted p-3.5 transition-all hover:border-rose-500/45 hover:bg-accent"
                   data-testid={`app-club-announcement-card-${item.id}`}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <Badge variant="secondary" className="max-w-[70%] truncate text-xs">
+                    <Badge
+                      variant="secondary"
+                      className="max-w-[70%] truncate border border-border bg-card text-xs"
+                    >
                       {item.clubName}
                     </Badge>
-                    <span className="text-xs text-muted-foreground">
+                    <span className="text-xs tabular-nums text-muted-foreground">
                       {dateFormatter.format(new Date(item.createdAt))}
                     </span>
                   </div>
-                  <h3 className="mt-1.5 flex items-center gap-1.5 font-semibold text-sm text-foreground group-hover:text-primary">
+                  <h3 className="mt-1.5 flex items-center gap-1.5 text-sm font-semibold text-foreground group-hover:text-primary">
                     {item.isPinned ? (
-                      <Pin className="h-3.5 w-3.5 shrink-0 text-primary" />
+                      <Pin className="h-3.5 w-3.5 shrink-0 text-amber-400" />
                     ) : null}
                     <span className="line-clamp-1">{item.title}</span>
                   </h3>
                   <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">
                     {item.content}
                   </p>
-                  <span className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-primary">
+                  <span className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-primary">
                     {t("viewAnnouncement")}
-                    <ArrowRight className="h-3 w-3" />
+                    <ArrowRight className="h-3 w-3 transition-transform group-hover:translate-x-0.5" />
                   </span>
                 </Link>
               ))}
@@ -371,17 +444,24 @@ export function AppDashboardClient({
       </section>
 
       {/* Preferred Area / Location Filter (Browser-persisted) */}
-      <Card className="p-4 sm:p-5" data-testid="app-location-filter-card">
+      <Card
+        className="rounded-2xl border-border bg-card p-4 sm:p-5"
+        data-testid="app-location-filter-card"
+      >
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="space-y-1">
             <label
               htmlFor="app-preferred-location"
-              className="inline-flex items-center gap-1.5 text-sm font-medium text-foreground"
+              className="inline-flex items-center gap-2 text-sm font-semibold text-foreground"
             >
-              <MapPin className="h-4 w-4 text-primary" />
+              <span className="inline-flex h-6 w-6 items-center justify-center rounded-md border border-blue-500/30 bg-blue-500/15 text-primary">
+                <MapPin className="h-3.5 w-3.5" />
+              </span>
               {t("locationLabel")}
             </label>
-            <p className="text-xs text-muted-foreground">{t("locationSavedHint")}</p>
+            <p className="text-xs text-muted-foreground">
+              {t("locationSavedHint")}
+            </p>
           </div>
 
           <div className="flex w-full items-center gap-2 sm:max-w-md">
@@ -393,9 +473,9 @@ export function AppDashboardClient({
               placeholder={t("locationPlaceholder")}
             />
             {preferredLocation ? (
-              <Button
+              <TactileButton
                 type="button"
-                variant="outline"
+                tone="slate"
                 size="sm"
                 data-testid="app-location-clear"
                 onClick={() => updatePreferredLocation("")}
@@ -403,186 +483,174 @@ export function AppDashboardClient({
               >
                 <X className="h-3.5 w-3.5" />
                 {t("clearLocation")}
-              </Button>
+              </TactileButton>
             ) : null}
           </div>
         </div>
       </Card>
 
-      {/* Events Row */}
-      <section className="space-y-4" data-testid="app-events-section">
+      {/* Events Near You — Tournament Pass / Match Ticket Cards */}
+      <section className="space-y-5" data-testid="app-events-section">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <h2 className="text-2xl font-bold tracking-tight text-foreground">
+            <h2 className="font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
               {t("eventsTitle")}
             </h2>
-            <p className="mt-1 text-sm text-muted-foreground">{t("eventsSubtitle")}</p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {t("eventsSubtitle")}
+            </p>
           </div>
 
-          <Link
+          <TactileButton
             href="/events"
-            className={cn(
-              buttonVariants({ variant: "outline", size: "sm" }),
-              "gap-1.5 self-start rounded-full sm:self-auto"
-            )}
+            tone="slate"
+            size="sm"
+            className="self-start sm:self-auto"
           >
-            {t("seeAllEvents")}
+            <span>{t("seeAllEvents")}</span>
             <ArrowRight className="h-3.5 w-3.5" />
-          </Link>
+          </TactileButton>
         </div>
 
         {visibleEvents.length === 0 ? (
-          <Card className="border-dashed">
-            <CardContent className="py-8 text-center text-sm text-muted-foreground">
-              {t("eventsEmpty")}
+          <Card className="border-dashed p-8 text-center">
+            <CardContent className="flex flex-col items-center p-0">
+              <MascotLottie
+                variant="emptyTable"
+                alt={t("eventsTitle")}
+                className="mb-3 h-24 w-24"
+              />
+              <p className="text-sm text-muted-foreground">
+                {t("eventsEmpty")}
+              </p>
+              <TactileButton
+                href="/events"
+                tone="blue"
+                size="sm"
+                className="mt-4"
+              >
+                {t("browseEvents")}
+              </TactileButton>
             </CardContent>
           </Card>
         ) : (
           <div
-            className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
+            className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4"
             data-testid="app-events-row"
           >
             {visibleEvents.map((event) => (
-              <Link key={event.id} href="/events" className="group block">
-                <Card
-                  data-testid="app-event-card"
-                  className="flex h-full flex-col justify-between transition-colors group-hover:border-primary/40"
-                >
-                  <CardHeader className="space-y-2 pb-3">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground">
-                        <Calendar className="h-3.5 w-3.5 text-primary" />
-                        {dateFormatter.format(new Date(event.startAt))}
-                      </span>
-                      {event.isBoosted ? (
-                        <Badge className="gap-1 bg-amber-500/20 text-amber-300">
-                          <Sparkles className="h-3 w-3" />
-                          {tLanding("eventsPreview.boosted")}
-                        </Badge>
-                      ) : null}
-                    </div>
-                    <CardTitle className="line-clamp-2 text-base">{event.title}</CardTitle>
-                  </CardHeader>
-                  <CardContent className="pt-0">
-                    <p className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-                      <MapPin className="h-3.5 w-3.5 shrink-0" />
-                      <span className="truncate">
-                        {[event.city, event.state, event.country].filter(Boolean).join(", ") || "—"}
-                      </span>
-                    </p>
-                  </CardContent>
-                </Card>
-              </Link>
+              <EventPassCard
+                key={event.id}
+                event={event}
+                locale={locale}
+                testId="app-event-card"
+              />
             ))}
           </div>
         )}
       </section>
 
-      {/* Clubs Row */}
-      <section className="space-y-4" data-testid="app-clubs-section">
+      {/* Clubs to Explore — Club Pennant & Jersey Banner Cards */}
+      <section className="space-y-5" data-testid="app-clubs-section">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <h2 className="text-2xl font-bold tracking-tight text-foreground">
+            <h2 className="font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
               {t("clubsTitle")}
             </h2>
-            <p className="mt-1 text-sm text-muted-foreground">{t("clubsSubtitle")}</p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {t("clubsSubtitle")}
+            </p>
           </div>
 
-          <Link
+          <TactileButton
             href="/clubs"
-            className={cn(
-              buttonVariants({ variant: "outline", size: "sm" }),
-              "gap-1.5 self-start rounded-full sm:self-auto"
-            )}
+            tone="slate"
+            size="sm"
+            className="self-start sm:self-auto"
           >
-            {t("seeAllClubs")}
+            <span>{t("seeAllClubs")}</span>
             <ArrowRight className="h-3.5 w-3.5" />
-          </Link>
+          </TactileButton>
         </div>
 
         {visibleClubs.length === 0 ? (
-          <Card className="border-dashed">
-            <CardContent className="py-8 text-center text-sm text-muted-foreground">
-              {t("clubsEmpty")}
+          <Card className="border-dashed p-8 text-center">
+            <CardContent className="flex flex-col items-center p-0">
+              <MascotLottie
+                variant="emptyTable"
+                alt={t("clubsTitle")}
+                className="mb-3 h-24 w-24"
+              />
+              <p className="text-sm text-muted-foreground">
+                {t("clubsEmpty")}
+              </p>
+              <TactileButton
+                href="/clubs"
+                tone="blue"
+                size="sm"
+                className="mt-4"
+              >
+                {t("browseClubs")}
+              </TactileButton>
             </CardContent>
           </Card>
         ) : (
           <div
-            className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
+            className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4"
             data-testid="app-clubs-row"
           >
             {visibleClubs.map((club) => (
-              <Link key={club.id} href="/clubs" className="group block">
-                <Card
-                  data-testid="app-club-card"
-                  className="flex h-full flex-col justify-between transition-colors group-hover:border-primary/40"
-                >
-                  <CardHeader className="space-y-2 pb-3">
-                    <div className="flex items-center justify-between gap-2">
-                      <Badge variant="outline" className="gap-1 text-xs">
-                        <Users className="h-3 w-3 text-primary" />
-                        {tLanding("clubsPreview.members", { count: club.memberCount ?? 0 })}
-                      </Badge>
-                    </div>
-                    <CardTitle className="line-clamp-2 text-base">{club.name}</CardTitle>
-                  </CardHeader>
-                  <CardContent className="pt-0">
-                    <p className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-                      <MapPin className="h-3.5 w-3.5 shrink-0" />
-                      <span className="truncate">
-                        {[club.city, club.state, club.country].filter(Boolean).join(", ") || "—"}
-                      </span>
-                    </p>
-                  </CardContent>
-                </Card>
-              </Link>
+              <ClubPennantCard
+                key={club.id}
+                club={club}
+                primaryCtaLabel={tClubs("viewDetails")}
+                testId="app-club-card"
+              />
             ))}
           </div>
         )}
       </section>
 
-      {/* Scoreboard Section with Pingo */}
+      {/* Scoreboard Promo Card — Two-Tone Table Surface */}
       <section data-testid="app-scoreboard-section">
-        <Card className="overflow-hidden border-emerald-500/20 bg-gradient-to-br from-slate-900 via-slate-900 to-emerald-950/40 p-6 sm:p-8">
-          <div className="grid items-center gap-6 md:grid-cols-[0.75fr_1.25fr]">
+        <Card className="relative overflow-hidden rounded-2xl border-[#1E3354] bg-gradient-to-r from-[#0B3B60] via-[#0F1E36] to-[#4A1021] p-6 shadow-soft sm:p-8">
+          <div className="relative z-10 grid items-center gap-6 md:grid-cols-[0.75fr_1.25fr]">
             <div className="flex justify-center">
-              <div className="flex h-44 w-44 items-center justify-center rounded-2xl border border-emerald-400/20 bg-emerald-500/10 p-4 shadow-inner sm:h-52 sm:w-52">
-                <img
-                  src="/mascot-5.svg"
+              <div className="flex h-44 w-44 items-center justify-center rounded-2xl border border-emerald-400/35 bg-emerald-500/10 p-4 shadow-[0_0_32px_-8px_rgba(16,185,129,0.4)] sm:h-52 sm:w-52">
+                <MascotLottie
+                  variant="emptyTable"
+                  imageSrc="/mascot-5.svg"
+                  fallbackImageSrc="/mascot-3.png"
                   alt="Pingo mascot with scoreboard"
-                  data-testid="app-scoreboard-mascot"
-                  className="h-36 w-36 object-contain drop-shadow-xl sm:h-44 sm:w-44"
-                  onError={(e) => {
-                    e.currentTarget.onerror = null;
-                    e.currentTarget.src = "/mascot-3.png";
-                  }}
+                  testId="app-scoreboard-mascot"
+                  className="h-36 w-36 sm:h-44 sm:w-44"
                 />
               </div>
             </div>
 
             <div className="space-y-4">
-              <div className="inline-flex items-center gap-2 rounded-full border border-emerald-400/30 bg-emerald-500/10 px-3 py-1 text-xs font-medium text-emerald-300">
+              <div className="inline-flex items-center gap-2 rounded-full border border-emerald-400/40 bg-emerald-500/15 px-3 py-1 text-xs font-semibold text-emerald-300">
                 <Trophy className="h-3.5 w-3.5" />
                 {t("scoreboardEyebrow")}
               </div>
-              <h2 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+              <h2 className="font-heading text-2xl font-bold tracking-tight text-white sm:text-3xl">
                 {t("scoreboardTitle")}
               </h2>
-              <p className="max-w-xl text-sm leading-relaxed text-muted-foreground sm:text-base">
+              <p className="max-w-xl text-sm leading-relaxed text-slate-200/85 sm:text-base">
                 {t("scoreboardDescription")}
               </p>
               <div className="flex flex-wrap gap-3 pt-1">
                 <Link
                   href="/scoreboard"
                   data-testid="app-scoreboard-link"
-                  className={cn(buttonVariants({ variant: "default" }), "gap-2")}
+                  className={tactileButtonClasses("blue", "default", "gap-2")}
                 >
                   <Trophy className="h-4 w-4" />
-                  {t("openScoreboard")}
+                  <span>{t("openScoreboard")}</span>
                 </Link>
                 <Link
                   href="/profiles/history"
-                  className={cn(buttonVariants({ variant: "outline" }))}
+                  className={tactileButtonClasses("slate", "default")}
                 >
                   {t("viewHistory")}
                 </Link>

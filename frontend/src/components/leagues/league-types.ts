@@ -428,9 +428,13 @@ export type PodiumEntryView = {
   playerId: string;
   displayName: string;
   clubName: string | null;
+  linkedUserId?: string | null;
+  avatarUrl?: string | null;
   partnerPlayerId: string | null;
   partnerDisplayName: string | null;
   partnerClubName: string | null;
+  partnerLinkedUserId?: string | null;
+  partnerAvatarUrl?: string | null;
   partnerNames: string[];
   placement: number;
   points: number;
@@ -466,9 +470,13 @@ export type StandingsRowView = {
   playerId: string;
   displayName: string;
   clubName: string | null;
+  linkedUserId?: string | null;
+  avatarUrl?: string | null;
   partnerPlayerId: string | null;
   partnerDisplayName: string | null;
   partnerClubName: string | null;
+  partnerLinkedUserId?: string | null;
+  partnerAvatarUrl?: string | null;
   partnerNames: string[];
   totalPoints: number;
   highestStagePoints: number;

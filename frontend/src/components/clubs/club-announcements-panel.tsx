@@ -473,10 +473,10 @@ export const ClubAnnouncementsPanel: React.FC<ClubAnnouncementsPanelProps> = ({
                   className={cn(
                     "space-y-3 rounded-xl border p-4 transition-colors",
                     isHighlighted
-                      ? "border-primary bg-primary/10 ring-2 ring-primary/40"
+                      ? "border-primary bg-card ring-2 ring-primary/40"
                       : item.isPinned
-                        ? "border-primary/40 bg-primary/5"
-                        : "border-border/80 bg-muted/15"
+                        ? "border-primary/40 bg-card"
+                        : "border-border bg-muted"
                   )}
                 >
                   {isEditingThis ? (
@@ -596,7 +596,7 @@ export const ClubAnnouncementsPanel: React.FC<ClubAnnouncementsPanelProps> = ({
                       </p>
 
                       {item.imageUrl ? (
-                        <div className="overflow-hidden rounded-lg border border-border/70 bg-background/50">
+                        <div className="overflow-hidden rounded-lg border border-border bg-background">
                           <img
                             src={item.imageUrl}
                             alt={item.title}

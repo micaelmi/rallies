@@ -166,7 +166,7 @@
       "gripStyleLabel": "Estilo de Empunhadura",
       "gripStylePlaceholder": "Selecione sua empunhadura principal",
       "gripStyles": {
-        "shakehand": "🏓 Clássica (Shakehand)",
+        "shakehand": "🏓 Clássico",
         "penhold_traditional": "🏓 Caneta Chinesa",
         "penhold_modern": "🏓 Caneta Japonesa"
       },
@@ -178,9 +178,9 @@
       },
       "playStyleLabel": "Estilo de Jogo",
       "playStyles": {
-        "OFFENSIVE": "Ofensivo (Ataque)",
+        "OFFENSIVE": "Ofensivo",
         "ALLROUND": "Allround (Equilibrado)",
-        "DEFENSIVE": "Defensivo (Defesa)"
+        "DEFENSIVE": "Defensivo"
       },
       "categoryLabel": "Categoria",
       "categoryPlaceholder": "ex: SUB 19 M, Absoluto, Sênior",
@@ -225,7 +225,7 @@
         "CLUB_MATES": "Apenas colegas de clube"
       },
       "gripStyle": {
-        "SHAKEHAND": "Clássico (Shakehand)",
+        "SHAKEHAND": "Clássico",
         "PENHOLD_CHINESE": "Caneta Chinesa",
         "PENHOLD_JAPANESE": "Caneta Japonesa"
       },
@@ -235,9 +235,9 @@
         "AMBIDEXTROUS": "Ambidestro"
       },
       "playStyle": {
-        "OFFENSIVE": "Ofensivo (Ataque)",
+        "OFFENSIVE": "Ofensivo",
         "ALLROUND": "Allround (Equilibrado)",
-        "DEFENSIVE": "Defensivo (Defesa)"
+        "DEFENSIVE": "Defensivo"
       },
       "ratingSystem": {
         "CBTM": "CBTM",
@@ -373,7 +373,25 @@
       "tournamentsEmpty": "Nenhum resultado de torneio vinculado a este perfil ainda.",
       "placementRank": "{placement}º Lugar",
       "inProgressStatus": "Em Andamento",
-      "completedStatus": "Concluído"
+      "completedStatus": "Concluído",
+      "playerCardEyebrow": "FICHA DE ATLETA",
+      "technicalDetailsTitle": "Detalhes Técnicos e Bio",
+      "shareModalTitle": "Compartilhar Perfil",
+      "shareModalSubtitle": "Copie o link público ou compartilhe esta ficha nas redes sociais.",
+      "shareCopyLink": "Copiar Link",
+      "shareLinkCopied": "Copiado!",
+      "shareViaWhatsApp": "WhatsApp",
+      "shareViaX": "X (Twitter)",
+      "shareViaLinkedIn": "LinkedIn",
+      "shareNative": "Compartilhar...",
+      "shareCardSectionTitle": "Compartilhar Imagem da Ficha",
+      "shareCardSectionSubtitle": "Gere e compartilhe sua ficha colecionável em PNG.",
+      "shareFormatCard": "Card (4:5)",
+      "shareFormatStory": "Story (9:16)",
+      "downloadPlayerCard": "Baixar PNG",
+      "shareCardImage": "Compartilhar Imagem",
+      "shareMessageTemplate": "Confira o perfil de {name} (@{username}) no Rallies!",
+      "ratingSummaryLabel": "RATING"
     },
     "edit": {
       "title": "Editar Ficha de Jogador",
@@ -435,7 +453,9 @@
       "successMessage": "Perfil atualizado com sucesso.",
       "conflictError": "Este nome de usuário já está em uso. Tente outro.",
       "forbiddenError": "Você não tem permissão para editar este perfil.",
-      "genericError": "Não foi possível atualizar o perfil. Verifique os campos e tente novamente."
+      "genericError": "Não foi possível atualizar o perfil. Verifique os campos e tente novamente.",
+      "expandHint": "Expandir",
+      "collapseHint": "Recolher"
     }
   },
   "common": {
@@ -858,6 +878,13 @@
     "switchServer": "Trocar Saque",
     "unauthorizedControlError": "Apenas o organizador ou atletas vinculados podem controlar este placar.",
     "openWatchModeLink": "Abrir Modo Espectador",
+    "archiveMatch": "Arquivar partida",
+    "archivingMatch": "Arquivando...",
+    "archiveMatchConfirmTitle": "Arquivar esta partida?",
+    "archiveMatchConfirmDescription": "Esta partida ficará oculta do seu histórico pessoal.",
+    "archiveMatchConfirmAction": "Arquivar Partida",
+    "archiveMatchCancel": "Cancelar",
+    "zeroZeroNotSavedHint": "Partidas encerradas em 0 a 0 sets não são salvas no histórico.",
     "unknownError": "Algo deu errado. Tente novamente."
   },
   "support": {
@@ -944,6 +971,7 @@
     "clearFilters": "Limpar",
     "myLeaguesTitle": "Ligas que Você Gerencia",
     "publicLeaguesTitle": "Ligas Públicas",
+    "openLeagueCta": "Ver Liga",
     "emptyPublic": "Nenhuma liga pública encontrada para essa busca.",
     "seasonsCount": "{count} temporadas",
     "stagesCount": "{count} etapas",
@@ -990,6 +1018,9 @@
     "podiumPlace1": "1º Lugar",
     "podiumPlace2": "2º Lugar",
     "podiumPlace3": "3º Lugar",
+    "championRibbonSingular": "CAMPEÃO",
+    "championsRibbon": "CAMPEÕES",
+    "youBadge": "Você",
     "pointsUnit": "pts",
     "partnerPrefix": "Dupla com",
     "partnersLabel": "Parceiros",
@@ -1337,6 +1368,7 @@
     "myTournamentsTitle": "Meus Torneios",
     "publicTournamentsTitle": "Torneios Públicos",
     "categoriesCount": "{count} categorias",
+    "openTournamentCta": "Ver Torneio",
     "emptyPublic": "Nenhum torneio público encontrado.",
     "backToTournaments": "Voltar para Torneios",
     "editTournamentCta": "Editar Torneio",

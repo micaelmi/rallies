@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import {
+  ArrowRight,
   Calendar,
   Coins,
   Plus,
@@ -15,6 +16,10 @@ import {
 import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { useOptionalAuthToken } from "@/components/shared/client-auth-token";
+import { MascotLottie } from "@/components/shared/mascot-lottie";
+import { ClubShieldCrest } from "@/components/shared/sport-svgs";
+import { TactileButton } from "@/components/shared/tactile-button";
+import { tactileButtonClasses } from "@/components/shared/tactile-button-styles";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -275,56 +280,92 @@ export function LeaguesExplorerClient({
       key={league.id}
       href={`/leagues/${encodeURIComponent(league.slug)}`}
       data-testid={`league-card-${league.slug}`}
-      className="group block rounded-xl border border-border bg-card/80 p-5 transition-all hover:border-primary/40 hover:bg-card"
+      className="group relative flex h-full cursor-pointer flex-col justify-between overflow-hidden rounded-2xl border border-border bg-card shadow-md transition-all hover:-translate-y-0.5 hover:border-amber-400"
     >
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex items-center gap-3 min-w-0">
-          {league.logoUrl ? (
-            <img
-              src={league.logoUrl}
-              alt={league.name}
-              className="h-11 w-11 shrink-0 rounded-lg border border-border object-cover"
-            />
-          ) : (
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-primary/25 bg-primary/10 text-primary">
-              <Trophy className="h-5 w-5" />
-            </div>
-          )}
-          <div className="min-w-0">
-            <h3 className="truncate font-semibold text-foreground text-base group-hover:text-primary">
-              {league.name}
-            </h3>
-            <p className="truncate text-xs text-muted-foreground">
-              /{league.slug}
-            </p>
+      <div>
+        {/* Championship Top Header Banner */}
+        <div className="relative h-20 w-full overflow-hidden bg-[linear-gradient(135deg,#0B3B60_0%,#152847_52%,#3A240B_100%)]">
+          <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_85%_20%,rgba(255,159,28,0.28),transparent_55%)]" />
+          <div className="absolute right-3 top-3">
+            <Badge
+              variant="outline"
+              className="border-white/25 bg-black/35 text-[11px] font-semibold text-white"
+            >
+              {league.visibility === "PUBLIC"
+                ? t("visibilityPublic")
+                : t("visibilityPrivate")}
+            </Badge>
           </div>
         </div>
 
-        <Badge variant={league.visibility === "PUBLIC" ? "secondary" : "outline"}>
-          {league.visibility === "PUBLIC"
-            ? t("visibilityPublic")
-            : t("visibilityPrivate")}
-        </Badge>
+        {/* Overlapping League Emblem */}
+        <div className="relative z-10 -mt-7 px-5">
+          <ClubShieldCrest
+            name={league.name}
+            logoUrl={league.logoUrl}
+            size="md"
+            className="border-amber-300/80"
+          />
+        </div>
+
+        <div className="space-y-3 px-5 pb-4 pt-3">
+          <div>
+            <h3 className="font-heading line-clamp-1 text-lg font-bold text-foreground transition-colors group-hover:text-primary">
+              {league.name}
+            </h3>
+            <p className="truncate font-mono text-[11px] text-muted-foreground">
+              /{league.slug}
+            </p>
+          </div>
+
+          {league.description ? (
+            <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">
+              {league.description}
+            </p>
+          ) : null}
+
+          <div className="grid grid-cols-3 gap-2 pt-1">
+            <div className="rounded-xl border border-border bg-muted px-2.5 py-2 text-center">
+              <p className="font-display text-lg font-extrabold leading-none tabular-nums text-foreground">
+                {league.seasonsCount}
+              </p>
+              <p className="mt-1 flex items-center justify-center gap-1 text-[10px] font-medium text-muted-foreground">
+                <Calendar className="h-3 w-3 text-primary" />
+                <span className="truncate">
+                  {t("seasonsCount", { count: league.seasonsCount })}
+                </span>
+              </p>
+            </div>
+            <div className="rounded-xl border border-border bg-muted px-2.5 py-2 text-center">
+              <p className="font-display text-lg font-extrabold leading-none tabular-nums text-amber-400">
+                {league.stagesCount}
+              </p>
+              <p className="mt-1 flex items-center justify-center gap-1 text-[10px] font-medium text-muted-foreground">
+                <Trophy className="h-3 w-3 text-amber-400" />
+                <span className="truncate">
+                  {t("stagesCount", { count: league.stagesCount })}
+                </span>
+              </p>
+            </div>
+            <div className="rounded-xl border border-border bg-muted px-2.5 py-2 text-center">
+              <p className="font-display text-lg font-extrabold leading-none tabular-nums text-emerald-400">
+                {league.playersCount}
+              </p>
+              <p className="mt-1 flex items-center justify-center gap-1 text-[10px] font-medium text-muted-foreground">
+                <Users className="h-3 w-3 text-emerald-400" />
+                <span className="truncate">
+                  {t("playersCount", { count: league.playersCount })}
+                </span>
+              </p>
+            </div>
+          </div>
+        </div>
       </div>
 
-      {league.description ? (
-        <p className="mt-3 line-clamp-2 text-sm text-muted-foreground">
-          {league.description}
-        </p>
-      ) : null}
-
-      <div className="mt-4 flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
-        <span className="inline-flex items-center gap-1">
-          <Calendar className="h-3.5 w-3.5 text-primary/80" />
-          {t("seasonsCount", { count: league.seasonsCount })}
-        </span>
-        <span className="inline-flex items-center gap-1">
-          <Trophy className="h-3.5 w-3.5 text-primary/80" />
-          {t("stagesCount", { count: league.stagesCount })}
-        </span>
-        <span className="inline-flex items-center gap-1">
-          <Users className="h-3.5 w-3.5 text-primary/80" />
-          {t("playersCount", { count: league.playersCount })}
+      <div className="px-5 pb-5">
+        <span className={tactileButtonClasses("blue", "sm", "w-full")}>
+          <span>{t("openLeagueCta")}</span>
+          <ArrowRight className="h-3.5 w-3.5" />
         </span>
       </div>
     </Link>
@@ -332,23 +373,24 @@ export function LeaguesExplorerClient({
 
   return (
     <div className="space-y-8">
-      <Card className="p-6 sm:p-8">
-        <div className="flex flex-wrap items-start justify-between gap-4">
+      <Card className="relative overflow-hidden p-6 sm:p-8">
+        <div className="relative z-10 flex flex-wrap items-start justify-between gap-4">
           <div className="max-w-2xl">
-            <p className="font-semibold text-primary text-xs uppercase tracking-[0.2em]">
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-primary">
               {t("eyebrow")}
             </p>
-            <h1 className="mt-2 font-bold text-foreground text-3xl tracking-tight">
+            <h1 className="mt-2 text-3xl font-bold tracking-tight text-foreground">
               {t("title")}
             </h1>
-            <p className="mt-2 text-muted-foreground text-sm sm:text-base">
+            <p className="mt-2 text-sm text-muted-foreground sm:text-base">
               {t("subtitle")}
             </p>
           </div>
 
           {canShowCreate ? (
-            <Button
+            <TactileButton
               type="button"
+              tone={showCreateForm ? "slate" : "blue"}
               onClick={() => setShowCreateForm((prev) => !prev)}
               data-testid="toggle-create-league-btn"
               className="gap-2"
@@ -364,7 +406,7 @@ export function LeaguesExplorerClient({
                   <span>{t("createCta")}</span>
                 </>
               )}
-            </Button>
+            </TactileButton>
           ) : null}
         </div>
 
@@ -399,7 +441,7 @@ export function LeaguesExplorerClient({
 
       {createSuccessSlug ? (
         <Card
-          className="border-emerald-500/40 bg-emerald-500/10 p-4 flex flex-wrap items-center justify-between gap-3"
+          className="border-emerald-500/50 bg-card p-4 flex flex-wrap items-center justify-between gap-3"
           data-testid="league-created-banner"
         >
           <p className="text-sm font-medium text-emerald-300">
@@ -585,8 +627,9 @@ export function LeaguesExplorerClient({
           {t("publicLeaguesTitle")}
         </h2>
         {leagues.length === 0 ? (
-          <Card className="p-8 text-center text-sm text-muted-foreground">
-            {t("emptyPublic")}
+          <Card className="flex flex-col items-center border-dashed p-8 text-center">
+            <MascotLottie variant="emptyTable" alt={t("publicLeaguesTitle")} className="mb-3 h-24 w-24" />
+            <p className="text-sm text-muted-foreground">{t("emptyPublic")}</p>
           </Card>
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

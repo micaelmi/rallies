@@ -441,7 +441,7 @@ export function ProfileFollowBar({
                       <li
                         key={item.username}
                         data-testid={`follow-modal-row-${item.username}`}
-                        className="flex items-center justify-between gap-3 rounded-xl border border-border/60 bg-muted/15 px-3 py-2.5 transition-colors hover:border-primary/40"
+                        className="flex items-center justify-between gap-3 rounded-xl border border-border bg-muted px-3 py-2.5 transition-colors hover:border-primary/40"
                       >
                         <Link
                           href={`/profiles/${encodeURIComponent(item.username)}`}

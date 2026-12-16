@@ -8,18 +8,23 @@ import {
   MapPin,
   Search,
   Trophy,
-  Users,
   X
 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { Badge } from "@/components/ui/badge";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { useOptionalAuthToken } from "@/components/shared/client-auth-token";
+import { MascotLottie } from "@/components/shared/mascot-lottie";
+import {
+  PaddleIcon,
+  PenholdIcon,
+  PlayerFallbackAvatar
+} from "@/components/shared/sport-svgs";
+import { tactileButtonClasses } from "@/components/shared/tactile-button";
 import { getApiBaseUrl } from "@/lib/api/config";
-import { cn } from "@/lib/utils";
 import {
   formatBestResult,
   type PublicProfileDirectoryItem
@@ -155,69 +160,66 @@ export function ProfilesDirectoryClient({
 
   return (
     <div className="space-y-8">
-      <div>
-        <p className="font-semibold text-primary text-xs uppercase tracking-[0.2em]">
-          {t("eyebrow")}
-        </p>
-        <h1 className="mt-2 font-bold text-foreground text-3xl tracking-tight sm:text-4xl">
-          {t("title")}
-        </h1>
-        <p className="mt-2 max-w-2xl text-muted-foreground leading-relaxed">
-          {t("description")}
-        </p>
-      </div>
+      <Card className="relative overflow-hidden p-6 sm:p-8">
+        <div className="relative z-10">
+          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-primary">
+            {t("eyebrow")}
+          </p>
+          <h1 className="mt-2 text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
+            {t("title")}
+          </h1>
+          <p className="mt-2 max-w-2xl leading-relaxed text-muted-foreground">
+            {t("description")}
+          </p>
 
-      {/* Search Bar */}
-      <Card className="p-4 sm:p-5">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="relative flex-1">
-            <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              value={query}
-              onChange={(e) => {
-                setHasInteracted(true);
-                setPage(1);
-                setQuery(e.target.value);
-              }}
-              placeholder={t("searchPlaceholder")}
-              className="pr-20 pl-10"
-              data-testid="profiles-directory-search"
-            />
-            {query ? (
-              <button
-                type="button"
-                onClick={() => {
+          <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="relative flex-1">
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                value={query}
+                onChange={(e) => {
                   setHasInteracted(true);
                   setPage(1);
-                  setQuery("");
+                  setQuery(e.target.value);
                 }}
-                className="absolute top-1/2 right-3 inline-flex -translate-y-1/2 items-center gap-1 text-muted-foreground text-xs hover:text-foreground"
-              >
-                <X className="h-3.5 w-3.5" />
-                <span>{t("clearSearch")}</span>
-              </button>
-            ) : null}
-          </div>
+                placeholder={t("searchPlaceholder")}
+                className="pl-10 pr-20"
+                data-testid="profiles-directory-search"
+              />
+              {query ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setHasInteracted(true);
+                    setPage(1);
+                    setQuery("");
+                  }}
+                  className="absolute right-3 top-1/2 inline-flex -translate-y-1/2 items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+                >
+                  <X className="h-3.5 w-3.5" />
+                  <span>{t("clearSearch")}</span>
+                </button>
+              ) : null}
+            </div>
 
-          <div className="flex items-center gap-2 text-muted-foreground text-sm">
-            {isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-            <span data-testid="profiles-directory-count">
-              {t("resultsCount", { count: total })}
-            </span>
+            <div className="flex items-center gap-2 text-sm text-muted-foreground">
+              {isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+              <span data-testid="profiles-directory-count" className="tabular-nums">
+                {t("resultsCount", { count: total })}
+              </span>
+            </div>
           </div>
         </div>
       </Card>
 
       {/* Directory Grid */}
       {items.length === 0 ? (
-        <Card className="p-10 text-center">
-          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-muted/40 text-muted-foreground">
-            <Users className="h-7 w-7" />
-          </div>
-          <h2 className="font-semibold text-foreground text-lg">
+        <Card className="flex flex-col items-center border-dashed p-10 text-center">
+          <MascotLottie variant="emptyTable" alt={t("title")} className="mb-3 h-24 w-24" />
+          <h2 className="text-lg font-semibold text-foreground">
             {t("emptyTitle")}
           </h2>
-          <p className="mt-1 text-muted-foreground text-sm">
+          <p className="mt-1 text-sm text-muted-foreground">
             {t("emptyDescription")}
           </p>
         </Card>
@@ -228,16 +230,26 @@ export function ProfilesDirectoryClient({
             const location = [player.city, player.state, player.country]
               .filter(Boolean)
               .join(", ");
+            const isPenhold =
+              player.gripStyle &&
+              player.gripStyle.toUpperCase().includes("PENHOLD");
 
             return (
               <Card
                 key={player.username}
                 data-testid={`profile-card-${player.username}`}
-                className="flex flex-col justify-between gap-4 p-5 transition-colors hover:border-primary/40"
+                className="group relative flex cursor-pointer flex-col justify-between gap-4 overflow-hidden border border-border border-t-2 border-t-amber-400/75 bg-card p-5 shadow-md transition-all hover:-translate-y-0.5 hover:border-amber-400/90"
               >
+                {/* Gold Corner Category Badge */}
+                {player.category ? (
+                  <Badge className="absolute right-3 top-3 border-amber-300/60 bg-gradient-to-r from-amber-400 to-amber-500 text-[11px] font-bold text-slate-950 shadow-sm">
+                    {player.category}
+                  </Badge>
+                ) : null}
+
                 <div className="space-y-4">
-                  <div className="flex items-center gap-3.5">
-                    <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-primary/20 bg-primary/15 font-bold text-primary text-xl">
+                  <div className="flex items-center gap-3.5 pr-16">
+                    <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-amber-400/60 bg-background shadow-md">
                       {player.avatarUrl ? (
                         <img
                           src={player.avatarUrl}
@@ -245,35 +257,38 @@ export function ProfilesDirectoryClient({
                           className="h-full w-full object-cover"
                         />
                       ) : (
-                        displayName.charAt(0).toUpperCase()
+                        <PlayerFallbackAvatar
+                          playStyle={player.playStyle}
+                          gripStyle={player.gripStyle}
+                        />
                       )}
                     </div>
                     <div className="min-w-0">
-                      <h2 className="truncate font-bold text-foreground text-base">
+                      <h2 className="truncate text-base font-bold text-foreground">
                         {displayName}
                       </h2>
-                      <p className="truncate font-medium text-primary text-xs">
+                      <p className="truncate text-xs font-semibold text-sky-400">
                         @{player.username}
                       </p>
                       {location && (
-                        <p className="mt-0.5 flex items-center gap-1 truncate text-muted-foreground text-xs">
-                          <MapPin className="h-3 w-3 shrink-0" />
+                        <p className="mt-0.5 flex items-center gap-1 truncate text-xs text-muted-foreground">
+                          <MapPin className="h-3 w-3 shrink-0 text-primary" />
                           <span className="truncate">{location}</span>
                         </p>
                       )}
                     </div>
                   </div>
 
-                  {/* Specs badges */}
+                  {/* Specs badges with equipment icons */}
                   <div className="flex flex-wrap gap-1.5">
-                    {player.category ? (
-                      <Badge variant="default" className="text-xs">
-                        {player.category}
-                      </Badge>
-                    ) : null}
                     {player.gripStyle ? (
-                      <Badge variant="secondary" className="text-xs">
-                        {tEnums(`gripStyle.${player.gripStyle}`)}
+                      <Badge variant="secondary" className="gap-1 text-xs">
+                        {isPenhold ? (
+                          <PenholdIcon className="h-3.5 w-3.5 text-rose-400" />
+                        ) : (
+                          <PaddleIcon className="h-3.5 w-3.5 text-rose-400" />
+                        )}
+                        <span>{tEnums(`gripStyle.${player.gripStyle}`)}</span>
                       </Badge>
                     ) : null}
                     {player.dominantHand ? (
@@ -288,7 +303,7 @@ export function ProfilesDirectoryClient({
                     ) : null}
                   </div>
 
-                  {/* Rating pills / Casual badge */}
+                  {/* Rating strip */}
                   <div className="flex flex-wrap gap-1.5">
                     {player.hasNoRating ? (
                       <Badge variant="secondary" className="text-xs">
@@ -301,8 +316,16 @@ export function ProfilesDirectoryClient({
                             ? rating.customSystemName
                             : tEnums(`ratingSystem.${rating.system}`);
                         return (
-                          <Badge key={idx} variant="success" className="text-xs">
-                            {systemLabel}: {rating.points} pts
+                          <Badge
+                            key={idx}
+                            variant="outline"
+                            className="border-amber-400/50 bg-amber-500/15 text-xs font-semibold text-amber-700 dark:text-amber-300"
+                          >
+                            {systemLabel}:{" "}
+                            <span className="font-display ml-1 text-sm font-extrabold tabular-nums">
+                              {rating.points}
+                            </span>{" "}
+                            pts
                           </Badge>
                         );
                       })
@@ -311,8 +334,8 @@ export function ProfilesDirectoryClient({
 
                   {/* Top result highlight */}
                   {player.topResult ? (
-                    <p className="flex items-start gap-1.5 rounded-lg bg-muted/30 px-2.5 py-2 text-muted-foreground text-xs">
-                      <Trophy className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-500" />
+                    <p className="flex items-start gap-1.5 rounded-lg border border-border bg-muted px-2.5 py-2 text-xs text-muted-foreground">
+                      <Trophy className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-400" />
                       <span className="line-clamp-2">
                         {formatBestResult(
                           player.topResult,
@@ -325,9 +348,10 @@ export function ProfilesDirectoryClient({
 
                 <Link
                   href={`/profiles/${encodeURIComponent(player.username)}`}
-                  className={cn(
-                    buttonVariants({ variant: "outline", size: "sm" }),
-                    "w-full gap-1.5"
+                  className={tactileButtonClasses(
+                    "blue",
+                    "sm",
+                    "w-full gap-1.5 after:absolute after:inset-0 after:z-0"
                   )}
                 >
                   <span>{t("viewProfile")}</span>

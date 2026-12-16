@@ -5,85 +5,85 @@
 @layer base {
   :root,
   .dark {
-    /* Dark mode default per docs/14-design-patterns.md */
-    --background: 240 10% 3.9%;          /* #09090b - Darkest background */
-    --foreground: 0 0% 98%;              /* #fafafa - Clean high-contrast white */
+    /* Court & Arcade dark theme */
+    --background: 220 56% 6%;          /* #070D19 - Arena Midnight */
+    --foreground: 210 40% 98%;         /* #f8fafc - Clean high-contrast white */
 
-    --card: 240 10% 6%;                  /* #121215 - Surface (cards, panels, dialogs) */
-    --card-foreground: 0 0% 98%;
+    --card: 217 57% 14%;               /* #0F1E36 - ITTF Table Navy */
+    --card-foreground: 210 40% 98%;
 
-    --popover: 240 10% 10%;              /* #1e1e24 - Elevated Surface (dropdowns, menus) */
-    --popover-foreground: 0 0% 98%;
+    --popover: 217 54% 18%;            /* #152847 - Elevated Surface */
+    --popover-foreground: 210 40% 98%;
 
-    --primary: 217.2 91.2% 59.8%;        /* #3b82f6 - Medium blue for primary actions & active states */
+    --primary: 221 83% 53%;            /* #2563EB - Court Blue */
     --primary-foreground: 0 0% 100%;
 
-    --secondary: 240 3.7% 15.9%;         /* #27272a - Dark neutral surface */
-    --secondary-foreground: 0 0% 98%;
+    --secondary: 217 44% 20%;          /* #1D2D48 - Deep Slate Blue */
+    --secondary-foreground: 210 40% 98%;
 
-    --muted: 240 3.7% 15.9%;             /* #27272a */
-    --muted-foreground: 240 5% 64.9%;    /* #a1a1aa - Subdued supporting text */
+    --muted: 217 44% 18%;              /* #192842 */
+    --muted-foreground: 215 20% 68%;   /* #9aa8be - Subdued supporting text */
 
-    --accent: 240 3.7% 15.9%;            /* #27272a - Hover / subtle interactive surfaces */
-    --accent-foreground: 0 0% 98%;
+    --accent: 217 54% 18%;             /* #152847 - Hover / subtle interactive surfaces */
+    --accent-foreground: 210 40% 98%;
 
-    --destructive: 0 84.2% 60.2%;        /* #ef4444 - Red for errors and destructive actions */
-    --destructive-foreground: 0 0% 98%;
+    --destructive: 355 78% 56%;        /* #E63946 - Pimpled Rubber Crimson */
+    --destructive-foreground: 0 0% 100%;
 
-    --success: 142.1 70.6% 45.3%;        /* #10b981 - Green for success states */
-    --success-foreground: 0 0% 98%;
+    --success: 160 84% 39%;            /* #10B981 - Court Emerald */
+    --success-foreground: 0 0% 100%;
 
-    --warning: 38 92% 50%;               /* #f59e0b - Amber for warnings */
-    --warning-foreground: 0 0% 98%;
+    --warning: 35 100% 55%;            /* #FF9F1C - 3-Star Ball Amber */
+    --warning-foreground: 220 56% 6%;
 
-    --border: 240 3.7% 15.9%;            /* #27272a - Subtle border */
-    --input: 240 3.7% 15.9%;             /* #27272a - Form input borders */
-    --ring: 217.2 91.2% 59.8%;           /* #3b82f6 - Blue focus ring */
+    --border: 216 48% 22%;             /* #1E3354 - Court Navy Border */
+    --input: 216 48% 22%;              /* #1E3354 - Form input borders */
+    --ring: 221 83% 53%;               /* #2563EB - Blue focus ring */
 
     /* Base radius: 8px (buttons 8px, cards 12px, dialogs 16px) */
-    --radius: 0.5rem;                    /* 8px */
+    --radius: 0.5rem;
 
-    /* Legacy compatibility tokens mapped to new design system */
-    --surface: 240 10% 6%;
-    --surface-strong: 240 10% 10%;
-    --brand: 217.2 91.2% 59.8%;
-    --brand-strong: 217.2 91.2% 50%;
+    /* Legacy compatibility tokens mapped to Court & Arcade design system */
+    --surface: 217 57% 14%;
+    --surface-strong: 217 54% 18%;
+    --brand: 221 83% 53%;
+    --brand-strong: 221 83% 45%;
   }
 
   .light {
-    --background: 0 0% 100%;
-    --foreground: 240 10% 3.9%;
+    --background: 215 35% 97%;
+    --foreground: 220 56% 10%;
 
     --card: 0 0% 100%;
-    --card-foreground: 240 10% 3.9%;
+    --card-foreground: 220 56% 10%;
 
     --popover: 0 0% 100%;
-    --popover-foreground: 240 10% 3.9%;
+    --popover-foreground: 220 56% 10%;
 
-    --primary: 217.2 91.2% 59.8%;
+    --primary: 221 83% 53%;
     --primary-foreground: 0 0% 100%;
 
-    --secondary: 240 4.8% 95.9%;
-    --secondary-foreground: 240 5.9% 10%;
+    --secondary: 215 32% 93%;
+    --secondary-foreground: 220 45% 15%;
 
-    --muted: 240 4.8% 95.9%;
-    --muted-foreground: 240 3.8% 46.1%;
+    --muted: 215 32% 93%;
+    --muted-foreground: 215 20% 42%;
 
-    --accent: 240 4.8% 95.9%;
-    --accent-foreground: 240 5.9% 10%;
+    --accent: 215 35% 94%;
+    --accent-foreground: 220 45% 15%;
 
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 0 0% 98%;
+    --destructive: 355 78% 52%;
+    --destructive-foreground: 0 0% 100%;
 
-    --success: 142.1 70.6% 45.3%;
-    --success-foreground: 0 0% 98%;
+    --success: 160 84% 36%;
+    --success-foreground: 0 0% 100%;
 
-    --warning: 38 92% 50%;
-    --warning-foreground: 0 0% 98%;
+    --warning: 35 95% 48%;
+    --warning-foreground: 220 56% 10%;
 
-    --border: 240 5.9% 90%;
-    --input: 240 5.9% 90%;
-    --ring: 217.2 91.2% 59.8%;
+    --border: 214 28% 87%;
+    --input: 214 28% 87%;
+    --ring: 221 83% 53%;
   }
 }
 
@@ -102,17 +102,19 @@
   body {
     @apply bg-background text-foreground min-h-screen antialiased;
     margin: 0;
-    font-family: var(--font-geist-sans), "Geist", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-family: var(--font-sans), "Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     text-rendering: optimizeLegibility;
   }
 
-  /* Typography Hierarchy per docs/14-design-patterns.md */
+  /* Typography Hierarchy */
   h1 {
     @apply text-3xl sm:text-4xl font-bold tracking-tight text-foreground;
+    font-family: var(--font-heading), "Outfit", sans-serif;
   }
 
   h2 {
     @apply text-2xl sm:text-3xl font-semibold tracking-tight text-foreground;
+    font-family: var(--font-heading), "Outfit", sans-serif;
   }
 
   h3 {
@@ -124,6 +126,40 @@
 .page-shell {
   min-height: 100vh;
   background-color: hsl(var(--background));
+}
+
+/* Court & Arcade Utilities */
+.font-heading {
+  font-family: var(--font-heading), "Outfit", sans-serif;
+}
+
+.font-display {
+  font-family: var(--font-display), "Barlow Condensed", sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+.btn-tactile {
+  border-bottom-width: 4px;
+  transition: transform 100ms ease, border-bottom-width 100ms ease, background-color 150ms ease, box-shadow 150ms ease;
+}
+
+.btn-tactile:active:not(:disabled) {
+  border-bottom-width: 0px;
+  transform: translateY(3px);
+}
+
+.court-grid-bg {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+.light .court-grid-bg {
+  background-image:
+    linear-gradient(to right, rgba(15, 30, 54, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(15, 30, 54, 0.045) 1px, transparent 1px);
+  background-size: 48px 48px;
 }
 
 @keyframes rallies-ball-bounce {
@@ -233,5 +269,9 @@
   .animate-rallies-podium-2,
   .animate-rallies-podium-3 {
     animation: none;
+  }
+
+  .btn-tactile:active:not(:disabled) {
+    transform: none;
   }
 }

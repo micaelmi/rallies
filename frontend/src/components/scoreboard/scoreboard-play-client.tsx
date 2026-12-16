@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type PointerEvent } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState, type PointerEvent } from "react";
 import {
   ArrowLeftRight,
   Check,
@@ -11,18 +11,26 @@ import {
   Repeat,
   RotateCcw,
   Sparkles,
-  Volume2,
   Wifi,
   WifiOff
 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { Link, useRouter } from "@/i18n/navigation";
 import { useOptionalAuthToken } from "@/components/shared/client-auth-token";
+import { MascotLottie } from "@/components/shared/mascot-lottie";
+import {
+  TactileButton,
+  tactileButtonClasses
+} from "@/components/shared/tactile-button";
 import { dispatchWalletUpdated } from "@/components/wallet/wallet-balance-badge";
 import { Badge } from "@/components/ui/badge";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { getApiBaseUrl } from "@/lib/api/config";
+import {
+  ScoreboardCourtHalf,
+  ScoreboardNetDivider
+} from "./scoreboard-table-ui";
 import {
   applyOptimisticPoint,
   BROADCAST_UPGRADE_COST,
@@ -444,6 +452,15 @@ export function ScoreboardPlayClient({ sessionId }: Props) {
         setIsFinishing(false);
         return;
       }
+      const finishPayload = (await response.json().catch(() => null)) as {
+        saved?: boolean;
+      } | null;
+      if (finishPayload?.saved === false) {
+        navigatedHistoryRef.current = true;
+        wsRef.current?.close();
+        router.push("/scoreboard");
+        return;
+      }
       navigateToHistoryOnce();
     } catch {
       setErrorMessage(t("unknownError"));
@@ -637,7 +654,7 @@ export function ScoreboardPlayClient({ sessionId }: Props) {
           <CardTitle>{t("roomNotFound")}</CardTitle>
         </CardHeader>
         <CardContent>
-          <Link href="/scoreboard" className={buttonVariants({ variant: "default" })}>
+          <Link href="/scoreboard" className={tactileButtonClasses("blue", "default")}>
             {t("backToLobby")}
           </Link>
         </CardContent>
@@ -658,32 +675,30 @@ export function ScoreboardPlayClient({ sessionId }: Props) {
     side: "A" as const,
     label: teamALabel,
     points: pendingSetConfirmation ? pendingSetConfirmation.pointsA : room.pointsA,
-    sets: room.setsWonA,
-    theme:
-      "border-sky-500/40 bg-gradient-to-br from-sky-950 via-slate-950 to-slate-900 text-white"
+    sets: room.setsWonA
   };
   const sideConfigB = {
     side: "B" as const,
     label: teamBLabel,
     points: pendingSetConfirmation ? pendingSetConfirmation.pointsB : room.pointsB,
-    sets: room.setsWonB,
-    theme:
-      "border-rose-500/40 bg-gradient-to-br from-rose-950 via-slate-950 to-slate-900 text-white"
+    sets: room.setsWonB
   };
   const orderedSides = isSidesSwapped
     ? [sideConfigB, sideConfigA]
     : [sideConfigA, sideConfigB];
+  const totalPointsInSet = sideConfigA.points + sideConfigB.points;
+  const isDeuceServeMode = sideConfigA.points >= 10 && sideConfigB.points >= 10;
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-3 sm:p-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card p-3 shadow-md sm:p-4">
         <div className="flex flex-wrap items-center gap-2">
           <Badge variant={wsConnected ? "default" : "outline"} className="gap-1.5">
             {wsConnected ? <Wifi className="h-3.5 w-3.5" /> : <WifiOff className="h-3.5 w-3.5" />}
             {wsConnected ? t("liveConnected") : t("reconnecting")}
           </Badge>
 
-          <Badge variant="secondary">
+          <Badge variant="secondary" className="tabular-nums">
             {t("setProgress", { current: room.currentGameNumber, bestOf: room.bestOf })}
           </Badge>
 
@@ -706,7 +721,7 @@ export function ScoreboardPlayClient({ sessionId }: Props) {
           ) : null}
 
           {matchPointSide ? (
-            <Badge className="bg-amber-500 text-slate-950" data-testid="badge-match-point">
+            <Badge className="bg-amber-500 font-bold text-slate-950" data-testid="badge-match-point">
               {t("matchPoint")} ({matchPointSide === "A" ? teamALabel : teamBLabel})
             </Badge>
           ) : null}
@@ -749,35 +764,35 @@ export function ScoreboardPlayClient({ sessionId }: Props) {
           </Button>
 
           {!room.broadcastUnlocked ? (
-            <Button
+            <TactileButton
               type="button"
-              variant="secondary"
+              tone="amber"
               size="sm"
               onClick={() => setShowUpgradeModal(true)}
               data-testid="open-upgrade-broadcast-btn"
             >
-              <Sparkles className="mr-1.5 h-3.5 w-3.5" />
-              {t("upgradeBroadcast")}
-            </Button>
+              <Sparkles className="h-3.5 w-3.5" />
+              <span>{t("upgradeBroadcast")}</span>
+            </TactileButton>
           ) : null}
 
-          <Button
+          <TactileButton
             type="button"
-            variant="default"
+            tone="crimson"
             size="sm"
             disabled={isFinishing}
             onClick={handleFinishMatch}
             data-testid="finish-match-btn"
           >
-            <Flag className="mr-1.5 h-3.5 w-3.5" />
-            {isFinishing ? t("finishingMatch") : t("finishMatch")}
-          </Button>
+            <Flag className="h-3.5 w-3.5" />
+            <span>{isFinishing ? t("finishingMatch") : t("finishMatch")}</span>
+          </TactileButton>
         </div>
       </div>
 
       {room.canControl === false ? (
         <div
-          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-2.5 text-sm text-amber-200"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/40 bg-card px-4 py-2.5 text-sm text-amber-300"
           data-testid="scoreboard-readonly-notice"
         >
           <span>{t("unauthorizedControlError")}</span>
@@ -791,88 +806,68 @@ export function ScoreboardPlayClient({ sessionId }: Props) {
       ) : null}
 
       {errorMessage ? (
-        <p className="rounded-lg border border-destructive/40 bg-destructive/10 px-4 py-2 text-sm text-destructive">
+        <p className="rounded-xl border border-destructive/40 bg-card px-4 py-2 text-sm text-destructive">
           {errorMessage}
         </p>
       ) : null}
 
-      <div className="grid gap-4 md:grid-cols-2" data-testid="scoreboard-sides-grid">
-        {orderedSides.map((sideConfig) => {
+      <div
+        className="grid gap-3 md:grid-cols-[1fr_16px_1fr] md:items-stretch"
+        data-testid="scoreboard-sides-grid"
+      >
+        {orderedSides.map((sideConfig, index) => {
           const isServing = room.currentServerSide === sideConfig.side;
           return (
-            <div key={sideConfig.side} className="space-y-2">
-              <div
-                role="button"
-                tabIndex={0}
-                aria-label={`${sideConfig.label} ${t("tapToScore")}`}
-                data-testid={`score-zone-${sideConfig.side}`}
-                onPointerDown={(event) => handleZonePointerDown(sideConfig.side, event)}
-                onPointerUp={(event) => handleZonePointerUp(sideConfig.side, event)}
-                onClick={() => handleZoneClick(sideConfig.side)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter" || event.key === " ") {
-                    event.preventDefault();
-                    void sendPointMutation(sideConfig.side, 1);
-                  }
-                }}
-                className={`relative flex min-h-[260px] select-none flex-col justify-between rounded-2xl border-2 p-6 shadow-lg transition active:scale-[0.99] sm:min-h-[340px] ${sideConfig.theme}`}
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <p className="text-xs font-semibold uppercase tracking-widest text-white/60">
-                      {sideConfig.side === "A" ? "Side A" : "Side B"}
-                    </p>
-                    <h2 className="mt-0.5 text-xl font-bold sm:text-2xl">{sideConfig.label}</h2>
-                  </div>
+            <Fragment key={sideConfig.side}>
+              {index === 1 ? <ScoreboardNetDivider /> : null}
+              <div className="space-y-2">
+                <ScoreboardCourtHalf
+                  side={sideConfig.side}
+                  label={sideConfig.label}
+                  points={sideConfig.points}
+                  sets={sideConfig.sets}
+                  bestOf={room.bestOf}
+                  isServing={isServing}
+                  totalPoints={totalPointsInSet}
+                  isDeuceMode={isDeuceServeMode}
+                  serveLabel={t("serve")}
+                  serveLayoutId="scoreboard-serve-pill"
+                  interactive
+                  zoneAriaLabel={`${sideConfig.label} ${t("tapToScore")}`}
+                  zoneTestId={`score-zone-${sideConfig.side}`}
+                  scoreTestId={`score-value-${sideConfig.side}`}
+                  setsTestId={`sets-${sideConfig.side}`}
+                  serveBadgeTestId={`serve-badge-${sideConfig.side}`}
+                  topLeftEyebrow={sideConfig.side === "A" ? "Side A" : "Side B"}
+                  bottomLeftText={t("tapToScore")}
+                  bottomRightContent={t("swipeToUndo")}
+                  onPointerDown={(event) => handleZonePointerDown(sideConfig.side, event)}
+                  onPointerUp={(event) => handleZonePointerUp(sideConfig.side, event)}
+                  onClick={() => handleZoneClick(sideConfig.side)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter" || event.key === " ") {
+                      event.preventDefault();
+                      void sendPointMutation(sideConfig.side, 1);
+                    }
+                  }}
+                />
 
-                  <div className="flex items-center gap-2">
-                    {isServing ? (
-                      <Badge
-                        className="bg-emerald-400 font-semibold text-slate-950"
-                        data-testid={`serve-badge-${sideConfig.side}`}
-                      >
-                        <Volume2 className="mr-1 h-3 w-3" />
-                        {t("serve")}
-                      </Badge>
-                    ) : null}
-                    <Badge
-                      variant="outline"
-                      className="border-white/30 bg-white/10 text-base font-bold text-white"
-                      data-testid={`sets-${sideConfig.side}`}
-                    >
-                      {sideConfig.sets}
-                    </Badge>
-                  </div>
-                </div>
-
-                <div className="my-4 flex items-center justify-center">
-                  <span
-                    className="font-mono text-7xl font-black tabular-nums tracking-tight sm:text-9xl"
-                    data-testid={`score-value-${sideConfig.side}`}
-                  >
-                    {sideConfig.points}
+                <TactileButton
+                  type="button"
+                  tone="slate"
+                  size="sm"
+                  className="w-full gap-1.5"
+                  disabled={sideConfig.points <= 0 || isFinished}
+                  onClick={() => void sendPointMutation(sideConfig.side, -1)}
+                  data-testid={`undo-${sideConfig.side}`}
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  <span>
+                    {t("undoPoint")} ({sideConfig.label})
                   </span>
-                </div>
-
-                <div className="flex items-center justify-between text-xs text-white/65">
-                  <span>{t("tapToScore")}</span>
-                  <span>{t("swipeToUndo")}</span>
-                </div>
+                </TactileButton>
               </div>
-
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="w-full gap-1.5"
-                disabled={sideConfig.points <= 0 || isFinished}
-                onClick={() => void sendPointMutation(sideConfig.side, -1)}
-                data-testid={`undo-${sideConfig.side}`}
-              >
-                <RotateCcw className="h-3.5 w-3.5" />
-                {t("undoPoint")} ({sideConfig.label})
-              </Button>
-            </div>
+            </Fragment>
           );
         })}
       </div>
@@ -884,7 +879,7 @@ export function ScoreboardPlayClient({ sessionId }: Props) {
           </CardHeader>
           <CardContent className="flex flex-wrap gap-2 pb-4">
             {completedGames.map((game) => (
-              <Badge key={game.gameNumber} variant="secondary" className="font-mono text-xs">
+              <Badge key={game.gameNumber} variant="secondary" className="font-display text-sm tabular-nums">
                 S{game.gameNumber}: {game.team1Points}-{game.team2Points}
               </Badge>
             ))}
@@ -894,7 +889,7 @@ export function ScoreboardPlayClient({ sessionId }: Props) {
 
       {showUpgradeModal ? (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
           role="dialog"
           aria-modal="true"
           data-testid="upgrade-broadcast-modal"
@@ -905,27 +900,32 @@ export function ScoreboardPlayClient({ sessionId }: Props) {
               <CardDescription>{t("upgradeModalDescription")}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="flex items-center justify-between rounded-lg border border-border bg-muted/40 px-3 py-2 text-sm">
+              <div className="flex items-center justify-between rounded-xl border border-amber-500/40 bg-muted px-3 py-2 text-sm">
                 <span>{t("spectatorsPublicBadge")}</span>
-                <span className="font-semibold">{BROADCAST_UPGRADE_COST} credits</span>
+                <span className="font-display text-base font-bold text-amber-400">
+                  {BROADCAST_UPGRADE_COST} credits
+                </span>
               </div>
               <div className="flex flex-wrap justify-end gap-2">
-                <Button
+                <TactileButton
                   type="button"
-                  variant="outline"
+                  tone="slate"
+                  size="sm"
                   onClick={() => setShowUpgradeModal(false)}
                   disabled={isUpgrading}
                 >
                   {t("upgradeCancel")}
-                </Button>
-                <Button
+                </TactileButton>
+                <TactileButton
                   type="button"
+                  tone="amber"
+                  size="sm"
                   onClick={() => void handleUpgradeBroadcast()}
                   disabled={isUpgrading}
                   data-testid="confirm-upgrade-broadcast-btn"
                 >
                   {isUpgrading ? t("upgradingBroadcast") : t("upgradeConfirm")}
-                </Button>
+                </TactileButton>
               </div>
             </CardContent>
           </Card>
@@ -934,13 +934,22 @@ export function ScoreboardPlayClient({ sessionId }: Props) {
 
       {pendingSetConfirmation ? (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
           role="dialog"
           aria-modal="true"
           data-testid="set-confirm-modal"
         >
           <Card className="w-full max-w-lg overflow-hidden">
             <CardHeader>
+              {pendingSetConfirmation.isMatchWinningSet ? (
+                <div className="mb-2 flex justify-center">
+                  <MascotLottie
+                    variant="victory"
+                    alt={t("matchPoint")}
+                    className="h-24 w-24"
+                  />
+                </div>
+              ) : null}
               <CardTitle>
                 {t("setConfirmTitle", { setNumber: pendingSetConfirmation.gameNumber })}
               </CardTitle>
@@ -951,12 +960,12 @@ export function ScoreboardPlayClient({ sessionId }: Props) {
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="flex items-center justify-between gap-4 rounded-xl border border-border bg-muted/40 px-4 py-3 text-center">
+              <div className="flex items-center justify-between gap-4 rounded-xl border border-border bg-muted px-4 py-3 text-center">
                 <div className="flex-1 truncate text-sm font-semibold">
                   {isSidesSwapped ? teamBLabel : teamALabel}
                 </div>
                 <div
-                  className="font-mono text-2xl font-black tabular-nums"
+                  className="font-display text-3xl font-extrabold tabular-nums"
                   data-testid="set-confirm-score"
                 >
                   {isSidesSwapped
@@ -968,17 +977,18 @@ export function ScoreboardPlayClient({ sessionId }: Props) {
                 </div>
               </div>
               <div className="flex flex-col-reverse gap-2.5 sm:grid sm:grid-cols-2">
-                <Button
+                <TactileButton
                   type="button"
-                  variant="outline"
+                  tone="slate"
                   onClick={handleDenySetScore}
                   className="h-auto min-h-10 w-full whitespace-normal py-2.5 text-center leading-snug"
                   data-testid="deny-set-score-btn"
                 >
                   {t("setConfirmDeny")}
-                </Button>
-                <Button
+                </TactileButton>
+                <TactileButton
                   type="button"
+                  tone={pendingSetConfirmation.isMatchWinningSet ? "emerald" : "blue"}
                   onClick={handleConfirmSetScore}
                   className="h-auto min-h-10 w-full whitespace-normal py-2.5 text-center leading-snug"
                   data-testid="confirm-set-score-btn"
@@ -986,7 +996,7 @@ export function ScoreboardPlayClient({ sessionId }: Props) {
                   {pendingSetConfirmation.isMatchWinningSet
                     ? t("setConfirmAcceptMatch")
                     : t("setConfirmAccept")}
-                </Button>
+                </TactileButton>
               </div>
             </CardContent>
           </Card>

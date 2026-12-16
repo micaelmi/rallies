@@ -110,8 +110,8 @@ export function ProfileClubsSection({
                 data-testid={`profile-club-card-${item.clubSlug}`}
                 className={`flex flex-col gap-2.5 rounded-xl border p-3.5 ${
                   item.showOnProfile
-                    ? "border-border/80 bg-muted/15"
-                    : "border-dashed border-border/60 bg-muted/5 opacity-80"
+                    ? "border-border bg-muted"
+                    : "border-dashed border-border bg-muted opacity-80"
                 }`}
               >
                 <div className="flex items-start justify-between gap-3">

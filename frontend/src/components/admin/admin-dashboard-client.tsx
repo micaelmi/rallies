@@ -374,8 +374,8 @@ export function AdminDashboardClient() {
                     key={ticket.id}
                     className={
                       ticket.status === "CANCELLED"
-                        ? "space-y-3 rounded-lg border border-amber-500/40 bg-amber-500/5 p-4"
-                        : "space-y-3 rounded-lg border border-border bg-muted/20 p-4"
+                        ? "space-y-3 rounded-lg border border-amber-500/40 bg-card p-4"
+                        : "space-y-3 rounded-lg border border-border bg-muted p-4"
                     }
                     data-testid={`admin-ticket-${ticket.id}`}
                   >
@@ -525,7 +525,7 @@ export function AdminDashboardClient() {
                   return (
                     <div
                       key={entity.id}
-                      className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-muted/20 p-3"
+                      className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-muted p-3"
                       data-testid={`moderate-entity-${entity.id}`}
                     >
                       <div>
@@ -579,7 +579,7 @@ export function AdminDashboardClient() {
                 <p className="text-sm text-muted-foreground">{t("emptyList")}</p>
               ) : (
                 auditLogs.map((log) => (
-                  <div key={log.id} className="rounded-lg border border-border bg-muted/20 p-3 text-sm">
+                  <div key={log.id} className="rounded-lg border border-border bg-muted p-3 text-sm">
                     <div className="flex items-center justify-between gap-2">
                       <Badge variant="outline">{log.action}</Badge>
                       <span className="text-xs text-muted-foreground">
@@ -608,7 +608,7 @@ export function AdminDashboardClient() {
                 <p className="text-sm text-muted-foreground">{t("emptyList")}</p>
               ) : (
                 ledgerEntries.map((entry) => (
-                  <div key={entry.id} className="rounded-lg border border-border bg-muted/20 p-3 text-sm">
+                  <div key={entry.id} className="rounded-lg border border-border bg-muted p-3 text-sm">
                     <div className="flex items-center justify-between gap-2">
                       <Badge variant={entry.type === "CREDIT" ? "default" : "secondary"}>
                         {entry.type} {entry.amount}

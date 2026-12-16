@@ -538,7 +538,7 @@ export function TournamentDetailClient({
       </div>
 
       {/* Tournament Hero & Edit/Delete */}
-      <Card className="border-border/70 bg-card/85 p-6">
+      <Card className="border-border bg-card p-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-2">
@@ -674,7 +674,7 @@ export function TournamentDetailClient({
 
       {/* Category Select, Athlete Search & Category CRUD */}
       <Card
-        className="space-y-4 border-border/70 bg-card/85 p-5"
+        className="space-y-4 border-border bg-card p-5"
         data-testid="tournament-categories-panel"
       >
         <div className="flex flex-wrap items-end justify-between gap-3">
@@ -769,7 +769,7 @@ export function TournamentDetailClient({
             {isCategoriesOpen ? (
               <div className="mt-3 space-y-3">
                 <div
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/60 bg-muted/20 px-3 py-2 text-xs"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-muted px-3 py-2 text-xs"
                   data-testid="categories-quota-banner"
                 >
                   <span className="text-muted-foreground">
@@ -869,7 +869,7 @@ export function TournamentDetailClient({
               {tournament.categories.map((cat) => (
                 <div
                   key={cat.id}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/60 bg-muted/20 px-3 py-2 text-xs"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-muted px-3 py-2 text-xs"
                   data-testid={`standalone-category-row-${cat.id}`}
                 >
                   {editingCatId === cat.id ? (
@@ -975,7 +975,7 @@ export function TournamentDetailClient({
       bracket.readyToPublish &&
       !bracket.config.publishedAt ? (
         <Card
-          className="flex flex-wrap items-center justify-between gap-4 border-emerald-500/40 bg-emerald-500/10 p-4"
+          className="flex flex-wrap items-center justify-between gap-4 border-emerald-500/50 bg-card p-4"
           data-testid="complete-standalone-banner"
         >
           <div className="space-y-0.5">

@@ -1,17 +1,16 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { Calendar, ChevronLeft, ChevronRight, MapPin, Sparkles } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { Link } from "@/i18n/navigation";
-import { Badge } from "@/components/ui/badge";
-import { Button, buttonVariants } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { cn } from "@/lib/utils";
 import {
-  getEventTagLabel,
-  type EventRecordView
-} from "@/components/events/event-types";
+  EventPassCard
+} from "@/components/events/event-pass-card";
+import type { EventRecordView } from "@/components/events/event-types";
+import { MascotLottie } from "@/components/shared/mascot-lottie";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 
 type EventCarouselProps = {
   title: string;
@@ -24,13 +23,6 @@ type EventCarouselProps = {
 };
 
 const AUTO_SCROLL_SPEED_PX_PER_SEC = 34;
-
-const formatDateShort = (iso: string, locale: string): string =>
-  new Date(iso).toLocaleDateString(locale, {
-    year: "numeric",
-    month: "short",
-    day: "numeric"
-  });
 
 export const EventCarousel: React.FC<EventCarouselProps> = ({
   title,
@@ -203,122 +195,19 @@ export const EventCarousel: React.FC<EventCarouselProps> = ({
 
   const setLayoutClass =
     effectiveRows === 2
-      ? "grid shrink-0 grid-flow-col grid-rows-2 auto-cols-[minmax(285px,330px)] gap-4"
-      : "flex shrink-0 gap-4";
+      ? "grid shrink-0 grid-flow-col grid-rows-2 auto-cols-[minmax(285px,330px)] gap-5"
+      : "flex shrink-0 gap-5";
 
-  const renderEventCard = (event: EventRecordView, isClone: boolean) => {
-    const locationParts = [
-      event.city,
-      event.state,
-      event.country
-    ].filter(Boolean);
-    const visibleTags = (event.tags ?? []).slice(0, 3);
-    const extraTagCount = Math.max(0, (event.tags ?? []).length - 3);
-
-    return (
-      <Card
-        key={isClone ? `clone-${event.id}` : event.id}
-        className={cn(
-          "group flex flex-col justify-between overflow-hidden transition-colors",
-          effectiveRows === 1
-            ? "w-[285px] sm:w-[325px] shrink-0"
-            : "h-full",
-          event.isBoosted
-            ? "border-primary/60 bg-primary/5"
-            : "border-border"
-        )}
-      >
-        <div>
-          <div className="relative h-36 w-full overflow-hidden bg-gradient-to-br from-primary/20 via-muted to-background">
-            {event.imageUrl ? (
-              <img
-                src={event.imageUrl}
-                alt={event.title}
-                className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-              />
-            ) : (
-              <div className="flex h-full w-full items-center justify-center">
-                <Calendar className="h-9 w-9 text-primary/40" />
-              </div>
-            )}
-
-            <div className="absolute inset-x-3 top-3 flex flex-wrap items-center justify-between gap-1.5">
-              <Badge
-                variant="secondary"
-                className="bg-background/90 backdrop-blur-sm"
-              >
-                {t(`statuses.${event.status}`)}
-              </Badge>
-              {event.isBoosted ? (
-                <Badge variant="default" className="gap-1 shadow-sm">
-                  <Sparkles className="h-3 w-3" />
-                  <span>{t("promotedBadge")}</span>
-                </Badge>
-              ) : null}
-            </div>
-          </div>
-
-          <div className="space-y-2.5 p-5">
-            <h3 className="font-bold text-foreground text-lg leading-snug line-clamp-2">
-              {event.title}
-            </h3>
-
-            <div className="space-y-1 text-muted-foreground text-xs">
-              <p className="flex items-center gap-1.5">
-                <Calendar className="h-3.5 w-3.5 shrink-0 text-primary" />
-                <span className="truncate">
-                  {formatDateShort(event.startAt, locale)} —{" "}
-                  {formatDateShort(event.endAt, locale)}
-                </span>
-              </p>
-              <p className="flex items-center gap-1.5">
-                <MapPin className="h-3.5 w-3.5 shrink-0 text-primary" />
-                <span className="truncate">
-                  {locationParts.join(", ")}
-                </span>
-              </p>
-            </div>
-
-            {visibleTags.length > 0 ? (
-              <div className="flex flex-wrap gap-1.5 pt-0.5">
-                {visibleTags.map((tag) => (
-                  <Badge
-                    key={tag.id}
-                    variant="outline"
-                    className="text-[11px] font-medium"
-                  >
-                    {getEventTagLabel(tag, locale)}
-                  </Badge>
-                ))}
-                {extraTagCount > 0 ? (
-                  <Badge variant="outline" className="text-[11px]">
-                    +{extraTagCount}
-                  </Badge>
-                ) : null}
-              </div>
-            ) : null}
-
-            <p className="text-muted-foreground text-sm line-clamp-2">
-              {event.description}
-            </p>
-          </div>
-        </div>
-
-        <div className="px-5 pb-5">
-          <Link
-            href={`/events/${event.id}`}
-            tabIndex={isClone ? -1 : undefined}
-            className={cn(
-              buttonVariants({ variant: "outline", size: "sm" }),
-              "w-full"
-            )}
-          >
-            {t("viewEvent")}
-          </Link>
-        </div>
-      </Card>
-    );
-  };
+  const renderEventCard = (event: EventRecordView, isClone: boolean) => (
+    <EventPassCard
+      key={isClone ? `clone-${event.id}` : event.id}
+      event={event}
+      locale={locale}
+      showStatusBadge
+      linkTabIndex={isClone ? -1 : undefined}
+      className={effectiveRows === 1 ? "w-[285px] shrink-0 sm:w-[325px]" : undefined}
+    />
+  );
 
   return (
     <section
@@ -368,7 +257,10 @@ export const EventCarousel: React.FC<EventCarouselProps> = ({
       </div>
 
       {items.length === 0 ? (
-        <Card className="p-6 text-muted-foreground text-sm">{emptyLabel}</Card>
+        <Card className="flex flex-col items-center border-dashed p-8 text-center">
+          <MascotLottie variant="emptyTable" alt={title} className="mb-3 h-20 w-20" />
+          <p className="text-sm text-muted-foreground">{emptyLabel}</p>
+        </Card>
       ) : (
         <div
           ref={trackRef}
@@ -379,7 +271,7 @@ export const EventCarousel: React.FC<EventCarouselProps> = ({
           onBlurCapture={() => setIsPaused(false)}
           onTouchStart={handleTouchStart}
           onTouchEnd={handleTouchEnd}
-          className="flex gap-4 overflow-x-auto pb-2 [scrollbar-width:thin]"
+          className="flex gap-5 overflow-x-auto pb-2 pt-3 [scrollbar-width:thin]"
         >
           <div ref={firstSetRef} className={setLayoutClass}>
             {items.map((event) => renderEventCard(event, false))}

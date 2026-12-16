@@ -46,7 +46,7 @@ export async function LegalDocumentPage({ locale, kind }: LegalDocumentPageProps
           </Link>
         </div>
 
-        <Card className="border-border bg-card/80 p-6 sm:p-8">
+        <Card className="border-border bg-card p-6 sm:p-8">
           <div className="space-y-3">
             <div className="flex flex-wrap items-center gap-2.5">
               <Badge variant="outline" className="gap-1.5 text-primary border-primary/30 bg-primary/10">
@@ -85,7 +85,7 @@ export async function LegalDocumentPage({ locale, kind }: LegalDocumentPageProps
             );
           })}
 
-          <Card className="border-primary/25 bg-primary/5">
+          <Card className="border-primary/25 bg-card">
             <CardHeader className="pb-3">
               <CardTitle className="text-lg">
                 {t(`${kind}.sections.contact.title`)}

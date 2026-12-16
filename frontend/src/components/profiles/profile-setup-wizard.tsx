@@ -21,6 +21,7 @@ import {
 import { cn } from "@/lib/utils";
 import { getApiBaseUrl } from "@/lib/api/config";
 import { WALLET_UPDATED_EVENT } from "@/components/wallet/wallet-balance-badge";
+import { TactileButton } from "@/components/shared/tactile-button";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -329,10 +330,10 @@ const ProfileSetupWizardInner: React.FC<
             className={cn(
               "flex items-center gap-2.5 px-3 sm:px-4 py-2.5 sm:py-3 border rounded-xl font-medium text-xs sm:text-sm transition-all",
               step === 1
-                ? "border-primary bg-primary/10 text-primary shadow-sm font-semibold"
+                ? "border-primary bg-card text-primary shadow-sm font-semibold"
                 : step > 1
                   ? "border-border bg-card text-foreground cursor-pointer hover:border-primary/40"
-                  : "border-border/50 bg-card/50 text-muted-foreground opacity-60"
+                  : "border-border bg-card text-muted-foreground opacity-75"
             )}
           >
             <span className={cn("flex justify-center items-center rounded-full w-6 h-6 font-bold text-xs", step === 1 ? "bg-primary text-primary-foreground" : step > 1 ? "bg-secondary text-secondary-foreground" : "bg-muted text-muted-foreground")}>
@@ -346,10 +347,10 @@ const ProfileSetupWizardInner: React.FC<
             className={cn(
               "flex items-center gap-2.5 px-3 sm:px-4 py-2.5 sm:py-3 border rounded-xl font-medium text-xs sm:text-sm transition-all",
               step === 2
-                ? "border-primary bg-primary/10 text-primary shadow-sm font-semibold"
+                ? "border-primary bg-card text-primary shadow-sm font-semibold"
                 : step > 2
                   ? "border-border bg-card text-foreground cursor-pointer hover:border-primary/40"
-                  : "border-border/50 bg-card/50 text-muted-foreground opacity-60"
+                  : "border-border bg-card text-muted-foreground opacity-75"
             )}
           >
             <span className={cn("flex justify-center items-center rounded-full w-6 h-6 font-bold text-xs", step === 2 ? "bg-primary text-primary-foreground" : step > 2 ? "bg-secondary text-secondary-foreground" : "bg-muted text-muted-foreground")}>
@@ -362,8 +363,8 @@ const ProfileSetupWizardInner: React.FC<
             className={cn(
               "flex items-center gap-2.5 px-3 sm:px-4 py-2.5 sm:py-3 border rounded-xl font-medium text-xs sm:text-sm transition-all",
               step === 3
-                ? "border-primary bg-primary/10 text-primary shadow-sm font-semibold"
-                : "border-border/50 bg-card/50 text-muted-foreground opacity-60"
+                ? "border-primary bg-card text-primary shadow-sm font-semibold"
+                : "border-border bg-card text-muted-foreground opacity-75"
             )}
           >
             <span className={cn("flex justify-center items-center rounded-full w-6 h-6 font-bold text-xs", step === 3 ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground")}>
@@ -765,9 +766,10 @@ const ProfileSetupWizardInner: React.FC<
                     <ArrowRight className="w-4 h-4" />
                   </Button>
                 ) : (
-                  <Button
+                  <TactileButton
                     key="submit-profile-button"
                     type="submit"
+                    tone="blue"
                     disabled={isSubmitting}
                     className="gap-2"
                   >
@@ -782,7 +784,7 @@ const ProfileSetupWizardInner: React.FC<
                         <span>{t("submit")}</span>
                       </>
                     )}
-                  </Button>
+                  </TactileButton>
                 )}
               </div>
             </form>
@@ -943,7 +945,7 @@ const LiveCardPreview: React.FC<LiveCardPreviewProps> = ({
       </div>
 
       {/* Footer URL preview */}
-      <div className="bg-background/80 mt-5 px-3 py-2 border border-border/40 rounded-lg font-mono text-[11px] text-muted-foreground truncate">
+      <div className="bg-background mt-5 px-3 py-2 border border-border rounded-lg font-mono text-[11px] text-muted-foreground truncate">
         rallies.app/profiles/{cleanUsername}
       </div>
     </Card>

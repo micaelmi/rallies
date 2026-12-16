@@ -1,11 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { RotateCcw, Sparkles, Volume2 } from "lucide-react";
+import { RotateCcw, Sparkles } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
+import { tactileButtonClasses } from "@/components/shared/tactile-button";
 import { Badge } from "@/components/ui/badge";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   applyOptimisticPoint,
@@ -13,7 +14,10 @@ import {
   type EphemeralRoomView,
   type ScoringSide
 } from "@/components/scoreboard/scoreboard-utils";
-import { cn } from "@/lib/utils";
+import {
+  ScoreboardCourtHalf,
+  ScoreboardNetDivider
+} from "@/components/scoreboard/scoreboard-table-ui";
 
 function createDemoState(bestOf: BestOfSets = 3): EphemeralRoomView {
   return {
@@ -71,7 +75,7 @@ export function FreeScoreboardDemo() {
     <section
       id="free-scoreboard"
       data-testid="free-scoreboard-demo"
-      className="scroll-mt-20 space-y-6 rounded-3xl border border-border bg-card/60 p-5 sm:p-8"
+      className="scroll-mt-20 space-y-6 rounded-3xl border border-border bg-card p-5 shadow-md sm:p-8"
     >
       <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div className="space-y-2">
@@ -125,91 +129,76 @@ export function FreeScoreboardDemo() {
       </div>
 
       {/* Interactive Touch Zones (fixed Side A / Side B — no player names) */}
-      <div className="grid gap-4 md:grid-cols-2">
-        {(
-          [
+      <div className="grid gap-3 md:grid-cols-[1fr_16px_1fr] md:items-stretch">
+        {(() => {
+          const totalPointsInSet = room.pointsA + room.pointsB;
+          const isDeuceServeMode = room.pointsA >= 10 && room.pointsB >= 10;
+          const sides = [
             {
               side: "A" as const,
               label: t("sideA"),
               points: room.pointsA,
-              sets: room.setsWonA,
-              theme:
-                "border-sky-500/40 bg-gradient-to-br from-sky-950 via-slate-950 to-slate-900 text-white"
+              sets: room.setsWonA
             },
             {
               side: "B" as const,
               label: t("sideB"),
               points: room.pointsB,
-              sets: room.setsWonB,
-              theme:
-                "border-rose-500/40 bg-gradient-to-br from-rose-950 via-slate-950 to-slate-900 text-white"
+              sets: room.setsWonB
             }
-          ] as const
-        ).map((sideConfig) => {
-          const isServing = room.currentServerSide === sideConfig.side;
-          return (
-            <div key={sideConfig.side} className="space-y-2">
-              <div
-                role="button"
-                tabIndex={0}
-                aria-label={`${sideConfig.label} ${t("tapToScore")}`}
-                data-testid={`demo-score-zone-${sideConfig.side}`}
-                onClick={() => handlePoint(sideConfig.side, 1)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter" || event.key === " ") {
-                    event.preventDefault();
-                    handlePoint(sideConfig.side, 1);
-                  }
-                }}
-                className={`flex min-h-[210px] cursor-pointer select-none flex-col justify-between rounded-2xl border-2 p-5 shadow-lg transition active:scale-[0.99] sm:min-h-[240px] ${sideConfig.theme}`}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-lg font-bold tracking-wide">{sideConfig.label}</span>
+          ] as const;
 
-                  <div className="flex items-center gap-2">
-                    {isServing ? (
-                      <Badge className="bg-emerald-400 font-semibold text-slate-950">
-                        <Volume2 className="mr-1 h-3 w-3" />
-                        {t("serve")}
-                      </Badge>
-                    ) : null}
-                    <Badge
-                      variant="outline"
-                      className="border-white/30 bg-white/10 text-base font-bold text-white"
-                      data-testid={`demo-sets-${sideConfig.side}`}
-                    >
-                      {sideConfig.sets}
-                    </Badge>
-                  </div>
-                </div>
+          return sides.map((sideConfig, index) => {
+            const isServing = room.currentServerSide === sideConfig.side;
+            return (
+              <div key={sideConfig.side} className="contents">
+                {index === 1 ? <ScoreboardNetDivider /> : null}
+                <div className="space-y-2">
+                  <ScoreboardCourtHalf
+                    side={sideConfig.side}
+                    label={sideConfig.label}
+                    points={sideConfig.points}
+                    sets={sideConfig.sets}
+                    bestOf={room.bestOf}
+                    isServing={isServing}
+                    totalPoints={totalPointsInSet}
+                    isDeuceMode={isDeuceServeMode}
+                    serveLabel={t("serve")}
+                    serveLayoutId="demo-serve-pill"
+                    interactive
+                    zoneAriaLabel={`${sideConfig.label} ${t("tapToScore")}`}
+                    zoneTestId={`demo-score-zone-${sideConfig.side}`}
+                    scoreTestId={`demo-score-value-${sideConfig.side}`}
+                    setsTestId={`demo-sets-${sideConfig.side}`}
+                    scoreTextClassName="text-7xl sm:text-8xl"
+                    minHeightClassName="min-h-[210px] sm:min-h-[240px]"
+                    bottomLeftText={t("tapToScore")}
+                    onClick={() => handlePoint(sideConfig.side, 1)}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter" || event.key === " ") {
+                        event.preventDefault();
+                        handlePoint(sideConfig.side, 1);
+                      }
+                    }}
+                  />
 
-                <div className="my-3 flex items-center justify-center">
-                  <span
-                    className="font-mono text-7xl font-black tabular-nums tracking-tight sm:text-8xl"
-                    data-testid={`demo-score-value-${sideConfig.side}`}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="w-full gap-1.5"
+                    disabled={sideConfig.points <= 0 || isFinished}
+                    onClick={() => handlePoint(sideConfig.side, -1)}
+                    data-testid={`demo-undo-${sideConfig.side}`}
                   >
-                    {sideConfig.points}
-                  </span>
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    {t("undo")} ({sideConfig.label})
+                  </Button>
                 </div>
-
-                <p className="text-center text-xs text-white/65">{t("tapToScore")}</p>
               </div>
-
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="w-full gap-1.5"
-                disabled={sideConfig.points <= 0 || isFinished}
-                onClick={() => handlePoint(sideConfig.side, -1)}
-                data-testid={`demo-undo-${sideConfig.side}`}
-              >
-                <RotateCcw className="h-3.5 w-3.5" />
-                {t("undo")} ({sideConfig.label})
-              </Button>
-            </div>
-          );
-        })}
+            );
+          });
+        })()}
       </div>
 
       {room.completedGames.length > 0 ? (
@@ -219,7 +208,7 @@ export function FreeScoreboardDemo() {
           </CardHeader>
           <CardContent className="flex flex-wrap gap-2 pb-4" data-testid="demo-completed-sets">
             {room.completedGames.map((game) => (
-              <Badge key={game.gameNumber} variant="secondary" className="font-mono text-xs">
+              <Badge key={game.gameNumber} variant="secondary" className="font-display text-sm tabular-nums">
                 S{game.gameNumber}: {game.team1Points}-{game.team2Points}
               </Badge>
             ))}
@@ -228,14 +217,14 @@ export function FreeScoreboardDemo() {
       ) : null}
 
       {/* Unlock advanced features CTA banner */}
-      <div className="flex flex-col items-start justify-between gap-4 rounded-2xl border border-primary/25 bg-primary/10 p-4 sm:flex-row sm:items-center sm:p-5">
+      <div className="flex flex-col items-start justify-between gap-4 rounded-2xl border border-primary/30 bg-muted p-4 sm:flex-row sm:items-center sm:p-5">
         <div className="flex items-start gap-3">
-          <Sparkles className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
+          <Sparkles className="mt-0.5 h-5 w-5 shrink-0 text-amber-400" />
           <p className="text-sm font-medium text-foreground sm:text-base">{t("unlockCta")}</p>
         </div>
         <Link
           href="/sign-up"
-          className={cn(buttonVariants({ variant: "default" }), "shrink-0 rounded-full px-5")}
+          className={tactileButtonClasses("blue", "default", "shrink-0 rounded-xl px-5")}
           data-testid="demo-unlock-signup-btn"
         >
           {t("unlockButton")}

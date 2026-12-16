@@ -1,18 +1,25 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
-import { Award, Medal, Share2, Trophy } from "lucide-react";
+import React, { useEffect, useMemo, useState } from "react";
+import { Share2, Trophy } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
+import {
+  SteppedPodium,
+  type SteppedPodiumSlot
+} from "@/components/leagues/stepped-podium";
+import { useOptionalAuthToken } from "@/components/shared/client-auth-token";
+import { TactileButton } from "@/components/shared/tactile-button";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import type {
+  LeaguePlayerLinkStatus,
   PlacementPreviewItemView,
   TournamentFormat,
   TournamentParticipantView
 } from "@/components/leagues/league-types";
 import { matchesAthleteQuery } from "@/components/leagues/tournament-search-utils";
+import { getApiBaseUrl } from "@/lib/api/config";
 import { cn } from "@/lib/utils";
 import type { PodiumShareData, PodiumShareEntry } from "./podium-share-card";
 import { TournamentPodiumShareModal } from "./tournament-podium-share-modal";
@@ -37,6 +44,10 @@ type EnrichedStandingRow = PlacementPreviewItemView & {
   seedNumber: number | null;
   linkedUsername: string | null;
   partnerLinkedUsername: string | null;
+  userId: string | null;
+  linkStatus: LeaguePlayerLinkStatus | null;
+  partnerUserId: string | null;
+  partnerLinkStatus: LeaguePlayerLinkStatus | null;
 };
 
 export function TournamentStandingsView({
@@ -53,9 +64,32 @@ export function TournamentStandingsView({
   sharePath
 }: TournamentStandingsViewProps) {
   const t = useTranslations("leagues.bracket");
+  const tLeagues = useTranslations("leagues");
   const locale = useLocale();
+  const getToken = useOptionalAuthToken();
   const [isShareOpen, setIsShareOpen] = useState(false);
+  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const trimmedSearch = searchQuery?.trim() ?? "";
+
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      const token = await getToken();
+      if (!token || !active) return;
+      const res = await fetch(`${getApiBaseUrl()}/identity/me`, {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: "no-store"
+      }).catch(() => null);
+      if (!res?.ok || !active) return;
+      const me = (await res.json()) as { id?: string };
+      if (me.id && active) {
+        setCurrentUserId(me.id);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [getToken]);
 
   const enrichedRows = useMemo<EnrichedStandingRow[]>(() => {
     return placementPreview
@@ -74,7 +108,11 @@ export function TournamentStandingsView({
           partnerClubName: participant?.partnerClubName ?? null,
           seedNumber: participant?.seedNumber ?? null,
           linkedUsername: participant?.linkedUsername ?? null,
-          partnerLinkedUsername: participant?.partnerLinkedUsername ?? null
+          partnerLinkedUsername: participant?.partnerLinkedUsername ?? null,
+          userId: participant?.userId ?? null,
+          linkStatus: participant?.linkStatus ?? null,
+          partnerUserId: participant?.partnerUserId ?? null,
+          partnerLinkStatus: participant?.partnerLinkStatus ?? null
         };
       })
       .sort(
@@ -211,138 +249,45 @@ export function TournamentStandingsView({
                     : t("podiumTiedThirdBadge")}
                 </Badge>
               ) : null}
-              <Button
-                type="button"
+              <TactileButton
+                tone="amber"
                 size="sm"
-                variant="outline"
+                whileTap={{ y: 3 }}
+                className="border-b-4"
                 onClick={() => setIsShareOpen(true)}
-                className="gap-1.5"
                 data-testid="share-podium-btn"
               >
                 <Share2 className="h-3.5 w-3.5" />
                 <span>{t("sharePodiumCta")}</span>
-              </Button>
+              </TactileButton>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 items-end gap-4 md:grid-cols-3">
-            {podiumSlots.map(({ rank, entries }) => {
-              const isFirst = rank === 1;
-              const isSecond = rank === 2;
-              const orderClass = isFirst
-                ? "md:order-2"
-                : isSecond
-                  ? "md:order-1"
-                  : "md:order-3";
-
-              const cardStyle = isFirst
-                ? "border-amber-400/50 bg-gradient-to-b from-amber-500/15 via-card to-card md:min-h-[210px] shadow-md"
-                : isSecond
-                  ? "border-slate-400/40 bg-gradient-to-b from-slate-400/10 via-card to-card md:min-h-[180px]"
-                  : "border-orange-500/40 bg-gradient-to-b from-orange-500/10 via-card to-card md:min-h-[164px]";
-
-              const badgeStyle = isFirst
-                ? "border-amber-400/40 bg-amber-500/20 text-amber-300"
-                : isSecond
-                  ? "border-slate-400/40 bg-slate-400/20 text-slate-200"
-                  : "border-orange-500/40 bg-orange-500/20 text-orange-300";
-
-              const placeLabel =
+          <SteppedPodium
+            slots={podiumSlots.map<SteppedPodiumSlot>(({ rank, entries }) => ({
+              rank,
+              slotTestId: `standalone-podium-row-${rank}`,
+              placeLabel:
                 rank === 1
                   ? t("podiumPlace1")
                   : rank === 2
                     ? t("podiumPlace2")
-                    : t("podiumPlace3");
-
-              return (
-                <Card
-                  key={rank}
-                  data-testid={`standalone-podium-row-${rank}`}
-                  className={cn(
-                    "flex flex-col justify-between p-4 transition-colors",
-                    orderClass,
-                    cardStyle
-                  )}
-                >
-                  <div className="flex items-center justify-between gap-2 border-b border-border/60 pb-3">
-                    <span
-                      className={cn(
-                        "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold",
-                        badgeStyle
-                      )}
-                    >
-                      {isFirst ? (
-                        <Trophy className="h-3.5 w-3.5" />
-                      ) : isSecond ? (
-                        <Medal className="h-3.5 w-3.5" />
-                      ) : (
-                        <Award className="h-3.5 w-3.5" />
-                      )}
-                      {placeLabel}
-                    </span>
-                    {entries.length > 1 ? (
-                      <span className="text-[11px] font-medium text-muted-foreground">
-                        ×{entries.length}
-                      </span>
-                    ) : null}
-                  </div>
-
-                  <div className="mt-3 space-y-2.5">
-                    {entries.map((entry, idx) => {
-                      const title = entry.partnerDisplayName
-                        ? `${entry.displayName} / ${entry.partnerDisplayName}`
-                        : entry.displayName;
-                      const clubText = formatClubText(entry);
-
-                      return (
-                        <div
-                          key={`${entry.leaguePlayerId}-${entry.partnerPlayerId ?? idx}`}
-                          className="flex items-start justify-between gap-2 rounded-lg bg-background/45 px-2.5 py-2"
-                        >
-                          <div className="min-w-0 space-y-0.5">
-                            <p className="truncate font-semibold text-foreground text-sm">
-                              {title}
-                            </p>
-                            {clubText ? (
-                              <p className="truncate text-muted-foreground text-xs">
-                                {clubText}
-                              </p>
-                            ) : null}
-                            {entry.linkedUsername || entry.partnerLinkedUsername ? (
-                              <div className="flex flex-wrap gap-1.5 pt-0.5 text-[11px]">
-                                {entry.linkedUsername ? (
-                                  <Link
-                                    href={`/profiles/${encodeURIComponent(entry.linkedUsername)}`}
-                                    className="font-medium text-primary hover:underline"
-                                  >
-                                    @{entry.linkedUsername}
-                                  </Link>
-                                ) : null}
-                                {entry.partnerLinkedUsername ? (
-                                  <Link
-                                    href={`/profiles/${encodeURIComponent(entry.partnerLinkedUsername)}`}
-                                    className="font-medium text-primary hover:underline"
-                                  >
-                                    @{entry.partnerLinkedUsername}
-                                  </Link>
-                                ) : null}
-                              </div>
-                            ) : null}
-                          </div>
-
-                          {showPoints ? (
-                            <span className="shrink-0 font-bold text-primary text-xs">
-                              +{entry.pointsAwarded} pts
-                            </span>
-                          ) : null}
-                        </div>
-                      );
-                    })}
-                  </div>
-                </Card>
-              );
-            })}
-          </div>
+                    : t("podiumPlace3"),
+              entries: entries.map((entry, idx) => ({
+                id: `${entry.leaguePlayerId}-${entry.partnerPlayerId ?? idx}`,
+                displayName: entry.displayName,
+                clubName: entry.clubName,
+                partnerDisplayName: entry.partnerDisplayName,
+                partnerClubName: entry.partnerClubName,
+                pointsLabel: showPoints
+                  ? `+${entry.pointsAwarded} ${tLeagues("pointsUnit")}`
+                  : null
+              }))
+            }))}
+            isDoubles={enrichedRows.some((r) => Boolean(r.partnerDisplayName))}
+            championLabel={tLeagues("championRibbonSingular")}
+            championsLabel={tLeagues("championsRibbon")}
+          />
         </div>
       ) : null}
 
@@ -396,27 +341,42 @@ export function TournamentStandingsView({
                   const clubText = formatClubText(row) || "—";
                   const rankBadgeClass =
                     row.placement === 1
-                      ? "border-amber-400/50 bg-amber-500/20 text-amber-300"
+                      ? "border-[#FFB703]/70 bg-[#2C2004] text-[#FFD166] [.light_&]:border-amber-500 [.light_&]:bg-amber-100 [.light_&]:text-amber-900"
                       : row.placement === 2
-                        ? "border-slate-400/50 bg-slate-400/20 text-slate-200"
+                        ? "border-[#94A3B8]/65 bg-[#162033] text-[#E2E8F0] [.light_&]:border-slate-400 [.light_&]:bg-slate-100 [.light_&]:text-slate-800"
                         : row.placement === 3
-                          ? "border-orange-500/50 bg-orange-500/20 text-orange-300"
-                          : "border-border/70 bg-muted/30 text-muted-foreground";
+                          ? "border-[#D97706]/70 bg-[#271506] text-[#FBBF24] [.light_&]:border-orange-500 [.light_&]:bg-orange-100 [.light_&]:text-orange-900"
+                          : "border-border bg-muted text-muted-foreground";
+
+                  const isCurrentUser = Boolean(
+                    currentUserId &&
+                      ((row.linkStatus === "ACCEPTED" &&
+                        row.userId === currentUserId) ||
+                        (row.partnerLinkStatus === "ACCEPTED" &&
+                          row.partnerUserId === currentUserId))
+                  );
 
                   return (
                     <tr
                       key={`${row.leaguePlayerId}-${row.partnerPlayerId ?? idx}`}
                       className={cn(
-                        "border-b border-border/40",
-                        row.placement <= 3 && "bg-muted/15"
+                        "border-b border-border/40 transition-colors",
+                        isCurrentUser
+                          ? "border-l-4 border-l-blue-500 bg-[#10254A] [.light_&]:bg-[#DBEAFE]"
+                          : row.placement <= 3 && "bg-muted"
                       )}
                       data-testid={`standing-row-${row.placement}-${idx}`}
                     >
-                      <td className="py-2.5 pr-3">
+                      <td
+                        className={cn(
+                          "py-2.5 pr-3",
+                          isCurrentUser && "pl-2 shadow-[inset_4px_0_0_0_#3b82f6]"
+                        )}
+                      >
                         <Badge
                           variant="outline"
                           className={cn(
-                            "font-mono font-semibold tabular-nums",
+                            "font-display text-xs font-extrabold tabular-nums",
                             rankBadgeClass
                           )}
                         >
@@ -428,6 +388,11 @@ export function TournamentStandingsView({
                           <span className="font-medium text-foreground">
                             {athleteName}
                           </span>
+                          {isCurrentUser ? (
+                            <span className="inline-flex items-center rounded-full border border-blue-400/60 bg-blue-600/25 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-blue-200 [.light_&]:border-blue-500 [.light_&]:bg-blue-100 [.light_&]:text-blue-900">
+                              {tLeagues("youBadge")}
+                            </span>
+                          ) : null}
                           {row.linkedUsername ? (
                             <Link
                               href={`/profiles/${encodeURIComponent(row.linkedUsername)}`}
@@ -453,8 +418,10 @@ export function TournamentStandingsView({
                         {row.seedNumber !== null ? `#${row.seedNumber}` : "—"}
                       </td>
                       {showPoints ? (
-                        <td className="py-2.5 text-right font-semibold text-primary tabular-nums">
-                          +{row.pointsAwarded}
+                        <td className="py-2.5 text-right">
+                          <span className="inline-flex items-center rounded-md border border-blue-400/35 bg-[#0D1E3D] px-2 py-0.5 font-display text-xs font-extrabold text-blue-200 tabular-nums [.light_&]:border-blue-300 [.light_&]:bg-blue-100 [.light_&]:text-blue-900">
+                            +{row.pointsAwarded} {tLeagues("pointsUnit")}
+                          </span>
                         </td>
                       ) : null}
                     </tr>

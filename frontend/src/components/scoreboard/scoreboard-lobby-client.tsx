@@ -5,8 +5,9 @@ import { History, Lock, Play, Radio, Users } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Link, useRouter } from "@/i18n/navigation";
 import { useOptionalAuthToken } from "@/components/shared/client-auth-token";
+import { TactileButton, tactileButtonClasses } from "@/components/shared/tactile-button";
 import { Badge } from "@/components/ui/badge";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { getApiBaseUrl } from "@/lib/api/config";
@@ -102,22 +103,25 @@ export function ScoreboardLobbyClient() {
 
   return (
     <div className="space-y-8">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight text-foreground">{t("lobbyTitle")}</h1>
-          <p className="mt-1 text-sm text-muted-foreground">{t("lobbyDescription")}</p>
+      <Card className="relative overflow-hidden border-border bg-card p-6 sm:p-8">
+        <div className="relative z-10 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h1 className="text-3xl font-bold tracking-tight text-foreground">{t("lobbyTitle")}</h1>
+            <p className="mt-1 text-sm text-muted-foreground">{t("lobbyDescription")}</p>
+          </div>
+          <Link
+            href="/profiles/history"
+            className={tactileButtonClasses("slate", "default", "gap-2 self-start")}
+          >
+            <History className="h-4 w-4" />
+            {t("matchHistoryLink")}
+          </Link>
         </div>
-        <Link
-          href="/profiles/history"
-          className={buttonVariants({ variant: "outline", className: "gap-2 self-start" })}
-        >
-          <History className="h-4 w-4" />
-          {t("matchHistoryLink")}
-        </Link>
-      </div>
+      </Card>
 
       <div className="grid gap-6 lg:grid-cols-3">
-        <Card className="lg:col-span-2">
+        <Card className="relative overflow-hidden lg:col-span-2">
+          <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-[#2563EB] via-sky-400 to-emerald-400" />
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <Play className="h-5 w-5 text-primary" />
@@ -185,7 +189,7 @@ export function ScoreboardLobbyClient() {
                 </label>
               </div>
 
-              <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-border bg-muted/40 p-3">
+              <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-border bg-muted p-3">
                 <input
                   type="checkbox"
                   checked={isPrivate}
@@ -207,21 +211,23 @@ export function ScoreboardLobbyClient() {
                 </p>
               ) : null}
 
-              <Button
+              <TactileButton
                 type="submit"
+                tone="blue"
                 size="lg"
                 disabled={isSubmitting}
                 className="w-full sm:w-auto"
                 data-testid="start-match-btn"
               >
-                <Play className="mr-2 h-4 w-4" />
-                {isSubmitting ? t("startingMatch") : t("startMatch")}
-              </Button>
+                <Play className="h-4 w-4" />
+                <span>{isSubmitting ? t("startingMatch") : t("startMatch")}</span>
+              </TactileButton>
             </form>
           </CardContent>
         </Card>
 
-        <Card className="h-fit">
+        <Card className="relative h-fit overflow-hidden">
+          <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-emerald-400 to-teal-500" />
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-lg">
               <Radio className="h-5 w-5 text-emerald-500" />
@@ -239,9 +245,9 @@ export function ScoreboardLobbyClient() {
                 placeholder={t("watchSessionPlaceholder")}
                 data-testid="input-watch-session"
               />
-              <Button type="submit" variant="secondary" className="w-full">
+              <TactileButton type="submit" tone="emerald" className="w-full">
                 {t("joinWatch")}
-              </Button>
+              </TactileButton>
             </form>
           </CardContent>
         </Card>

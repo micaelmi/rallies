@@ -6,6 +6,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { useOptionalAuthToken } from "@/components/shared/client-auth-token";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { TactileButton } from "@/components/shared/tactile-button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { getApiBaseUrl } from "@/lib/api/config";
@@ -241,15 +242,16 @@ export function SupportPortalClient() {
                 </p>
               ) : null}
 
-              <Button
+              <TactileButton
                 type="submit"
+                tone="blue"
                 disabled={isSubmitting}
                 className="w-full gap-2"
                 data-testid="support-submit-btn"
               >
                 <Send className="h-4 w-4" />
                 {isSubmitting ? t("submittingButton") : t("submitButton")}
-              </Button>
+              </TactileButton>
             </form>
           </CardContent>
         </Card>
@@ -288,7 +290,7 @@ export function SupportPortalClient() {
                 {tickets.map((ticket) => (
                   <div
                     key={ticket.id}
-                    className="space-y-2 rounded-lg border border-border bg-muted/20 p-4"
+                    className="space-y-2 rounded-lg border border-border bg-muted p-4"
                     data-testid={`support-ticket-card-${ticket.id}`}
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">

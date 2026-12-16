@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "@clerk/nextjs";
+import { useMotionValue, useReducedMotion, useSpring } from "framer-motion";
 import { useTranslations } from "next-intl";
 import { Coins } from "lucide-react";
 import { Link } from "@/i18n/navigation";
@@ -27,7 +28,42 @@ export const WalletBalanceBadge: React.FC = () => {
   const { isLoaded, isSignedIn, getToken } = useAuth();
   const tWallet = useTranslations("wallet");
   const tNav = useTranslations("nav");
+  const prefersReducedMotion = useReducedMotion();
+
   const [balance, setBalance] = useState<number | null>(null);
+  const [displayBalance, setDisplayBalance] = useState<number | null>(null);
+
+  const motionValue = useMotionValue(0);
+  const springValue = useSpring(motionValue, {
+    stiffness: 180,
+    damping: 26,
+    mass: 0.6
+  });
+  const hasInitializedRef = useRef(false);
+
+  useEffect(() => {
+    if (balance === null) {
+      return;
+    }
+
+    if (prefersReducedMotion || !hasInitializedRef.current) {
+      hasInitializedRef.current = true;
+      motionValue.jump(balance);
+      setDisplayBalance(balance);
+      return;
+    }
+
+    motionValue.set(balance);
+  }, [balance, motionValue, prefersReducedMotion]);
+
+  useEffect(() => {
+    const unsubscribe = springValue.on("change", (latest) => {
+      if (hasInitializedRef.current) {
+        setDisplayBalance(Math.round(latest));
+      }
+    });
+    return () => unsubscribe();
+  }, [springValue]);
 
   const fetchBalance = useCallback(async () => {
     if (!isLoaded || !isSignedIn) {
@@ -94,12 +130,14 @@ export const WalletBalanceBadge: React.FC = () => {
       title={tWallet("balanceLabel")}
       className={cn(
         buttonVariants({ variant: "outline", size: "sm" }),
-        "gap-1.5 font-semibold"
+        "gap-1.5 rounded-full border-amber-500/50 bg-amber-500/10 px-3 font-semibold text-amber-700 shadow-[0_0_16px_-4px_rgba(255,159,28,0.35)] transition-colors hover:border-amber-400/70 hover:bg-amber-500/20 hover:text-amber-800 dark:text-amber-300 dark:hover:text-amber-200"
       )}
     >
-      <Coins className="w-4 h-4 text-primary" />
-      <span>{balance ?? "—"}</span>
-      <span className="hidden sm:inline text-muted-foreground font-normal">
+      <Coins className="h-4 w-4 shrink-0 text-amber-500 dark:text-amber-400" />
+      <span className="font-display text-base leading-none tabular-nums">
+        {displayBalance ?? "—"}
+      </span>
+      <span className="hidden text-xs font-medium text-amber-700/80 dark:text-amber-200/80 sm:inline">
         {tWallet("coinsUnit")}
       </span>
     </Link>

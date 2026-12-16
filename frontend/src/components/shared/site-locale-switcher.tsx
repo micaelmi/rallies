@@ -20,7 +20,7 @@ export const LocaleSwitcher = ({ locale }: LocaleSwitcherProps) => {
   const pathname = usePathname();
 
   return (
-    <div className="inline-flex items-center bg-card/60 shadow-sm p-1 border border-border rounded-lg">
+    <div className="inline-flex items-center bg-card shadow-sm p-1 border border-border rounded-lg">
       {localeOptions.map((option) => {
         const details = localeDetails[option];
         const isActive = option === locale;

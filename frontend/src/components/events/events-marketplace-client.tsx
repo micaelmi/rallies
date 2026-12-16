@@ -4,9 +4,6 @@ import React, { useCallback, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { ChevronDown, Plus, Search, Tag, X } from "lucide-react";
 import { Link } from "@/i18n/navigation";
-import { Button, buttonVariants } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { EventCarousel } from "@/components/events/event-carousel";
 import {
   getEventTagLabel,
@@ -14,6 +11,15 @@ import {
   type EventsMarketplaceData,
   type EventTagItem
 } from "@/components/events/event-types";
+import { MascotLottie } from "@/components/shared/mascot-lottie";
+import {
+  TactileButton,
+  tactileButtonClasses
+} from "@/components/shared/tactile-button";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import { getApiBaseUrl } from "@/lib/api/config";
 import { cn } from "@/lib/utils";
 
@@ -102,120 +108,128 @@ export const EventsMarketplaceClient: React.FC<
 
   return (
     <div className="space-y-10">
-      <Card className="p-6 sm:p-8">
-        <div className="flex flex-wrap justify-between items-start gap-4">
-          <div>
-            <p className="font-semibold text-primary text-xs uppercase tracking-[0.2em]">
-              {t("eyebrow")}
-            </p>
-            <h1 className="mt-2 font-bold text-foreground text-3xl tracking-tight">
-              {t("title")}
-            </h1>
-            <p className="mt-2 text-muted-foreground text-sm">
-              {t("description")}
-            </p>
-          </div>
-          <Link
-            href="/events/create"
-            className={cn(buttonVariants({ variant: "default" }), "gap-2")}
-          >
-            <Plus className="w-4 h-4" />
-            <span>{t("createCta")}</span>
-          </Link>
-        </div>
-
-        <form onSubmit={handleSubmit} className="mt-6 space-y-4">
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="flex-1 min-w-[200px]">
-              <Input
-                value={nameFilter}
-                onChange={(e) => setNameFilter(e.target.value)}
-                placeholder={t("namePlaceholder")}
-                data-testid="events-name-input"
-              />
+      <Card className="relative overflow-hidden p-6 sm:p-8">
+        <div className="relative z-10">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-primary">
+                {t("eyebrow")}
+              </p>
+              <div className="mt-2 flex items-center gap-2.5">
+                <h1 className="text-3xl font-bold tracking-tight text-foreground">
+                  {t("title")}
+                </h1>
+                <Badge variant="secondary" className="tabular-nums">
+                  {totalResults}
+                </Badge>
+              </div>
+              <p className="mt-2 text-sm text-muted-foreground">
+                {t("description")}
+              </p>
             </div>
-            <div className="flex-1 min-w-[200px]">
-              <Input
-                value={locationFilter}
-                onChange={(e) => setLocationFilter(e.target.value)}
-                placeholder={t("filterByCity")}
-                data-testid="events-location-input"
-              />
-            </div>
-            <Button type="submit" disabled={isLoading} className="gap-2">
-              <Search className="w-4 h-4" />
-              <span>{t("searchButton")}</span>
-            </Button>
-            {hasActiveFilter ? (
-              <Button
-                type="button"
-                variant="ghost"
-                disabled={isLoading}
-                onClick={handleClear}
-                className="gap-1.5"
-              >
-                <X className="w-4 h-4" />
-                <span>{t("clearFilters")}</span>
-              </Button>
-            ) : null}
+            <Link
+              href="/events/create"
+              className={tactileButtonClasses("blue", "default", "gap-2")}
+            >
+              <Plus className="h-4 w-4" />
+              <span>{t("createCta")}</span>
+            </Link>
           </div>
 
-          {availableTags.length > 0 ? (
-            <div className="space-y-2">
-              <button
-                type="button"
-                onClick={() => setIsTagsOpen((prev) => !prev)}
-                aria-expanded={isTagsOpen}
-                data-testid="events-tags-toggle"
-                className="inline-flex items-center gap-1.5 rounded-md py-1 text-muted-foreground text-xs font-medium transition-colors hover:text-foreground"
-              >
-                <Tag className="h-3.5 w-3.5 text-primary" />
-                <span>{t("tagsFilterLabel")}</span>
-                {selectedTags.length > 0 ? (
-                  <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-primary/15 px-1.5 text-[10px] font-semibold text-primary">
-                    {selectedTags.length}
-                  </span>
-                ) : null}
-                <ChevronDown
-                  className={cn(
-                    "h-3.5 w-3.5 transition-transform duration-200",
-                    isTagsOpen && "rotate-180"
-                  )}
+          <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="min-w-[200px] flex-1">
+                <Input
+                  value={nameFilter}
+                  onChange={(e) => setNameFilter(e.target.value)}
+                  placeholder={t("namePlaceholder")}
+                  data-testid="events-name-input"
                 />
-              </button>
-              {isTagsOpen ? (
-                <div className="flex flex-wrap gap-2">
-                  {availableTags.map((tag) => {
-                    const isSelected = selectedTags.includes(tag.slug);
-                    return (
-                      <button
-                        key={tag.id}
-                        type="button"
-                        disabled={isLoading}
-                        onClick={() => void handleToggleTag(tag.slug)}
-                        data-testid={`events-tag-filter-${tag.slug}`}
-                        aria-pressed={isSelected}
-                        className={cn(
-                          "inline-flex items-center rounded-full border px-3 py-1 text-xs font-medium transition-colors",
-                          isSelected
-                            ? "border-primary bg-primary text-primary-foreground"
-                            : "border-border bg-background text-muted-foreground hover:border-primary/50 hover:text-foreground"
-                        )}
-                      >
-                        {getEventTagLabel(tag, locale)}
-                      </button>
-                    );
-                  })}
-                </div>
+              </div>
+              <div className="min-w-[200px] flex-1">
+                <Input
+                  value={locationFilter}
+                  onChange={(e) => setLocationFilter(e.target.value)}
+                  placeholder={t("filterByCity")}
+                  data-testid="events-location-input"
+                />
+              </div>
+              <TactileButton type="submit" tone="blue" disabled={isLoading} className="gap-2">
+                <Search className="h-4 w-4" />
+                <span>{t("searchButton")}</span>
+              </TactileButton>
+              {hasActiveFilter ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  disabled={isLoading}
+                  onClick={handleClear}
+                  className="gap-1.5"
+                >
+                  <X className="h-4 w-4" />
+                  <span>{t("clearFilters")}</span>
+                </Button>
               ) : null}
             </div>
-          ) : null}
-        </form>
+
+            {availableTags.length > 0 ? (
+              <div className="space-y-2">
+                <button
+                  type="button"
+                  onClick={() => setIsTagsOpen((prev) => !prev)}
+                  aria-expanded={isTagsOpen}
+                  data-testid="events-tags-toggle"
+                  className="inline-flex items-center gap-1.5 rounded-md py-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+                >
+                  <Tag className="h-3.5 w-3.5 text-primary" />
+                  <span>{t("tagsFilterLabel")}</span>
+                  {selectedTags.length > 0 ? (
+                    <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-primary/15 px-1.5 text-[10px] font-semibold text-primary">
+                      {selectedTags.length}
+                    </span>
+                  ) : null}
+                  <ChevronDown
+                    className={cn(
+                      "h-3.5 w-3.5 transition-transform duration-200",
+                      isTagsOpen && "rotate-180"
+                    )}
+                  />
+                </button>
+                {isTagsOpen ? (
+                  <div className="flex flex-wrap gap-2">
+                    {availableTags.map((tag) => {
+                      const isSelected = selectedTags.includes(tag.slug);
+                      return (
+                        <button
+                          key={tag.id}
+                          type="button"
+                          disabled={isLoading}
+                          onClick={() => void handleToggleTag(tag.slug)}
+                          data-testid={`events-tag-filter-${tag.slug}`}
+                          aria-pressed={isSelected}
+                          className={cn(
+                            "inline-flex items-center rounded-full border px-3 py-1 text-xs font-medium transition-colors",
+                            isSelected
+                              ? "border-primary bg-primary text-primary-foreground"
+                              : "border-border bg-background text-muted-foreground hover:border-primary/50 hover:text-foreground"
+                          )}
+                        >
+                          {getEventTagLabel(tag, locale)}
+                        </button>
+                      );
+                    })}
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
+          </form>
+        </div>
       </Card>
 
       {hasActiveFilter && totalResults === 0 ? (
-        <Card className="p-6 text-muted-foreground text-sm">
-          {t("emptyState")}
+        <Card className="flex flex-col items-center border-dashed p-8 text-center">
+          <MascotLottie variant="emptyTable" alt={t("title")} className="mb-3 h-24 w-24" />
+          <p className="text-sm text-muted-foreground">{t("emptyState")}</p>
         </Card>
       ) : (
         <div className="space-y-10">

@@ -74,7 +74,8 @@ export type ScoreboardServerMessage =
   | {
       type: "match_finished";
       match: {
-        matchId: string;
+        matchId: string | null;
+        saved?: boolean;
         sessionId: string;
         finalScoreA: number;
         finalScoreB: number;

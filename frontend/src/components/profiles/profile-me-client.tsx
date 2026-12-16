@@ -29,6 +29,8 @@ export function ProfileMeClient({
       <ProfileEditForm
         mode="self"
         initialProfile={profile}
+        collapsible
+        defaultOpen={false}
         onUpdated={(updated) => {
           setProfile(updated);
           if (updated.coinsAwardedNow && updated.coinsAwardedNow > 0) {

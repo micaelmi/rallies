@@ -5,7 +5,6 @@ import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import {
   AlertCircle,
-  CheckCircle2,
   Coins,
   Loader2,
   Sparkles,
@@ -14,6 +13,8 @@ import {
 import { usePathname, useRouter } from "@/i18n/navigation";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { MascotLottie } from "@/components/shared/mascot-lottie";
+import { TactileButton } from "@/components/shared/tactile-button";
 import { Card } from "@/components/ui/card";
 import { getApiBaseUrl } from "@/lib/api/config";
 import { StripeEmbeddedCheckout } from "./stripe-embedded-checkout";
@@ -171,8 +172,8 @@ export const WalletPackagesClient: React.FC<WalletPackagesClientProps> = ({
 
   return (
     <div className="space-y-8">
-      <Card className="p-6 sm:p-8">
-        <div className="flex flex-wrap justify-between items-center gap-4">
+      <Card className="relative overflow-hidden border-t-2 border-t-amber-500/80 bg-card p-6 sm:p-8">
+        <div className="relative z-10 flex flex-wrap justify-between items-center gap-4">
           <div>
             <p className="font-semibold text-primary text-xs uppercase tracking-[0.2em]">
               {t("eyebrow")}
@@ -184,13 +185,13 @@ export const WalletPackagesClient: React.FC<WalletPackagesClientProps> = ({
               {t("description")}
             </p>
           </div>
-          <div className="flex items-center gap-3 bg-primary/10 px-5 py-3 border border-primary/20 rounded-xl">
-            <Coins className="w-6 h-6 text-primary" />
+          <div className="flex items-center gap-3 bg-muted px-5 py-3 border border-amber-500/50 rounded-xl shadow-sm">
+            <Coins className="w-6 h-6 text-amber-400" />
             <div>
               <p className="text-muted-foreground text-xs uppercase tracking-wider">
                 {t("balanceLabel")}
               </p>
-              <p className="font-bold text-foreground text-2xl">
+              <p className="font-display font-bold tabular-nums text-amber-400 text-2xl sm:text-3xl">
                 {currentBalance} {t("coinsUnit")}
               </p>
             </div>
@@ -209,14 +210,18 @@ export const WalletPackagesClient: React.FC<WalletPackagesClientProps> = ({
         <div
           className={
             statusNotice.tone === "error"
-              ? "flex items-center gap-2 bg-destructive/15 p-4 border border-destructive/30 rounded-xl text-destructive text-sm"
-              : "flex items-center gap-2 bg-primary/10 p-4 border border-primary/20 rounded-xl text-foreground text-sm"
+              ? "flex items-center gap-3 bg-card p-4 border border-destructive/40 border-l-4 border-l-destructive rounded-xl text-destructive text-sm"
+              : "flex items-center gap-4 bg-card p-4 border border-emerald-500/40 border-l-4 border-l-emerald-500 rounded-xl text-foreground text-sm"
           }
         >
           {statusNotice.tone === "error" ? (
             <AlertCircle className="w-4 h-4 shrink-0" />
           ) : (
-            <CheckCircle2 className="w-4 h-4 text-primary shrink-0" />
+            <MascotLottie
+              variant="coinCelebrate"
+              alt={t("balanceLabel")}
+              className="h-12 w-12 shrink-0"
+            />
           )}
           <span>{statusNotice.message}</span>
         </div>
@@ -258,16 +263,16 @@ export const WalletPackagesClient: React.FC<WalletPackagesClientProps> = ({
                   </p>
                 </div>
 
-                <Button
+                <TactileButton
                   className="mt-6 w-full gap-2"
-                  variant={isSelected ? "outline" : "default"}
+                  tone={isSelected ? "slate" : pkg.kind === "SUBSCRIPTION" ? "amber" : "blue"}
                   onClick={() =>
                     setSelectedPriceId(isSelected ? null : pkg.priceId)
                   }
                 >
                   <Sparkles className="w-4 h-4" />
                   <span>{isSelected ? t("closeCheckout") : t("buyCoins")}</span>
-                </Button>
+                </TactileButton>
               </Card>
             );
           })}

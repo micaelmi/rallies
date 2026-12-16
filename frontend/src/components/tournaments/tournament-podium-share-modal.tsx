@@ -147,7 +147,10 @@ export function TournamentPodiumShareModal({
       aria-modal="true"
       data-testid="podium-share-modal"
     >
-      <Card className="relative flex max-h-[92vh] w-full max-w-xl flex-col gap-4 overflow-y-auto border-border/80 bg-card p-5 sm:p-6">
+      <Card
+        data-lenis-prevent
+        className="relative flex max-h-[92vh] w-full max-w-xl flex-col gap-4 overflow-y-auto border-border/80 bg-card p-5 sm:p-6"
+      >
         <div className="flex items-start justify-between gap-3">
           <div className="space-y-1">
             <h3 className="flex items-center gap-2 font-semibold text-foreground text-base">
@@ -193,7 +196,7 @@ export function TournamentPodiumShareModal({
         </div>
 
         {/* Live Rendered Image Preview */}
-        <div className="flex items-center justify-center rounded-xl border border-border/70 bg-muted/20 p-3">
+        <div className="flex items-center justify-center rounded-xl border border-border bg-muted p-3">
           {previewUrl ? (
             <img
               src={previewUrl}

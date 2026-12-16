@@ -369,7 +369,7 @@ export function TournamentSetupWizard({
       ) : null}
 
       {/* Step 1: Format & Set Rules */}
-      <div className="space-y-4 rounded-xl border border-border/80 bg-muted/15 p-4">
+      <div className="space-y-4 rounded-xl border border-border bg-muted p-4">
         <div className="flex items-center justify-between gap-2">
           <h4 className="font-semibold text-sm text-foreground">
             {t("stepFormatTitle")}
@@ -567,7 +567,7 @@ export function TournamentSetupWizard({
       </div>
 
       {/* Step 2: Participants & Seeds */}
-      <div className="space-y-4 rounded-xl border border-border/80 bg-muted/15 p-4">
+      <div className="space-y-4 rounded-xl border border-border bg-muted p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h4 className="flex items-center gap-2 font-semibold text-sm text-foreground">
             <Users className="h-4 w-4 text-primary" />
@@ -706,7 +706,7 @@ export function TournamentSetupWizard({
               <div
                 key={row.leaguePlayerId}
                 data-testid={`wizard-participant-row-${row.leaguePlayerId}`}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/70 bg-card/70 px-3 py-2 text-xs"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card px-3 py-2 text-xs"
               >
                 <div className="min-w-0">
                   <span className="font-medium text-foreground">

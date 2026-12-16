@@ -1,6 +1,7 @@
 import { ArrowDown, ArrowRight, Calendar, MapPin, Sparkles, Trophy, User, Users } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
+import { tactileButtonClasses } from "@/components/shared/tactile-button-styles";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -48,8 +49,8 @@ export async function LandingPageView({ locale, events, clubs }: LandingPageView
   return (
     <div className="space-y-14 sm:space-y-20">
       {/* Hero Section */}
-      <section className="relative overflow-hidden rounded-[32px] border border-border bg-card/70 px-6 py-10 shadow-soft backdrop-blur sm:px-10 sm:py-14">
-        <div className="grid items-center gap-10 lg:grid-cols-[1.15fr_0.85fr]">
+      <section className="relative overflow-hidden rounded-[32px] border border-border bg-card px-6 py-10 shadow-soft sm:px-10 sm:py-14">
+        <div className="relative z-10 grid items-center gap-10 lg:grid-cols-[1.15fr_0.85fr]">
           <div className="space-y-6">
             <p className="text-sm font-semibold uppercase tracking-[0.18em] text-primary">
               {t("eyebrow")}
@@ -64,20 +65,14 @@ export async function LandingPageView({ locale, events, clubs }: LandingPageView
             <div className="flex flex-wrap items-center gap-3 pt-1">
               <Link
                 href="/sign-up"
-                className={cn(
-                  buttonVariants({ variant: "default", size: "lg" }),
-                  "rounded-full px-6 font-semibold"
-                )}
+                className={tactileButtonClasses("blue", "lg", "rounded-xl px-6 font-semibold")}
                 data-testid="hero-signup-cta"
               >
                 {t("primaryCta")}
               </Link>
               <a
                 href="#free-scoreboard"
-                className={cn(
-                  buttonVariants({ variant: "secondary", size: "lg" }),
-                  "gap-2 rounded-full px-6 font-semibold"
-                )}
+                className={tactileButtonClasses("slate", "lg", "gap-2 rounded-xl px-6 font-semibold")}
               >
                 {t("secondaryCta")}
                 <ArrowDown className="h-4 w-4" />
@@ -99,7 +94,7 @@ export async function LandingPageView({ locale, events, clubs }: LandingPageView
             </div>
 
             {/* Floating badge: Clubs */}
-            <div className="animate-rallies-float absolute left-0 top-3 rounded-full border border-border bg-background/90 px-3.5 py-1.5 text-xs font-medium text-foreground shadow-md backdrop-blur sm:left-2">
+            <div className="animate-rallies-float absolute left-0 top-3 rounded-full border border-border bg-card px-3.5 py-1.5 text-xs font-medium text-foreground shadow-md sm:left-2">
               <span className="inline-flex items-center gap-1.5">
                 <Users className="h-3.5 w-3.5 text-sky-400" />
                 {t("badges.clubs")}
@@ -107,7 +102,7 @@ export async function LandingPageView({ locale, events, clubs }: LandingPageView
             </div>
 
             {/* Floating badge: Events */}
-            <div className="animate-rallies-float-delayed absolute right-0 top-10 rounded-full border border-border bg-background/90 px-3.5 py-1.5 text-xs font-medium text-foreground shadow-md backdrop-blur sm:right-2">
+            <div className="animate-rallies-float-delayed absolute right-0 top-10 rounded-full border border-border bg-card px-3.5 py-1.5 text-xs font-medium text-foreground shadow-md sm:right-2">
               <span className="inline-flex items-center gap-1.5">
                 <Calendar className="h-3.5 w-3.5 text-amber-400" />
                 {t("badges.events")}
@@ -115,7 +110,7 @@ export async function LandingPageView({ locale, events, clubs }: LandingPageView
             </div>
 
             {/* Floating badge: Profiles */}
-            <div className="animate-rallies-float absolute bottom-12 left-0 hidden rounded-full border border-border bg-background/90 px-3.5 py-1.5 text-xs font-medium text-foreground shadow-md backdrop-blur sm:inline-flex">
+            <div className="animate-rallies-float absolute bottom-12 left-0 hidden rounded-full border border-border bg-card px-3.5 py-1.5 text-xs font-medium text-foreground shadow-md sm:inline-flex">
               <span className="inline-flex items-center gap-1.5">
                 <User className="h-3.5 w-3.5 text-emerald-400" />
                 {t("badges.profiles")}
@@ -126,7 +121,7 @@ export async function LandingPageView({ locale, events, clubs }: LandingPageView
             <a
               href="#free-scoreboard"
               data-testid="hero-try-scoreboard-link"
-              className="animate-rallies-float-delayed group absolute bottom-2 right-0 inline-flex items-center gap-2 rounded-full border border-primary/40 bg-primary/15 px-4 py-2 text-xs font-semibold text-foreground shadow-lg backdrop-blur transition-colors hover:bg-primary/25 sm:right-2"
+              className="animate-rallies-float-delayed group absolute bottom-2 right-0 inline-flex items-center gap-2 rounded-full border border-primary/50 bg-card px-4 py-2 text-xs font-semibold text-foreground shadow-lg transition-colors hover:bg-accent sm:right-2"
             >
               <Trophy className="h-3.5 w-3.5 text-primary" />
               <span>{t("badges.scoreboard")}</span>

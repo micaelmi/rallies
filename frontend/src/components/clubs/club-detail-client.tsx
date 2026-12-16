@@ -37,6 +37,7 @@ import { dispatchWalletUpdated } from "@/components/wallet/wallet-balance-badge"
 import { getApiBaseUrl } from "@/lib/api/config";
 import { cn } from "@/lib/utils";
 import { ClubAnnouncementsPanel } from "./club-announcements-panel";
+import { ClubCoverBanner } from "./club-cover-banner";
 import { ClubImageUpload } from "./club-image-upload";
 import { TrainingTimesEditor } from "./training-times-editor";
 import {
@@ -503,9 +504,6 @@ export const ClubDetailClient: React.FC<ClubDetailClientProps> = ({
   };
 
   const locationParts = [club.city, club.state, club.country].filter(Boolean);
-  const coverStyle = club.backgroundImageUrl
-    ? undefined
-    : { backgroundColor: club.backgroundColorHex || "#0f172a" };
 
   return (
     <div className="space-y-6">
@@ -945,18 +943,13 @@ export const ClubDetailClient: React.FC<ClubDetailClientProps> = ({
 
       {/* Hero banner + header */}
       <Card className="overflow-hidden">
-        <div
-          className="relative h-36 sm:h-48 w-full bg-slate-900 bg-cover bg-center"
-          style={coverStyle}
-        >
-          {club.backgroundImageUrl ? (
-            <img
-              src={club.backgroundImageUrl}
-              alt={club.name}
-              className="h-full w-full object-cover"
-            />
-          ) : null}
-        </div>
+        <ClubCoverBanner
+          name={club.name}
+          slug={club.slug}
+          backgroundImageUrl={club.backgroundImageUrl}
+          backgroundColorHex={club.backgroundColorHex}
+          className="h-36 sm:h-48"
+        />
 
         <div className="p-6 sm:p-8 pt-0">
           <div className="flex flex-wrap justify-between items-start gap-4">
@@ -1136,7 +1129,7 @@ export const ClubDetailClient: React.FC<ClubDetailClientProps> = ({
                     {parsed.entries.map((entry, idx) => (
                       <div
                         key={idx}
-                        className="flex flex-wrap items-center gap-2.5 rounded-lg border border-border/70 bg-muted/20 px-3 py-2 text-sm"
+                        className="flex flex-wrap items-center gap-2.5 rounded-lg border border-border bg-muted px-3 py-2 text-sm"
                       >
                         <Badge variant="secondary">{t(`days.${entry.day}`)}</Badge>
                         <span className="font-medium text-foreground">
@@ -1194,7 +1187,7 @@ export const ClubDetailClient: React.FC<ClubDetailClientProps> = ({
                 </div>
               ) : null}
               {club.otherContacts ? (
-                <div className="rounded-lg border border-border/70 bg-muted/20 p-3">
+                <div className="rounded-lg border border-border bg-muted p-3">
                   <p className="font-medium text-muted-foreground text-xs">
                     {t("otherContactsLabel")}
                   </p>
@@ -1316,7 +1309,7 @@ export const ClubDetailClient: React.FC<ClubDetailClientProps> = ({
                 <div
                   key={member.id}
                   data-testid={`club-member-${member.userId}`}
-                  className="flex flex-wrap justify-between items-center gap-3 p-3.5 border border-border rounded-xl bg-background/40"
+                  className="flex flex-wrap justify-between items-center gap-3 p-3.5 border border-border rounded-xl bg-background"
                 >
                   <div className="flex items-center gap-3.5">
                     {member.avatarUrl ? (

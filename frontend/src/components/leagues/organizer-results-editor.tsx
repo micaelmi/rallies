@@ -408,7 +408,7 @@ export function OrganizerResultsEditor({
         </div>
 
         {/* Point Scheme Snapshot Editor */}
-        <div className="rounded-xl border border-border/80 bg-muted/20 p-4 space-y-3">
+        <div className="rounded-xl border border-border bg-muted p-4 space-y-3">
           <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
             {t("pointSchemeRulesTitle")}
           </p>
@@ -529,7 +529,7 @@ export function OrganizerResultsEditor({
             ) : null}
 
             {isLoadingEntry ? (
-              <div className="h-24 animate-pulse rounded-lg bg-muted/30" />
+              <div className="h-24 animate-pulse rounded-lg bg-muted" />
             ) : (
               <div className="space-y-2">
                 {rows.map((row, idx) => {
@@ -547,7 +547,7 @@ export function OrganizerResultsEditor({
                     <div
                       key={row.key}
                       data-testid={`editor-result-row-${idx}`}
-                      className="grid grid-cols-1 items-center gap-2 rounded-lg border border-border/80 bg-card/60 p-3 md:grid-cols-[90px_1fr_auto_90px_70px_40px]"
+                      className="grid grid-cols-1 items-center gap-2 rounded-lg border border-border bg-card p-3 md:grid-cols-[90px_1fr_auto_90px_70px_40px]"
                     >
                       <Input
                         type="number"

@@ -7,6 +7,8 @@ import { useOptionalAuthToken } from "@/components/shared/client-auth-token";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { TactileButton } from "@/components/shared/tactile-button";
+import { MascotLottie } from "@/components/shared/mascot-lottie";
 import { getApiBaseUrl } from "@/lib/api/config";
 import { NotificationItem } from "./notification-item";
 import {
@@ -239,9 +241,9 @@ export function NotificationsInboxClient({
           </div>
 
           {unreadCount > 0 ? (
-            <Button
+            <TactileButton
               type="button"
-              variant="outline"
+              tone="slate"
               size="sm"
               disabled={markingAll}
               onClick={() => void handleMarkAllRead()}
@@ -250,7 +252,7 @@ export function NotificationsInboxClient({
             >
               <CheckCheck className="h-4 w-4" />
               <span>{t("markAllRead")}</span>
-            </Button>
+            </TactileButton>
           ) : null}
         </div>
       </div>
@@ -280,8 +282,15 @@ export function NotificationsInboxClient({
           {t("loading")}
         </Card>
       ) : items.length === 0 ? (
-        <Card className="p-10 text-center space-y-2" data-testid="notifications-empty">
-          <p className="text-base font-semibold text-foreground">
+        <Card className="p-10 text-center space-y-3 bg-card" data-testid="notifications-empty">
+          <div className="mx-auto flex justify-center">
+            <MascotLottie
+              variant="emptyTable"
+              alt={filter === "UNREAD" ? t("emptyUnreadTitle") : t("emptyTitle")}
+              className="h-24 w-24"
+            />
+          </div>
+          <p className="font-heading text-base font-semibold text-foreground">
             {filter === "UNREAD" ? t("emptyUnreadTitle") : t("emptyTitle")}
           </p>
           <p className="text-sm text-muted-foreground">

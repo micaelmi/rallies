@@ -1070,7 +1070,7 @@ export function OrganizerSetupPanel({
         {editingLeague ? (
           <form
             onSubmit={handleSaveLeague}
-            className="grid gap-3 rounded-xl border border-border/80 bg-muted/20 p-3.5 sm:grid-cols-2"
+            className="grid gap-3 rounded-xl border border-border bg-muted p-3.5 sm:grid-cols-2"
             data-testid="edit-league-form"
           >
             <Input
@@ -1172,8 +1172,8 @@ export function OrganizerSetupPanel({
                   className={cn(
                     "rounded-lg border px-3 py-2 text-xs space-y-2",
                     isSelected
-                      ? "border-primary/50 bg-primary/5"
-                      : "border-border/60 bg-card/50"
+                      ? "border-primary/50 bg-card"
+                      : "border-border bg-card"
                   )}
                 >
                   {isEditing ? (
@@ -1284,7 +1284,7 @@ export function OrganizerSetupPanel({
           {activeSeason ? (
             <form
               onSubmit={handleCreateCategory}
-              className="space-y-3 rounded-lg border border-border/80 bg-muted/20 p-3"
+              className="space-y-3 rounded-lg border border-border bg-muted p-3"
             >
               <div className="grid gap-2 sm:grid-cols-2">
                 <Input
@@ -1588,7 +1588,7 @@ export function OrganizerSetupPanel({
                   <div
                     key={st.id}
                     data-testid={`stage-row-${st.id}`}
-                    className="rounded-lg border border-border/70 bg-muted/15 px-3 py-2.5 text-xs space-y-2"
+                    className="rounded-lg border border-border bg-muted px-3 py-2.5 text-xs space-y-2"
                   >
                     {isEditing ? (
                       <div className="space-y-2">
@@ -1782,7 +1782,7 @@ export function OrganizerSetupPanel({
 
         <form
           onSubmit={handleCreatePlayer}
-          className="grid gap-2 rounded-xl border border-border/80 bg-muted/15 p-3.5 sm:grid-cols-[1.2fr_1fr_1.2fr_auto] sm:items-end"
+          className="grid gap-2 rounded-xl border border-border bg-muted p-3.5 sm:grid-cols-[1.2fr_1fr_1.2fr_auto] sm:items-end"
           data-testid="add-roster-player-form"
         >
           <label className="space-y-1">
@@ -1916,7 +1916,7 @@ export function OrganizerSetupPanel({
                 <div
                   key={player.id}
                   data-testid={`roster-player-row-${player.id}`}
-                  className="flex flex-col gap-2.5 rounded-lg border border-border/70 bg-card/60 px-3.5 py-2.5"
+                  className="flex flex-col gap-2.5 rounded-lg border border-border bg-card px-3.5 py-2.5"
                 >
                   {isEditing ? (
                     <div className="grid gap-2 sm:grid-cols-[1.2fr_1fr_1fr_auto] sm:items-center">
@@ -2100,7 +2100,7 @@ export function OrganizerSetupPanel({
           )}
         </div>
 
-        <div className="grid gap-4 rounded-xl border border-border/80 bg-muted/20 p-4">
+        <div className="grid gap-4 rounded-xl border border-border bg-muted p-4">
           <div className="flex items-center gap-2">
             <GitMerge className="h-4 w-4 text-primary" />
             <h4 className="font-semibold text-sm">{t("mergePlayersTitle")}</h4>
@@ -2183,7 +2183,7 @@ export function OrganizerSetupPanel({
 
           {mergePreview ? (
             <div
-              className="space-y-3 rounded-lg border border-primary/30 bg-card/80 p-3 text-xs"
+              className="space-y-3 rounded-lg border border-primary/30 bg-card p-3 text-xs"
               data-testid="merge-preview-box"
             >
               <p className="font-medium text-foreground">

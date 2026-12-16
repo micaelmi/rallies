@@ -59,7 +59,7 @@ export const TrainingTimesEditor: React.FC<TrainingTimesEditorProps> = ({
           {entries.map((entry, idx) => (
             <div
               key={idx}
-              className="grid gap-2 rounded-lg border border-border bg-background/60 p-2.5 sm:grid-cols-[110px_110px_110px_1fr_auto]"
+              className="grid gap-2 rounded-lg border border-border bg-background p-2.5 sm:grid-cols-[110px_110px_110px_1fr_auto]"
             >
               <select
                 value={entry.day}

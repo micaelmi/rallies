@@ -1,13 +1,16 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Calendar, History, Play, Trophy } from "lucide-react";
+import { Archive, Calendar, History, Play, Trophy } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { useOptionalAuthToken } from "@/components/shared/client-auth-token";
+import { ConfirmDeleteModal } from "@/components/shared/confirm-delete-modal";
+import { MascotLottie } from "@/components/shared/mascot-lottie";
+import { tactileButtonClasses } from "@/components/shared/tactile-button";
 import { Badge } from "@/components/ui/badge";
-import { buttonVariants } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
 import { getApiBaseUrl } from "@/lib/api/config";
 import {
   formatTeamLabel,
@@ -24,6 +27,9 @@ export function MatchHistoryClient() {
   const [items, setItems] = useState<MatchHistoryItemView[]>([]);
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [pendingArchiveMatch, setPendingArchiveMatch] =
+    useState<MatchHistoryItemView | null>(null);
+  const [isArchiving, setIsArchiving] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -64,8 +70,63 @@ export function MatchHistoryClient() {
     timeStyle: "short"
   });
 
+  async function handleConfirmArchive() {
+    if (!pendingArchiveMatch || isArchiving) {
+      return;
+    }
+    setIsArchiving(true);
+    setErrorMessage(null);
+    try {
+      const token = await getToken();
+      const headers: Record<string, string> = {};
+      if (token) {
+        headers.Authorization = `Bearer ${token}`;
+      }
+      const res = await fetch(
+        `${getApiBaseUrl()}/scoreboard/history/${encodeURIComponent(pendingArchiveMatch.id)}/archive`,
+        {
+          method: "POST",
+          headers
+        }
+      );
+      if (!res.ok) {
+        setErrorMessage(t("unknownError"));
+        return;
+      }
+      const archivedId = pendingArchiveMatch.id;
+      setItems((prev) => prev.filter((item) => item.id !== archivedId));
+      setPendingArchiveMatch(null);
+    } catch {
+      setErrorMessage(t("unknownError"));
+    } finally {
+      setIsArchiving(false);
+    }
+  }
+
+  const pendingArchiveLabel = pendingArchiveMatch
+    ? `${formatTeamLabel(
+        summarizeMatchHistory(pendingArchiveMatch).teamANames,
+        t("sideADefault")
+      )} vs ${formatTeamLabel(
+        summarizeMatchHistory(pendingArchiveMatch).teamBNames,
+        t("sideBDefault")
+      )}`
+    : "";
+
   return (
     <div className="space-y-6">
+      <ConfirmDeleteModal
+        open={Boolean(pendingArchiveMatch)}
+        title={t("archiveMatchConfirmTitle")}
+        description={t("archiveMatchConfirmDescription")}
+        targetName={pendingArchiveLabel}
+        cancelLabel={t("archiveMatchCancel")}
+        confirmLabel={t("archiveMatchConfirmAction")}
+        deletingLabel={t("archivingMatch")}
+        isDeleting={isArchiving}
+        onCancel={() => !isArchiving && setPendingArchiveMatch(null)}
+        onConfirm={handleConfirmArchive}
+      />
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="flex items-center gap-2 text-3xl font-bold tracking-tight text-foreground">
@@ -75,14 +136,14 @@ export function MatchHistoryClient() {
           <p className="mt-1 text-sm text-muted-foreground">{t("historyDescription")}</p>
         </div>
 
-        <Link href="/scoreboard" className={buttonVariants({ variant: "default", className: "gap-2 self-start" })}>
+        <Link href="/scoreboard" className={tactileButtonClasses("blue", "default", "gap-2 self-start")}>
           <Play className="h-4 w-4" />
           {t("startMatch")}
         </Link>
       </div>
 
       {errorMessage ? (
-        <p className="rounded-lg border border-destructive/40 bg-destructive/10 px-4 py-2 text-sm text-destructive">
+        <p className="rounded-xl border border-destructive/40 bg-card px-4 py-2 text-sm text-destructive">
           {errorMessage}
         </p>
       ) : null}
@@ -90,12 +151,11 @@ export function MatchHistoryClient() {
       {loading ? (
         <div className="py-12 text-center text-sm text-muted-foreground">Loading...</div>
       ) : items.length === 0 ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>{t("historyEmpty")}</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <Link href="/scoreboard" className={buttonVariants({ variant: "outline" })}>
+        <Card className="border-dashed p-8 text-center">
+          <CardContent className="flex flex-col items-center p-0">
+            <MascotLottie variant="emptyTable" alt={t("historyTitle")} className="mb-3 h-24 w-24" />
+            <p className="text-sm font-medium text-muted-foreground">{t("historyEmpty")}</p>
+            <Link href="/scoreboard" className={tactileButtonClasses("blue", "sm", "mt-4")}>
               {t("backToLobby")}
             </Link>
           </CardContent>
@@ -115,14 +175,28 @@ export function MatchHistoryClient() {
                     <Badge variant="outline">
                       {match.format === "DOUBLES" ? t("doubles") : t("singles")}
                     </Badge>
-                    <CardDescription className="flex items-center gap-1 text-xs">
-                      <Calendar className="h-3.5 w-3.5" />
-                      {dateFormatter.format(new Date(match.createdAt))}
-                    </CardDescription>
+                    <div className="flex items-center gap-2">
+                      <CardDescription className="flex items-center gap-1 text-xs tabular-nums">
+                        <Calendar className="h-3.5 w-3.5" />
+                        {dateFormatter.format(new Date(match.createdAt))}
+                      </CardDescription>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="h-7 w-7 text-muted-foreground hover:text-destructive"
+                        aria-label={t("archiveMatch")}
+                        title={t("archiveMatch")}
+                        onClick={() => setPendingArchiveMatch(match)}
+                        data-testid={`archive-match-btn-${match.id}`}
+                      >
+                        <Archive className="h-3.5 w-3.5" />
+                      </Button>
+                    </div>
                   </div>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                  <div className="flex items-center justify-between gap-3 rounded-lg border border-border bg-muted/30 p-3">
+                  <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-muted p-3">
                     <div className="min-w-0 flex-1 space-y-1">
                       <div className="flex items-center gap-1.5 font-semibold text-foreground">
                         <span className="truncate">{teamA}</span>
@@ -145,7 +219,7 @@ export function MatchHistoryClient() {
                       </div>
                     </div>
 
-                    <div className="text-right font-mono text-3xl font-black tabular-nums text-foreground">
+                    <div className="font-display text-right text-4xl font-extrabold tabular-nums text-foreground">
                       {summary.finalScoreA} - {summary.finalScoreB}
                     </div>
                   </div>
@@ -153,7 +227,7 @@ export function MatchHistoryClient() {
                   {games.length > 0 ? (
                     <div className="flex flex-wrap gap-1.5">
                       {games.map((game) => (
-                        <Badge key={game.gameNumber} variant="secondary" className="font-mono text-xs">
+                        <Badge key={game.gameNumber} variant="secondary" className="font-display text-sm tabular-nums">
                           S{game.gameNumber}: {game.team1Points}-{game.team2Points}
                         </Badge>
                       ))}

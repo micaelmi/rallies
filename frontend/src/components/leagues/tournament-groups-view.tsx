@@ -125,9 +125,9 @@ function GroupCard<T extends BracketEngineView = TournamentBracketResponseView>(
   return (
     <Card
       className={cn(
-        "p-4 sm:p-5 space-y-4 transition-colors",
+        "space-y-4 bg-card p-4 transition-colors sm:p-5",
         isGroupCompleted &&
-          "border-emerald-500/50 bg-emerald-500/[0.04] ring-1 ring-emerald-500/20"
+          "border-t-2 border-emerald-500/60 border-t-emerald-400 ring-1 ring-emerald-500/25"
       )}
       data-testid={`bracket-group-card-${group.displayOrder}`}
       data-completed={isGroupCompleted ? "true" : "false"}
@@ -232,7 +232,7 @@ function GroupCard<T extends BracketEngineView = TournamentBracketResponseView>(
       {/* Unresolved Mathematical Deadlock Editor */}
       {bracket.canManage && hasDeadlock ? (
         <div
-          className="space-y-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs"
+          className="space-y-2 rounded-lg border border-amber-500/50 bg-muted p-3 text-xs"
           data-testid={`group-tiebreak-alert-${group.id}`}
         >
           <div className="flex items-center gap-1.5 font-medium text-amber-200">
@@ -245,7 +245,7 @@ function GroupCard<T extends BracketEngineView = TournamentBracketResponseView>(
               return (
                 <div
                   key={pid}
-                  className="flex items-center justify-between rounded bg-card/80 px-2 py-1"
+                  className="flex items-center justify-between rounded bg-card px-2 py-1"
                 >
                   <span>
                     #{idx + 1} · {row?.displayName ?? pid}
@@ -331,9 +331,9 @@ function GroupCard<T extends BracketEngineView = TournamentBracketResponseView>(
                     onClick={() => clickable && onSelectMatch(m)}
                     data-testid={`bracket-match-card-${m.id}`}
                     className={cn(
-                      "flex w-full items-center justify-between gap-2 rounded-lg border border-border/70 bg-muted/15 px-3 py-2 text-left text-xs transition-colors",
+                      "flex w-full items-center justify-between gap-2 rounded-lg border border-border bg-muted px-3 py-2 text-left text-xs transition-colors",
                       clickable &&
-                        "hover:border-primary/50 hover:bg-muted/30 cursor-pointer",
+                        "hover:border-primary/50 hover:bg-card cursor-pointer",
                       isMatchHit && "border-primary/60 bg-primary/5"
                     )}
                   >

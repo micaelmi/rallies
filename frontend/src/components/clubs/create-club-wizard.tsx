@@ -194,7 +194,7 @@ export const CreateClubWizard: React.FC<CreateClubWizardProps> = ({
   };
 
   return (
-    <Card className="mx-auto max-w-2xl border-border/90 bg-card/95 p-6 sm:p-8 shadow-xl">
+    <Card className="mx-auto max-w-2xl border-border bg-card p-6 sm:p-8 shadow-xl">
       <div className="text-center">
         <h2 className="font-bold text-foreground text-2xl sm:text-3xl tracking-tight">
           {t("wizardTitle")}
@@ -589,7 +589,7 @@ export const CreateClubWizard: React.FC<CreateClubWizardProps> = ({
                     "flex w-full items-center justify-between gap-4 rounded-xl border-2 p-4 text-left transition-all",
                     selected
                       ? "border-emerald-500 bg-emerald-500/10"
-                      : "border-border bg-background/60 hover:border-primary/50"
+                      : "border-border bg-background hover:border-primary/50"
                   )}
                 >
                   <div className="flex items-center gap-4">

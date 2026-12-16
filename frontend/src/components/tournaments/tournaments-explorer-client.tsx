@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import {
+  ArrowRight,
   Calendar,
   Coins,
   GitMerge,
@@ -14,6 +15,9 @@ import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { useOptionalAuthToken } from "@/components/shared/client-auth-token";
 import { ConfirmDeleteModal } from "@/components/shared/confirm-delete-modal";
+import { MascotLottie } from "@/components/shared/mascot-lottie";
+import { TactileButton } from "@/components/shared/tactile-button";
+import { tactileButtonClasses } from "@/components/shared/tactile-button-styles";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -238,34 +242,37 @@ export function TournamentsExplorerClient({
         onConfirm={handleConfirmDelete}
       />
 
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div className="space-y-1">
-          <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-primary">
-            <GitMerge className="h-4 w-4" />
-            <span>{t("eyebrow")}</span>
+      <Card className="relative overflow-hidden p-6 sm:p-8">
+        <div className="relative z-10 flex flex-wrap items-end justify-between gap-4">
+          <div className="space-y-1">
+            <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-primary">
+              <GitMerge className="h-4 w-4" />
+              <span>{t("eyebrow")}</span>
+            </div>
+            <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+              {t("explorerTitle")}
+            </h1>
+            <p className="max-w-2xl text-sm text-muted-foreground">
+              {t("explorerSubtitle")}
+            </p>
           </div>
-          <h1 className="font-bold text-foreground text-2xl sm:text-3xl tracking-tight">
-            {t("explorerTitle")}
-          </h1>
-          <p className="max-w-2xl text-sm text-muted-foreground">
-            {t("explorerSubtitle")}
-          </p>
-        </div>
 
-        <Button
-          type="button"
-          onClick={() => setShowCreateForm((prev) => !prev)}
-          data-testid="toggle-create-tournament-btn"
-          className="gap-1.5"
-        >
-          <Plus className="h-4 w-4" />
-          <span>{showCreateForm ? t("cancelCreate") : t("createToggle")}</span>
-        </Button>
-      </div>
+          <TactileButton
+            type="button"
+            tone={showCreateForm ? "slate" : "blue"}
+            onClick={() => setShowCreateForm((prev) => !prev)}
+            data-testid="toggle-create-tournament-btn"
+            className="gap-1.5"
+          >
+            <Plus className="h-4 w-4" />
+            <span>{showCreateForm ? t("cancelCreate") : t("createToggle")}</span>
+          </TactileButton>
+        </div>
+      </Card>
 
       {createdTournament ? (
         <Card
-          className="border-emerald-500/40 bg-emerald-500/10 p-4 flex flex-wrap items-center justify-between gap-3"
+          className="border-emerald-500/50 bg-card p-4 flex flex-wrap items-center justify-between gap-3"
           data-testid="tournament-created-banner"
         >
           <span className="text-sm font-medium text-emerald-200">
@@ -465,67 +472,95 @@ export function TournamentsExplorerClient({
           <h2 className="font-semibold text-foreground text-lg">
             {t("myTournamentsTitle")}
           </h2>
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {myTournaments.map((item) => (
-              <Card
-                key={item.id}
-                className="p-5 flex flex-col justify-between gap-4 border-primary/25"
-                data-testid={`my-tournament-card-${item.id}`}
-              >
-                <div className="space-y-2">
-                  <div className="flex items-start justify-between gap-2">
-                    <Link
-                      href={`/tournaments/${encodeURIComponent(item.id)}`}
-                      className="font-semibold text-foreground text-base hover:text-primary transition-colors"
-                    >
-                      {item.name}
-                    </Link>
-                    <Badge variant="outline" className="text-[10px] shrink-0">
-                      {t(`statusLabels.${item.status}`)}
-                    </Badge>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
-                    <span className="inline-flex items-center gap-1">
-                      <Calendar className="h-3.5 w-3.5" />
-                      {dateFormatter.format(new Date(item.startsAt))}
-                    </span>
-                    {item.location ? (
-                      <span className="inline-flex items-center gap-1">
-                        <MapPin className="h-3.5 w-3.5" />
-                        {item.location}
-                      </span>
-                    ) : null}
-                  </div>
-                </div>
+          <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+            {myTournaments.map((item) => {
+              const startDate = new Date(item.startsAt);
+              const dayStr = String(startDate.getDate());
+              const monthStr = new Intl.DateTimeFormat(
+                locale === "pt-BR" ? "pt-BR" : "en-US",
+                { month: "short" }
+              )
+                .format(startDate)
+                .replace(".", "")
+                .toUpperCase();
 
-                <div className="flex items-center justify-between gap-2 border-t border-border/60 pt-3">
-                  <span className="text-xs text-muted-foreground">
-                    {t("categoriesCount", { count: item.categoriesCount })}
-                  </span>
-                  <div className="flex items-center gap-1">
+              return (
+                <Card
+                  key={item.id}
+                  className="group relative flex h-full cursor-pointer flex-col justify-between overflow-visible rounded-2xl border border-primary/40 bg-card shadow-md transition-all hover:-translate-y-0.5 hover:border-primary"
+                  data-testid={`my-tournament-card-${item.id}`}
+                >
+                  <div>
+                    <div className="relative h-16 w-full overflow-hidden rounded-t-2xl bg-[linear-gradient(135deg,#0B3B60_0%,#152847_55%,#1D4ED8_100%)] px-4 pt-3">
+                      <Badge
+                        variant="outline"
+                        className="border-white/25 bg-black/35 text-[10px] font-semibold text-white"
+                      >
+                        {t(`statusLabels.${item.status}`)}
+                      </Badge>
+                    </div>
+
+                    <div className="pointer-events-none absolute -top-2.5 right-3 z-10 rotate-2 rounded-xl border-2 border-background bg-[#FF9F1C] px-2.5 py-1 text-center text-slate-950 shadow-lg">
+                      <p className="font-display text-base font-extrabold leading-none tabular-nums">
+                        {dayStr}
+                      </p>
+                      <p className="font-display text-[10px] font-extrabold uppercase leading-tight">
+                        {monthStr}
+                      </p>
+                    </div>
+
+                    <div className="space-y-2.5 p-5">
+                      <h3 className="font-heading line-clamp-2 text-lg font-bold text-foreground transition-colors group-hover:text-primary">
+                        {item.name}
+                      </h3>
+                      <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
+                        <span className="inline-flex items-center gap-1 tabular-nums">
+                          <Calendar className="h-3.5 w-3.5 text-primary" />
+                          {dateFormatter.format(startDate)}
+                        </span>
+                        {item.location ? (
+                          <span className="inline-flex items-center gap-1">
+                            <MapPin className="h-3.5 w-3.5 text-primary" />
+                            {item.location}
+                          </span>
+                        ) : null}
+                      </div>
+                      <div className="pt-1">
+                        <Badge variant="outline" className="gap-1.5 border-border bg-muted text-xs tabular-nums">
+                          <GitMerge className="h-3 w-3 text-primary" />
+                          <span>{t("categoriesCount", { count: item.categoriesCount })}</span>
+                        </Badge>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2 border-t border-dashed border-border px-5 py-4">
                     <Link
                       href={`/tournaments/${encodeURIComponent(item.id)}`}
-                      className={cn(
-                        buttonVariants({ variant: "outline", size: "sm" })
+                      className={tactileButtonClasses(
+                        "blue",
+                        "sm",
+                        "flex-1 after:absolute after:inset-0 after:z-0"
                       )}
                       data-testid={`open-tournament-btn-${item.id}`}
                     >
-                      {t("editTournamentCta").replace(" Tournament", "").replace(" Torneio", "")}
+                      <span>{t("openTournamentCta")}</span>
+                      <ArrowRight className="h-3.5 w-3.5" />
                     </Link>
                     <Button
                       type="button"
                       size="sm"
                       variant="ghost"
                       onClick={() => setPendingDelete(item)}
-                      className="text-muted-foreground hover:text-destructive"
+                      className="relative z-10 text-muted-foreground hover:text-destructive"
                       data-testid={`delete-my-tournament-btn-${item.id}`}
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </Button>
                   </div>
-                </div>
-              </Card>
-            ))}
+                </Card>
+              );
+            })}
           </div>
         </section>
       ) : null}
@@ -535,46 +570,92 @@ export function TournamentsExplorerClient({
           {t("publicTournamentsTitle")}
         </h2>
         {publicTournaments.length === 0 ? (
-          <Card className="p-8 text-center text-sm text-muted-foreground">
-            {t("emptyPublic")}
+          <Card className="flex flex-col items-center border-dashed p-8 text-center">
+            <MascotLottie variant="emptyTable" alt={t("publicTournamentsTitle")} className="mb-3 h-24 w-24" />
+            <p className="text-sm text-muted-foreground">{t("emptyPublic")}</p>
           </Card>
         ) : (
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {publicTournaments.map((item) => (
-              <Link
-                key={item.id}
-                href={`/tournaments/${encodeURIComponent(item.id)}`}
-                data-testid={`tournament-card-${item.id}`}
-              >
-                <Card className="h-full p-5 flex flex-col justify-between gap-4 hover:border-primary/50 transition-colors">
-                  <div className="space-y-2">
-                    <div className="flex items-start justify-between gap-2">
-                      <h3 className="font-semibold text-foreground text-base">
-                        {item.name}
-                      </h3>
-                      <Badge variant="secondary" className="text-[10px] shrink-0">
-                        {t(`statusLabels.${item.status}`)}
-                      </Badge>
-                    </div>
-                    {item.description ? (
-                      <p className="text-xs text-muted-foreground line-clamp-2">
-                        {item.description}
-                      </p>
-                    ) : null}
-                  </div>
+          <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+            {publicTournaments.map((item) => {
+              const startDate = new Date(item.startsAt);
+              const dayStr = String(startDate.getDate());
+              const monthStr = new Intl.DateTimeFormat(
+                locale === "pt-BR" ? "pt-BR" : "en-US",
+                { month: "short" }
+              )
+                .format(startDate)
+                .replace(".", "")
+                .toUpperCase();
 
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-3 text-xs text-muted-foreground">
-                    <span className="inline-flex items-center gap-1">
-                      <Calendar className="h-3.5 w-3.5" />
-                      {dateFormatter.format(new Date(item.startsAt))}
-                    </span>
-                    <span>
-                      {t("categoriesCount", { count: item.categoriesCount })}
-                    </span>
-                  </div>
-                </Card>
-              </Link>
-            ))}
+              return (
+                <Link
+                  key={item.id}
+                  href={`/tournaments/${encodeURIComponent(item.id)}`}
+                  data-testid={`tournament-card-${item.id}`}
+                  className="block h-full"
+                >
+                  <Card className="group relative flex h-full cursor-pointer flex-col justify-between overflow-visible rounded-2xl border border-border bg-card shadow-md transition-all hover:-translate-y-0.5 hover:border-primary">
+                    <div>
+                      <div className="relative h-16 w-full overflow-hidden rounded-t-2xl bg-[linear-gradient(135deg,#0B3B60_0%,#152847_55%,#4A1021_100%)] px-4 pt-3">
+                        <Badge
+                          variant="outline"
+                          className="border-white/25 bg-black/35 text-[10px] font-semibold text-white"
+                        >
+                          {t(`statusLabels.${item.status}`)}
+                        </Badge>
+                      </div>
+
+                      <div className="pointer-events-none absolute -top-2.5 right-3 z-10 rotate-2 rounded-xl border-2 border-background bg-[#FF9F1C] px-2.5 py-1 text-center text-slate-950 shadow-lg">
+                        <p className="font-display text-base font-extrabold leading-none tabular-nums">
+                          {dayStr}
+                        </p>
+                        <p className="font-display text-[10px] font-extrabold uppercase leading-tight">
+                          {monthStr}
+                        </p>
+                      </div>
+
+                      <div className="space-y-2.5 p-5">
+                        <h3 className="font-heading line-clamp-2 text-lg font-bold text-foreground transition-colors group-hover:text-primary">
+                          {item.name}
+                        </h3>
+                        {item.description ? (
+                          <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">
+                            {item.description}
+                          </p>
+                        ) : null}
+
+                        <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
+                          <span className="inline-flex items-center gap-1 tabular-nums">
+                            <Calendar className="h-3.5 w-3.5 text-primary" />
+                            {dateFormatter.format(startDate)}
+                          </span>
+                          {item.location ? (
+                            <span className="inline-flex items-center gap-1">
+                              <MapPin className="h-3.5 w-3.5 text-primary" />
+                              {item.location}
+                            </span>
+                          ) : null}
+                        </div>
+
+                        <div className="pt-1">
+                          <Badge variant="outline" className="gap-1.5 border-border bg-muted text-xs tabular-nums">
+                            <GitMerge className="h-3 w-3 text-primary" />
+                            <span>{t("categoriesCount", { count: item.categoriesCount })}</span>
+                          </Badge>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="border-t border-dashed border-border px-5 py-4">
+                      <span className={tactileButtonClasses("blue", "sm", "w-full")}>
+                        <span>{t("openTournamentCta")}</span>
+                        <ArrowRight className="h-3.5 w-3.5" />
+                      </span>
+                    </div>
+                  </Card>
+                </Link>
+              );
+            })}
           </div>
         )}
       </section>

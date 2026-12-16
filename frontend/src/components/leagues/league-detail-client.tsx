@@ -62,10 +62,24 @@ export function LeagueDetailClient({
   const [searchInput, setSearchInput] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [players, setPlayers] = useState<LeaguePlayerWithHintsView[]>([]);
+  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
 
   // Refresh league with client auth token if SSR ran without Clerk session (e.g. mock E2E mode)
   const refreshLeague = useCallback(async () => {
     const token = await getToken();
+    if (token) {
+      void fetch(`${getApiBaseUrl()}/identity/me`, {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: "no-store"
+      })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((me: { id?: string } | null) => {
+          if (me?.id) {
+            setCurrentUserId(me.id);
+          }
+        })
+        .catch(() => null);
+    }
     const res = await fetch(
       `${getApiBaseUrl()}/leagues/${encodeURIComponent(league.slug)}`,
       {
@@ -132,6 +146,14 @@ export function LeagueDetailClient({
         (st) => (!activeSeason || st.seasonId === activeSeason.id) && st.status !== "CANCELLED"
       ),
     [league.stages, activeSeason]
+  );
+
+  const activeStage = useMemo(
+    () =>
+      tournamentId
+        ? (seasonStages.find((st) => st.id === tournamentId) ?? null)
+        : null,
+    [seasonStages, tournamentId]
   );
 
   const fetchStandings = useCallback(async () => {
@@ -361,6 +383,12 @@ export function LeagueDetailClient({
             podium={standings.podium}
             category={activeCategory ?? null}
             entryStatus={standings.entryStatus}
+            leagueName={league.name}
+            seasonName={activeSeason?.name ?? standings.seasonName}
+            stageName={activeStage?.name ?? null}
+            stageDate={activeStage?.startsAt ?? null}
+            stageLocation={activeStage?.location ?? null}
+            sharePath={`/leagues/${encodeURIComponent(league.slug)}`}
           />
 
           <LeagueStandingsTable
@@ -368,6 +396,7 @@ export function LeagueDetailClient({
             stages={standings.stages}
             rows={standings.rows}
             hasSearchQuery={Boolean(debouncedSearch)}
+            currentUserId={currentUserId}
           />
         </div>
       ) : activeTab === "brackets" ? (

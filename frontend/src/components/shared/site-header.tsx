@@ -23,7 +23,7 @@ export const SiteHeader = async ({ locale }: SiteHeaderProps) => {
   const t = await getTranslations("nav");
 
   return (
-    <header className="top-0 z-20 sticky bg-background/80 backdrop-blur-md border-border border-b">
+    <header className="top-0 z-20 sticky bg-card border-border border-b">
       <div className="flex lg:flex-row flex-col lg:justify-between lg:items-center gap-4 mx-auto px-4 sm:px-6 lg:px-8 py-4 max-w-content">
         <div className="flex justify-between items-center gap-4">
           <Link

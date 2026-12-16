@@ -1,10 +1,15 @@
 import { Suspense } from "react";
 import { auth, currentUser } from "@clerk/nextjs/server";
 import { redirect } from "next/navigation";
-import { AppDashboardClient } from "@/components/app/app-dashboard-client";
-import type { ClubAnnouncementFeedItemView } from "@/components/clubs/club-types";
-import type { MyClubMembershipSummaryView } from "@/components/clubs/club-types";
-import type { LandingClubItem, LandingEventItem } from "@/components/landing/landing-page-view";
+import {
+  AppDashboardClient,
+  type DashboardClubItem,
+  type DashboardEventItem
+} from "@/components/app/app-dashboard-client";
+import type {
+  ClubAnnouncementFeedItemView,
+  MyClubMembershipSummaryView
+} from "@/components/clubs/club-types";
 import { PageFrame } from "@/components/shared/page-frame";
 import { PageCardsSkeleton } from "@/components/ui/skeleton";
 import { getApiBaseUrl } from "@/lib/api/config";
@@ -83,8 +88,8 @@ async function AuthenticatedAppHome({ locale }: { locale: string }) {
   }
 
   const [events, clubs, clubAnnouncements, myClubs] = await Promise.all([
-    fetchPublicDashboardList<LandingEventItem>("/events?page=1&limit=24"),
-    fetchPublicDashboardList<LandingClubItem>("/clubs?page=1&limit=24"),
+    fetchPublicDashboardList<DashboardEventItem>("/events?page=1&limit=24"),
+    fetchPublicDashboardList<DashboardClubItem>("/clubs?page=1&limit=24"),
     ssrToken
       ? fetch(`${getApiBaseUrl()}/clubs/announcements/feed?page=1&limit=10`, {
           headers: { Authorization: `Bearer ${ssrToken}` },

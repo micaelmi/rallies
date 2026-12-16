@@ -101,8 +101,8 @@ export function ProfileLeaguesSection({
                 data-testid={`profile-league-card-${item.leagueSlug}-${item.categoryCode}`}
                 className={`flex flex-col justify-between gap-3 rounded-xl border p-4 ${
                   isVisible
-                    ? "border-border/80 bg-muted/15"
-                    : "border-dashed border-border/60 bg-muted/5 opacity-80"
+                    ? "border-border bg-muted"
+                    : "border-dashed border-border bg-muted opacity-80"
                 }`}
               >
                 <div className="space-y-2">
@@ -173,7 +173,7 @@ export function ProfileLeaguesSection({
                       {item.recentPodiums.map((podium) => (
                         <span
                           key={`${podium.tournamentId}-${podium.categoryId}`}
-                          className="inline-flex items-center gap-1 rounded-md border border-border/70 bg-card/80 px-2 py-0.5 text-[11px] text-foreground"
+                          className="inline-flex items-center gap-1 rounded-md border border-border bg-card px-2 py-0.5 text-[11px] text-foreground"
                         >
                           <span>{placementMedal(podium.placement)}</span>
                           <span className="truncate max-w-[160px]">

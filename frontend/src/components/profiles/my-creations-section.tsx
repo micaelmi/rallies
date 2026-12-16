@@ -536,7 +536,7 @@ export function MyCreationsSection() {
             {editingClub ? (
               <form
                 onSubmit={handleSaveClub}
-                className="space-y-4 rounded-xl border border-primary/30 bg-muted/15 p-4"
+                className="space-y-4 rounded-xl border border-primary/30 bg-muted p-4"
                 data-testid="creations-club-edit-form"
               >
                 <div className="flex items-center justify-between">
@@ -732,7 +732,7 @@ export function MyCreationsSection() {
                   <div
                     key={club.id}
                     data-testid={`owned-club-${club.id}`}
-                    className="flex flex-col justify-between gap-3 rounded-xl border border-border/80 bg-card/60 p-4"
+                    className="flex flex-col justify-between gap-3 rounded-xl border border-border bg-card p-4"
                   >
                     <div>
                       <div className="flex items-start justify-between gap-2">
@@ -812,7 +812,7 @@ export function MyCreationsSection() {
             {editingEvent ? (
               <form
                 onSubmit={handleSaveEvent}
-                className="space-y-4 rounded-xl border border-primary/30 bg-muted/15 p-4"
+                className="space-y-4 rounded-xl border border-primary/30 bg-muted p-4"
                 data-testid="creations-event-edit-form"
               >
                 <div className="flex items-center justify-between">
@@ -955,7 +955,7 @@ export function MyCreationsSection() {
                   <div
                     key={event.id}
                     data-testid={`owned-event-${event.id}`}
-                    className="flex flex-col justify-between gap-3 rounded-xl border border-border/80 bg-card/60 p-4"
+                    className="flex flex-col justify-between gap-3 rounded-xl border border-border bg-card p-4"
                   >
                     <div>
                       <div className="flex items-start justify-between gap-2">

@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from "react";
 import { useClerk, useUser } from "@clerk/nextjs";
 import {
   Camera,
-  CheckCircle2,
   Coins,
   Eye,
   Lock,
@@ -14,11 +13,11 @@ import {
 import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { useOptionalAuthToken } from "@/components/shared/client-auth-token";
+import { PlayerFallbackAvatar } from "@/components/shared/sport-svgs";
+import { tactileButtonClasses } from "@/components/shared/tactile-button";
 import { Badge } from "@/components/ui/badge";
-import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { getApiBaseUrl } from "@/lib/api/config";
-import { cn } from "@/lib/utils";
 import { ProfileFollowBar } from "./profile-follow-bar";
 import {
   getMissingCompletionFields,
@@ -112,7 +111,6 @@ function ProfileMeHeaderInner({
     .join(", ");
 
   const displayName = profile.fullName?.trim() || `@${profile.username}`;
-  const initials = (profile.fullName?.trim() || profile.username).charAt(0).toUpperCase();
   const missingFields = getMissingCompletionFields(profile);
   const missingFieldLabels: Record<string, string> = {
     username: tEdit("usernameLabel"),
@@ -126,8 +124,8 @@ function ProfileMeHeaderInner({
 
   return (
     <div className="space-y-4">
-      <Card className="p-6 sm:p-8">
-        <div className="flex flex-wrap items-start justify-between gap-6">
+      <Card className="relative overflow-hidden border-t-2 border-t-amber-400/75 p-6 sm:p-8">
+        <div className="relative z-10 flex flex-wrap items-start justify-between gap-6">
           <div className="flex items-center gap-5">
             {onOpenManageAccount ? (
               <button
@@ -136,7 +134,7 @@ function ProfileMeHeaderInner({
                 title={t("manageAccountHint")}
                 aria-label={t("manageAccountHint")}
                 data-testid="profile-me-avatar-trigger"
-                className="group relative flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-primary/30 bg-primary/15 shadow-sm transition hover:ring-2 hover:ring-primary sm:h-24 sm:w-24"
+                className="group relative flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-amber-400/70 bg-background shadow-lg transition hover:ring-2 hover:ring-primary sm:h-24 sm:w-24"
               >
                 {syncedAvatar ? (
                   <img
@@ -145,7 +143,10 @@ function ProfileMeHeaderInner({
                     className="h-full w-full object-cover"
                   />
                 ) : (
-                  <span className="font-bold text-primary text-3xl">{initials}</span>
+                  <PlayerFallbackAvatar
+                    playStyle={profile.playStyle}
+                    gripStyle={profile.gripStyle}
+                  />
                 )}
                 <span className="absolute inset-0 flex items-center justify-center bg-black/50 opacity-0 transition-opacity group-hover:opacity-100">
                   <Camera className="h-5 w-5 text-white" />
@@ -153,7 +154,7 @@ function ProfileMeHeaderInner({
               </button>
             ) : (
               <div
-                className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-primary/30 bg-primary/15 font-bold text-primary text-3xl shadow-sm sm:h-24 sm:w-24"
+                className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-amber-400/70 bg-background shadow-lg sm:h-24 sm:w-24"
                 data-testid="profile-me-avatar-static"
               >
                 {syncedAvatar ? (
@@ -163,7 +164,10 @@ function ProfileMeHeaderInner({
                     className="h-full w-full object-cover"
                   />
                 ) : (
-                  initials
+                  <PlayerFallbackAvatar
+                    playStyle={profile.playStyle}
+                    gripStyle={profile.gripStyle}
+                  />
                 )}
               </div>
             )}
@@ -211,13 +215,13 @@ function ProfileMeHeaderInner({
 
           <Link
             href={`/profiles/${encodeURIComponent(profile.username)}`}
-            className={cn(buttonVariants({ variant: "default" }))}
+            className={tactileButtonClasses("blue", "default")}
           >
             {tApp("viewPublicProfile")}
           </Link>
         </div>
 
-        <div className="mt-6 border-border/60 border-t pt-5">
+        <div className="relative z-10 mt-6 border-t border-border pt-5">
           <h2 className="font-semibold text-muted-foreground text-xs uppercase tracking-wider">
             {tPub("bio")}
           </h2>
@@ -237,24 +241,9 @@ function ProfileMeHeaderInner({
         </div>
       ) : null}
 
-      {profile.completionRewardGrantedAt ? (
+      {!profile.completionRewardGrantedAt ? (
         <Card
-          className="flex items-center gap-3 border-emerald-500/30 bg-emerald-500/5 px-4 py-3"
-          data-testid="profile-reward-claimed"
-        >
-          <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-500" />
-          <div>
-            <p className="font-semibold text-foreground text-sm">
-              {t("rewardClaimedTitle")}
-            </p>
-            <p className="text-muted-foreground text-xs">
-              {t("rewardClaimedDescription")}
-            </p>
-          </div>
-        </Card>
-      ) : (
-        <Card
-          className="flex flex-col gap-2 border-amber-500/30 bg-amber-500/10 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+          className="flex flex-col gap-2 border-amber-500/45 bg-card px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
           data-testid="profile-reward-pending"
         >
           <div className="flex items-start gap-3">
@@ -278,7 +267,7 @@ function ProfileMeHeaderInner({
             </div>
           )}
         </Card>
-      )}
+      ) : null}
     </div>
   );
 }

@@ -5,6 +5,28 @@ const config: Config = {
   content: ["./src/**/*.{ts,tsx}"],
   theme: {
     extend: {
+      fontFamily: {
+        sans: [
+          "var(--font-sans)",
+          "Plus Jakarta Sans",
+          "Inter",
+          "-apple-system",
+          "BlinkMacSystemFont",
+          "Segoe UI",
+          "Roboto",
+          "sans-serif"
+        ],
+        heading: [
+          "var(--font-heading)",
+          "Outfit",
+          "sans-serif"
+        ],
+        display: [
+          "var(--font-display)",
+          "Barlow Condensed",
+          "sans-serif"
+        ]
+      },
       colors: {
         border: "hsl(var(--border) / <alpha-value>)",
         input: "hsl(var(--input) / <alpha-value>)",

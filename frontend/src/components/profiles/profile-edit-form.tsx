@@ -5,6 +5,7 @@ import {
   AlertCircle,
   Award,
   CheckCircle2,
+  ChevronDown,
   Eye,
   Loader2,
   Lock,
@@ -17,6 +18,7 @@ import {
 import { useLocale, useTranslations } from "next-intl";
 import { useRouter } from "@/i18n/navigation";
 import { useOptionalAuthToken } from "@/components/shared/client-auth-token";
+import { TactileButton } from "@/components/shared/tactile-button";
 import { WALLET_UPDATED_EVENT } from "@/components/wallet/wallet-balance-badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -55,6 +57,8 @@ export type { EditableProfileData } from "./profile-types";
 type ProfileEditFormProps = {
   mode: "self" | "target";
   initialProfile: EditableProfileData;
+  collapsible?: boolean;
+  defaultOpen?: boolean;
   onUpdated?: (updated: OwnProfileData) => void;
   onCancel?: () => void;
 };
@@ -69,9 +73,12 @@ type UsernameAvailabilityStatus =
 export function ProfileEditForm({
   mode,
   initialProfile,
+  collapsible = false,
+  defaultOpen = true,
   onUpdated,
   onCancel
 }: ProfileEditFormProps) {
+  const [isOpen, setIsOpen] = useState(!collapsible || defaultOpen);
   const t = useTranslations("profiles.edit");
   const tEnums = useTranslations("profiles.enums");
   const tMe = useTranslations("profiles.me");
@@ -365,11 +372,38 @@ export function ProfileEditForm({
 
   return (
     <Card>
-      <CardHeader>
-        <CardTitle>{t("title")}</CardTitle>
-        <CardDescription>{t("description")}</CardDescription>
-      </CardHeader>
-      <CardContent>
+      {collapsible ? (
+        <button
+          type="button"
+          onClick={() => setIsOpen((prev) => !prev)}
+          aria-expanded={isOpen}
+          data-testid="profile-edit-toggle"
+          className="flex w-full items-center justify-between gap-4 p-6 text-left transition-colors hover:bg-muted/40"
+        >
+          <div>
+            <CardTitle>{t("title")}</CardTitle>
+            <CardDescription className="mt-1">{t("description")}</CardDescription>
+          </div>
+          <div className="flex shrink-0 items-center gap-2 text-xs font-semibold text-primary">
+            <span className="hidden sm:inline">
+              {isOpen ? t("collapseHint") : t("expandHint")}
+            </span>
+            <ChevronDown
+              className={cn(
+                "h-5 w-5 transition-transform duration-200",
+                isOpen && "rotate-180"
+              )}
+            />
+          </div>
+        </button>
+      ) : (
+        <CardHeader>
+          <CardTitle>{t("title")}</CardTitle>
+          <CardDescription>{t("description")}</CardDescription>
+        </CardHeader>
+      )}
+      {(!collapsible || isOpen) ? (
+      <CardContent className={collapsible ? "border-t border-border pt-6" : undefined}>
         <form
           onSubmit={handleSubmit}
           className="space-y-6"
@@ -428,7 +462,7 @@ export function ProfileEditForm({
           </div>
 
           {/* Profile Results & Club Display Preferences */}
-          <div className="space-y-3 rounded-xl border border-border/80 bg-muted/15 p-4">
+          <div className="space-y-3 rounded-xl border border-border bg-muted p-4">
             <h3 className="font-semibold text-foreground text-sm">
               {t("privacyAndIntegrationsTitle")}
             </h3>
@@ -747,7 +781,7 @@ export function ProfileEditForm({
               )}
             </div>
 
-            <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-border/80 bg-muted/20 p-3.5">
+            <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-border bg-muted p-3.5">
               <input
                 type="checkbox"
                 checked={hasNoRating}
@@ -1054,15 +1088,16 @@ export function ProfileEditForm({
           ) : null}
 
           <div className="flex flex-wrap gap-2">
-            <Button
+            <TactileButton
               type="submit"
+              tone="blue"
               disabled={isSubmitDisabled}
               className="gap-2"
               data-testid="profile-save-btn"
             >
               <Save className="h-4 w-4" />
               {isSaving ? t("savingButton") : t("saveButton")}
-            </Button>
+            </TactileButton>
 
             {onCancel ? (
               <Button
@@ -1078,6 +1113,7 @@ export function ProfileEditForm({
           </div>
         </form>
       </CardContent>
+      ) : null}
     </Card>
   );
 }

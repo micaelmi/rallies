@@ -430,11 +430,11 @@ export function NotificationItem({
         "flex items-start gap-3 rounded-xl border transition-colors",
         compact ? "p-3" : "p-4",
         isUnread
-          ? "border-primary/35 bg-primary/5"
-          : "border-border/75 bg-card/70"
+          ? "border-primary/35 bg-card border-l-4 border-l-primary"
+          : "border-border bg-card"
       )}
     >
-      <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border bg-background/80">
+      <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border bg-background">
         <NotificationTypeIcon type={notification.type} />
       </div>
 
