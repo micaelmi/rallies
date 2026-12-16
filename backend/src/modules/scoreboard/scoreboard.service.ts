@@ -436,22 +436,30 @@ export class ScoreboardService {
       const games: CompletedGameRecord[] =
         overrideInput?.setsData && overrideInput.setsData.length > 0
           ? overrideInput.setsData
-          : room.completedGames.length > 0
-            ? room.completedGames
-            : [
-                {
-                  gameNumber: room.currentGameNumber,
-                  team1Points: room.pointsA,
-                  team2Points: room.pointsB
-                }
-              ];
+          : room.completedGames;
 
-      if (games.length === 0) {
-        throw new AppError({
-          code: "VALIDATION_ERROR",
-          messageKey: "errors.validation.invalid_request",
-          statusCode: 400
-        });
+      let finalScoreA = 0;
+      let finalScoreB = 0;
+      for (const game of games) {
+        if (game.team1Points > game.team2Points) {
+          finalScoreA += 1;
+        } else if (game.team2Points > game.team1Points) {
+          finalScoreB += 1;
+        }
+      }
+
+      // Skip durable persistence when no set has been decided (0-0 sets).
+      if (games.length === 0 || (finalScoreA === 0 && finalScoreB === 0)) {
+        await this.roomManager.deleteRoom(sessionId);
+
+        return {
+          matchId: null,
+          sessionId,
+          saved: false,
+          finalScoreA: 0,
+          finalScoreB: 0,
+          games: []
+        };
       }
 
       const saved = await this.scoreboardRepository.saveMatchHistory({
@@ -471,6 +479,7 @@ export class ScoreboardService {
 
       return {
         ...saved,
+        saved: true,
         games
       };
     });
@@ -486,5 +495,33 @@ export class ScoreboardService {
       page,
       limit
     );
+  }
+
+  public async archiveMatch(
+    matchId: string,
+    userId: string
+  ): Promise<{ matchId: string; archived: true }> {
+    const result = await this.scoreboardRepository.archiveMatchForUser(
+      matchId,
+      userId
+    );
+
+    if (result === "NOT_FOUND") {
+      throw new AppError({
+        code: "MATCH_NOT_FOUND",
+        messageKey: "errors.scoreboard.match_not_found",
+        statusCode: 404,
+        details: { matchId }
+      });
+    }
+
+    if (result === "FORBIDDEN") {
+      throw new UnauthorizedScoreboardActionError({ matchId, userId });
+    }
+
+    return {
+      matchId,
+      archived: true
+    };
   }
 }

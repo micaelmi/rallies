@@ -349,13 +349,27 @@ const resultSelect = {
   leaguePlayer: {
     select: {
       displayName: true,
-      clubName: true
+      clubName: true,
+      userId: true,
+      linkStatus: true,
+      user: {
+        select: {
+          avatarUrl: true
+        }
+      }
     }
   },
   partnerPlayer: {
     select: {
       displayName: true,
-      clubName: true
+      clubName: true,
+      userId: true,
+      linkStatus: true,
+      user: {
+        select: {
+          avatarUrl: true
+        }
+      }
     }
   }
 } satisfies Prisma.TournamentResultSelect;
@@ -490,21 +504,40 @@ const toStageView = (
 
 const toResultView = (
   record: Prisma.TournamentResultGetPayload<{ select: typeof resultSelect }>
-): TournamentResultView => ({
-  id: record.id,
-  tournamentCategoryEntryId: record.tournamentCategoryEntryId,
-  leaguePlayerId: record.leaguePlayerId,
-  leaguePlayerName: record.leaguePlayer.displayName,
-  leaguePlayerClubName: record.leaguePlayer.clubName,
-  partnerPlayerId: record.partnerPlayerId,
-  partnerPlayerName: record.partnerPlayer?.displayName ?? null,
-  partnerPlayerClubName: record.partnerPlayer?.clubName ?? null,
-  placement: record.placement,
-  pointsAwarded: record.pointsAwarded,
-  isWalkover: record.isWalkover,
-  createdAt: record.createdAt,
-  updatedAt: record.updatedAt
-});
+): TournamentResultView => {
+  const playerAccepted =
+    record.leaguePlayer.linkStatus === "ACCEPTED" &&
+    Boolean(record.leaguePlayer.userId);
+  const partnerAccepted =
+    record.partnerPlayer?.linkStatus === "ACCEPTED" &&
+    Boolean(record.partnerPlayer.userId);
+
+  return {
+    id: record.id,
+    tournamentCategoryEntryId: record.tournamentCategoryEntryId,
+    leaguePlayerId: record.leaguePlayerId,
+    leaguePlayerName: record.leaguePlayer.displayName,
+    leaguePlayerClubName: record.leaguePlayer.clubName,
+    leaguePlayerLinkedUserId: playerAccepted ? record.leaguePlayer.userId : null,
+    leaguePlayerAvatarUrl: playerAccepted
+      ? (record.leaguePlayer.user?.avatarUrl ?? null)
+      : null,
+    partnerPlayerId: record.partnerPlayerId,
+    partnerPlayerName: record.partnerPlayer?.displayName ?? null,
+    partnerPlayerClubName: record.partnerPlayer?.clubName ?? null,
+    partnerLinkedUserId: partnerAccepted
+      ? (record.partnerPlayer?.userId ?? null)
+      : null,
+    partnerAvatarUrl: partnerAccepted
+      ? (record.partnerPlayer?.user?.avatarUrl ?? null)
+      : null,
+    placement: record.placement,
+    pointsAwarded: record.pointsAwarded,
+    isWalkover: record.isWalkover,
+    createdAt: record.createdAt,
+    updatedAt: record.updatedAt
+  };
+};
 
 const toLeagueSummary = (
   record: Prisma.LeagueGetPayload<{ select: typeof leagueSummarySelect }>

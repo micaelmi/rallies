@@ -36,6 +36,10 @@ type MatchHistoryRequest = FastifyRequest<{
   Querystring: { page: number; limit: number };
 }>;
 
+type ArchiveMatchRequest = FastifyRequest<{
+  Params: { matchId: string };
+}>;
+
 const getAuthenticatedUserId = (request: FastifyRequest): string => {
   const userId = request.authUser?.userId;
 
@@ -189,5 +193,17 @@ export class ScoreboardController {
     );
 
     return reply.status(200).send(history);
+  };
+
+  public archiveMatch = async (
+    request: ArchiveMatchRequest,
+    reply: FastifyReply
+  ) => {
+    const result = await this.scoreboardService.archiveMatch(
+      request.params.matchId,
+      getAuthenticatedUserId(request)
+    );
+
+    return reply.status(200).send(result);
   };
 }

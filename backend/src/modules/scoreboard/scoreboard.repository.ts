@@ -132,6 +132,7 @@ export class PrismaScoreboardRepository implements ScoreboardRepository {
   ): Promise<MatchHistoryResponse> {
     const where = {
       status: PrismaMatchStatus.FINISHED,
+      archives: { none: { userId } },
       OR: [
         { createdById: userId },
         { participants: { some: { userId } } }
@@ -244,5 +245,55 @@ export class PrismaScoreboardRepository implements ScoreboardRepository {
       bestOf: session.match.bestOf,
       games: session.match.games
     };
+  }
+
+  public async archiveMatchForUser(
+    matchId: string,
+    userId: string
+  ): Promise<"ARCHIVED" | "NOT_FOUND" | "FORBIDDEN"> {
+    try {
+      const match = await this.prisma.match.findUnique({
+        where: { id: matchId },
+        select: {
+          id: true,
+          createdById: true,
+          participants: {
+            select: { userId: true }
+          }
+        }
+      });
+
+      if (!match) {
+        return "NOT_FOUND";
+      }
+
+      const isAllowed =
+        match.createdById === userId ||
+        match.participants.some((participant) => participant.userId === userId);
+
+      if (!isAllowed) {
+        return "FORBIDDEN";
+      }
+
+      await this.prisma.matchArchive.upsert({
+        where: {
+          matchId_userId: {
+            matchId,
+            userId
+          }
+        },
+        update: {
+          archivedAt: new Date()
+        },
+        create: {
+          matchId,
+          userId
+        }
+      });
+
+      return "ARCHIVED";
+    } catch (error) {
+      return mapPrismaError(error);
+    }
   }
 }

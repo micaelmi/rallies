@@ -6,6 +6,7 @@ import { ScoreboardController } from "./scoreboard.controller.js";
 import { ScoreboardGateway } from "./scoreboard.gateway.js";
 import { PrismaScoreboardRepository } from "./scoreboard.repository.js";
 import {
+  archiveMatchRouteSchema,
   broadcastUnlockRouteSchema,
   createScoreboardSessionRouteSchema,
   finishScoreboardSessionRouteSchema,
@@ -116,6 +117,14 @@ export const registerScoreboardRoutes = async (
         schema: matchHistoryRouteSchema
       },
       controller.getMatchHistory
+    );
+
+    protectedApp.post(
+      "/history/:matchId/archive",
+      {
+        schema: archiveMatchRouteSchema
+      },
+      controller.archiveMatch
     );
   });
 };

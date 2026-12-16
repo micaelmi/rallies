@@ -20,7 +20,8 @@ const createMockScoreboardRepo = (): {
   saveMatchHistory: vi.fn(),
   updateScoreboardSessionStatus: vi.fn(),
   getMatchHistoryByUserId: vi.fn(),
-  findFinishedMatchBySessionId: vi.fn(async () => null)
+  findFinishedMatchBySessionId: vi.fn(async () => null),
+  archiveMatchForUser: vi.fn()
 });
 
 const createMockWalletService = () =>
@@ -292,5 +293,53 @@ describe("ScoreboardService & ITTF Table Tennis Rules", () => {
     expect(set2Room?.sidesSwapped).toBe(false);
     expect(set2Room?.initialServerSide).toBe("B");
     expect(set2Room?.currentServerSide).toBe("B");
+  });
+
+  it("does not save a match finished with 0-0 sets and still deletes the ephemeral room", async () => {
+    const roomManager = new InMemoryRoomManager();
+    const repo = createMockScoreboardRepo();
+    const wallet = createMockWalletService();
+    const service = new ScoreboardService(roomManager, repo, wallet);
+
+    const room = await service.createSession("owner_1", {
+      matchFormat: "SINGLES",
+      playerAIds: ["owner_1"],
+      playerBIds: ["player_2"],
+      bestOf: 5,
+      isPrivate: true
+    });
+
+    await service.handlePointScored(room.sessionId, "A", 1, "owner_1");
+    await service.handlePointScored(room.sessionId, "B", 1, "owner_1");
+
+    const finished = await service.finishAndSave(room.sessionId, "owner_1");
+    expect(finished).toEqual({
+      matchId: null,
+      sessionId: room.sessionId,
+      saved: false,
+      finalScoreA: 0,
+      finalScoreB: 0,
+      games: []
+    });
+    expect(repo.saveMatchHistory).not.toHaveBeenCalled();
+    await expect(roomManager.getRoomState(room.sessionId)).resolves.toBeNull();
+  });
+
+  it("archives matches for owner/participant and rejects unrelated actors", async () => {
+    const roomManager = new InMemoryRoomManager();
+    const repo = createMockScoreboardRepo();
+    const wallet = createMockWalletService();
+    const service = new ScoreboardService(roomManager, repo, wallet);
+
+    repo.archiveMatchForUser.mockResolvedValueOnce("ARCHIVED");
+    await expect(service.archiveMatch("match_1", "owner_1")).resolves.toEqual({
+      matchId: "match_1",
+      archived: true
+    });
+
+    repo.archiveMatchForUser.mockResolvedValueOnce("FORBIDDEN");
+    await expect(
+      service.archiveMatch("match_1", "intruder_9")
+    ).rejects.toBeInstanceOf(UnauthorizedScoreboardActionError);
   });
 });

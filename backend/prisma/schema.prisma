@@ -276,6 +276,7 @@ model User {
   createdEvents          Event[]
   createdAnnouncements   ClubAnnouncement[]
   createdMatches         Match[]
+  archivedMatches        MatchArchive[]
   invitedMatches         MatchInvitation[]   @relation("InvitedUser")
   sentMatchInvitations   MatchInvitation[]   @relation("InvitedByUser")
   scoreboardSessions     ScoreboardSession[]
@@ -574,8 +575,23 @@ model Match {
   invitations       MatchInvitation[]
   scoreboardSession ScoreboardSession?
   games             Game[]
+  archives          MatchArchive[]
 
   @@index([createdById])
+}
+
+model MatchArchive {
+  id         String   @id @default(cuid()) @db.VarChar(191)
+  matchId    String   @db.VarChar(191)
+  userId     String   @db.VarChar(191)
+  archivedAt DateTime @default(now()) @db.Timestamp(3)
+
+  match Match @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([matchId, userId])
+  @@index([userId, archivedAt])
+  @@index([matchId])
 }
 
 model MatchParticipant {

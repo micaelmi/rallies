@@ -130,11 +130,21 @@ export const pointUpdateResponseSchema = z.object({
 });
 
 export const finishMatchResponseSchema = z.object({
-  matchId: z.string(),
+  matchId: z.string().nullable(),
+  saved: z.boolean(),
   sessionId: z.string(),
   finalScoreA: z.number().int().nonnegative(),
   finalScoreB: z.number().int().nonnegative(),
   games: z.array(completedGameSchema)
+});
+
+export const archiveMatchParamsSchema = z.object({
+  matchId: z.string().trim().min(1).max(191)
+});
+
+export const archiveMatchResponseSchema = z.object({
+  matchId: z.string(),
+  archived: z.literal(true)
 });
 
 export const matchParticipantHistorySchema = z.object({
@@ -291,6 +301,22 @@ export const matchHistoryRouteSchema = {
     200: matchHistoryResponseSchema,
     400: errorResponseSchema,
     401: errorResponseSchema,
+    500: errorResponseSchema
+  }
+};
+
+export const archiveMatchRouteSchema = {
+  ...protectedScoreboardRouteBaseSchema,
+  summary: "Archive a match from the authenticated user's history",
+  description:
+    "Marks an owned or participated finished match as archived for the current user so it no longer appears in their match history list.",
+  params: archiveMatchParamsSchema,
+  response: {
+    200: archiveMatchResponseSchema,
+    400: errorResponseSchema,
+    401: errorResponseSchema,
+    403: errorResponseSchema,
+    404: errorResponseSchema,
     500: errorResponseSchema
   }
 };

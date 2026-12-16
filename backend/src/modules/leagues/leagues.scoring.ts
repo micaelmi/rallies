@@ -190,9 +190,13 @@ export const computeStageStandings = (params: {
       playerId: row.leaguePlayerId,
       displayName: displayLabel,
       clubName: row.leaguePlayerClubName,
+      linkedUserId: row.leaguePlayerLinkedUserId ?? null,
+      avatarUrl: row.leaguePlayerAvatarUrl ?? null,
       partnerPlayerId: isDoubles ? row.partnerPlayerId : null,
       partnerDisplayName: isDoubles ? row.partnerPlayerName : null,
       partnerClubName: isDoubles ? row.partnerPlayerClubName : null,
+      partnerLinkedUserId: isDoubles ? (row.partnerLinkedUserId ?? null) : null,
+      partnerAvatarUrl: isDoubles ? (row.partnerAvatarUrl ?? null) : null,
       partnerNames,
       totalPoints: row.pointsAwarded,
       highestStagePoints: row.pointsAwarded,
@@ -221,9 +225,13 @@ export const computeStageStandings = (params: {
           playerId: r.leaguePlayerId,
           displayName: r.leaguePlayerName,
           clubName: r.leaguePlayerClubName,
+          linkedUserId: r.leaguePlayerLinkedUserId ?? null,
+          avatarUrl: r.leaguePlayerAvatarUrl ?? null,
           partnerPlayerId: isDoubles ? r.partnerPlayerId : null,
           partnerDisplayName: isDoubles ? r.partnerPlayerName : null,
           partnerClubName: isDoubles ? r.partnerPlayerClubName : null,
+          partnerLinkedUserId: isDoubles ? (r.partnerLinkedUserId ?? null) : null,
+          partnerAvatarUrl: isDoubles ? (r.partnerAvatarUrl ?? null) : null,
           partnerNames:
             isDoubles && r.partnerPlayerName ? [r.partnerPlayerName] : [],
           placement: r.placement,
@@ -254,6 +262,8 @@ type PlayerSeasonAccumulator = {
   displayName: string;
   normalizedName: string;
   clubName: string | null;
+  linkedUserId: string | null;
+  avatarUrl: string | null;
   totalPoints: number;
   highestStagePoints: number;
   firstPlaceCount: number;
@@ -282,6 +292,8 @@ export const computeSeasonStandings = (params: {
     playerId: string;
     displayName: string;
     clubName: string | null;
+    linkedUserId: string | null;
+    avatarUrl: string | null;
     partnerId: string | null;
     partnerName: string | null;
     tournamentId: string;
@@ -297,6 +309,8 @@ export const computeSeasonStandings = (params: {
         displayName: input.displayName,
         normalizedName: normalizePlayerName(input.displayName),
         clubName: input.clubName,
+        linkedUserId: input.linkedUserId,
+        avatarUrl: input.avatarUrl,
         totalPoints: 0,
         highestStagePoints: 0,
         firstPlaceCount: 0,
@@ -347,6 +361,8 @@ export const computeSeasonStandings = (params: {
         playerId: row.leaguePlayerId,
         displayName: row.leaguePlayerName,
         clubName: row.leaguePlayerClubName,
+        linkedUserId: row.leaguePlayerLinkedUserId ?? null,
+        avatarUrl: row.leaguePlayerAvatarUrl ?? null,
         partnerId: isDoubles ? row.partnerPlayerId : null,
         partnerName: isDoubles ? row.partnerPlayerName : null,
         tournamentId: entry.tournamentId,
@@ -361,6 +377,8 @@ export const computeSeasonStandings = (params: {
           playerId: row.partnerPlayerId,
           displayName: row.partnerPlayerName,
           clubName: row.partnerPlayerClubName,
+          linkedUserId: row.partnerLinkedUserId ?? null,
+          avatarUrl: row.partnerAvatarUrl ?? null,
           partnerId: row.leaguePlayerId,
           partnerName: row.leaguePlayerName,
           tournamentId: entry.tournamentId,
@@ -415,9 +433,13 @@ export const computeSeasonStandings = (params: {
       playerId: item.playerId,
       displayName: item.displayName,
       clubName: item.clubName,
+      linkedUserId: item.linkedUserId,
+      avatarUrl: item.avatarUrl,
       partnerPlayerId: null,
       partnerDisplayName: null,
       partnerClubName: null,
+      partnerLinkedUserId: null,
+      partnerAvatarUrl: null,
       partnerNames,
       totalPoints: item.totalPoints,
       highestStagePoints: item.highestStagePoints,
@@ -445,9 +467,13 @@ export const computeSeasonStandings = (params: {
           playerId: row.playerId,
           displayName: row.displayName,
           clubName: row.clubName,
+          linkedUserId: row.linkedUserId ?? null,
+          avatarUrl: row.avatarUrl ?? null,
           partnerPlayerId: null,
           partnerDisplayName: null,
           partnerClubName: null,
+          partnerLinkedUserId: null,
+          partnerAvatarUrl: null,
           partnerNames: row.partnerNames,
           placement: row.rank,
           points: row.totalPoints

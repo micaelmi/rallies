@@ -100,4 +100,8 @@ export interface ScoreboardRepository {
     bestOf: number;
     games: CompletedGameRecord[];
   } | null>;
+  archiveMatchForUser(
+    matchId: string,
+    userId: string
+  ): Promise<"ARCHIVED" | "NOT_FOUND" | "FORBIDDEN">;
 }
