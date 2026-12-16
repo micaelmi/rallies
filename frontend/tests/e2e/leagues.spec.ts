@@ -63,22 +63,54 @@ test.describe.serial("Leagues & Tournaments Part 1", () => {
     await page.goto("/en/leagues/liga-nipo-brasileira");
     await expect(page.getByTestId("league-detail-header")).toBeVisible();
     await expect(page.getByTestId("league-podium")).toBeVisible();
+    await page.waitForLoadState("networkidle");
 
     // Stage 1 ELITE_M has shared 3rd places (Lucas Sato & Thiago Costa) and excludes W.O. ghost (Gabriel)
+    await page.setViewportSize({ width: 1280, height: 800 });
     await page.getByTestId("filter-stage-select").selectOption("stage_1");
+    const firstSlot = page.getByTestId("podium-slot-1");
+    const secondSlot = page.getByTestId("podium-slot-2");
     const thirdSlot = page.getByTestId("podium-slot-3");
+    await expect(firstSlot).toBeVisible();
+    await expect(secondSlot).toBeVisible();
     await expect(thirdSlot).toContainText("Lucas Sato");
     await expect(thirdSlot).toContainText("Thiago Costa");
+    await expect(thirdSlot).toContainText("×2");
     await expect(page.getByTestId("standings-row-lp_gabriel")).toHaveCount(0);
 
-    // Switch to DOUBLES category -> displays both partner names on podium & table
+    // Wait for entrance animation to finish, then verify stepped pedestal heights (1st > 2nd and 3rd)
+    await page.waitForTimeout(800);
+    const box1 = await firstSlot.boundingBox();
+    const box2 = await secondSlot.boundingBox();
+    const box3 = await thirdSlot.boundingBox();
+    expect(box1).not.toBeNull();
+    expect(box2).not.toBeNull();
+    expect(box3).not.toBeNull();
+    expect(box1!.height).toBeGreaterThan(box2!.height);
+    expect(box1!.height).toBeGreaterThan(box3!.height);
+
+    // Tactile Share Podium modal opens and renders preview
+    await page.getByTestId("league-share-podium-btn").click();
+    await expect(page.getByTestId("podium-share-preview-img")).toBeVisible();
+    await page.getByTestId("close-podium-share-modal-btn").click();
+
+    // Switch to DOUBLES category -> displays both partner names on podium & table on desktop and mobile
     await page.getByTestId("filter-category-select").selectOption("cat_duplas");
-    await expect(page.getByTestId("podium-slot-1")).toContainText(
+    await expect(firstSlot).toContainText(
       "Rafael Mendes / Camila Ferreira"
     );
     await expect(page.getByTestId("standings-row-lp_rafael")).toContainText(
       "Rafael Mendes / Camila Ferreira"
     );
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(firstSlot).toBeVisible();
+    await page.setViewportSize({ width: 1280, height: 800 });
+
+    // Reduced-motion mode still renders stepped podium cleanly
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await expect(firstSlot).toBeVisible();
+    await expect(secondSlot).toBeVisible();
+    await page.emulateMedia({ reducedMotion: "no-preference" });
 
     // Switch to INICIANTE Stage 2 -> shows no-prizes notice and CANCELLED_NO_QUORUM banner
     await page.getByTestId("filter-category-select").selectOption("cat_iniciante");

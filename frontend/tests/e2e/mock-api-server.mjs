@@ -2496,6 +2496,16 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  if (req.method === "GET" && url.pathname === "/api/v1/profiles/username-availability") {
+    const raw = (url.searchParams.get("username") ?? "").trim().replace(/^@+/, "");
+    const normalized = raw.toLowerCase();
+    const exists = Array.from(profiles.keys()).some(
+      (key) => key.toLowerCase() === normalized
+    );
+    sendJson(res, 200, { available: !exists });
+    return;
+  }
+
   if (req.method === "GET" && url.pathname.startsWith("/api/v1/profiles/")) {
     const username = decodeURIComponent(url.pathname.replace("/api/v1/profiles/", ""));
     const profile = profiles.get(username);
@@ -2542,12 +2552,22 @@ const server = http.createServer(async (req, res) => {
     const created = {
       userId: req.headers["x-user-id"] ?? `user_e2e_${profiles.size + 1}`,
       username,
+      fullName: body.fullName ?? null,
+      avatarUrl: body.avatarUrl ?? null,
       city: body.city ?? null,
       state: body.state ?? null,
       country: body.country ?? "Brazil",
       instagramUrl: body.instagramUrl ?? null,
       description: body.description ?? null,
       preferredLocale: body.preferredLocale ?? "en",
+      visibility: body.visibility ?? "PUBLIC",
+      gripStyle: body.gripStyle ?? null,
+      dominantHand: body.dominantHand ?? null,
+      playStyle: body.playStyle ?? null,
+      category: body.category ?? null,
+      hasNoRating: Boolean(body.hasNoRating ?? false),
+      ratings: Array.isArray(body.ratings) ? body.ratings : [],
+      bestResults: Array.isArray(body.bestResults) ? body.bestResults : [],
       autoImportTournamentResults:
         typeof body.autoImportTournamentResults === "boolean"
           ? body.autoImportTournamentResults
@@ -2577,6 +2597,24 @@ const server = http.createServer(async (req, res) => {
     }
     scoreboardClients.clear();
     sendJson(res, 200, { reset: true });
+    return;
+  }
+
+  if (
+    req.method === "POST" &&
+    url.pathname.startsWith("/api/v1/scoreboard/history/") &&
+    url.pathname.endsWith("/archive")
+  ) {
+    const matchId = decodeURIComponent(
+      url.pathname.replace("/api/v1/scoreboard/history/", "").replace(/\/archive$/, "")
+    );
+    const index = scoreboardHistory.findIndex((item) => item.id === matchId);
+    if (index === -1) {
+      sendJson(res, 404, { error: { code: "MATCH_NOT_FOUND" } });
+      return;
+    }
+    scoreboardHistory.splice(index, 1);
+    sendJson(res, 200, { matchId, archived: true });
     return;
   }
 
@@ -2744,6 +2782,27 @@ const server = http.createServer(async (req, res) => {
       return;
     }
     room.status = "FINISHED";
+    const setsWonA = Number(room.setsWonA ?? 0);
+    const setsWonB = Number(room.setsWonB ?? 0);
+    if (room.completedGames.length === 0 || (setsWonA === 0 && setsWonB === 0)) {
+      const finishResult = {
+        matchId: null,
+        saved: false,
+        sessionId,
+        finalScoreA: 0,
+        finalScoreB: 0,
+        games: []
+      };
+      broadcastScoreboard(sessionId, {
+        type: "match_finished",
+        match: finishResult
+      });
+      scoreboardFinishedBySession.set(sessionId, finishResult);
+      scoreboardRooms.delete(sessionId);
+      sendJson(res, 200, finishResult);
+      return;
+    }
+
     const matchId = `match_e2e_${scoreboardHistory.length + 1}`;
     const participants = [
       ...room.playerANames.map((displayName, idx) => ({
@@ -2775,9 +2834,10 @@ const server = http.createServer(async (req, res) => {
     scoreboardHistory.unshift(saved);
     const finishResult = {
       matchId,
+      saved: true,
       sessionId,
-      finalScoreA: room.setsWonA,
-      finalScoreB: room.setsWonB,
+      finalScoreA: setsWonA,
+      finalScoreB: setsWonB,
       games: [...room.completedGames]
     };
     broadcastScoreboard(sessionId, {

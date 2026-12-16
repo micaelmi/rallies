@@ -31,10 +31,10 @@ test.describe("Profiles E2E journey", () => {
 
     // Step 2: Sport Identity
     const selects = page.locator("form select");
-    await expect(selects).toHaveCount(3);
-    await selects.nth(0).selectOption("shakehand");
-    await selects.nth(1).selectOption("right");
-    await selects.nth(2).selectOption("pro");
+    await expect(selects).toHaveCount(5);
+    await selects.nth(0).selectOption("SHAKEHAND");
+    await selects.nth(1).selectOption("RIGHT");
+    await selects.nth(2).selectOption("OFFENSIVE");
     await page
       .getByPlaceholder(
         "Tell the community about your playstyle, gear setup, or favorite clubs..."
@@ -63,8 +63,9 @@ test.describe("Profiles E2E journey", () => {
     await page.getByRole("button", { name: "View My Profile" }).click();
     await page.waitForURL(`**/en/profiles/${uniqueHandle}`);
 
-    await expect(page.getByRole("heading", { name: `@${uniqueHandle}` })).toBeVisible();
-    await expect(page.getByText("Active Player")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Bruna Takahashi" })).toBeVisible();
+    await expect(page.getByText(`@${uniqueHandle}`)).toBeVisible();
+    await expect(page.getByText("Active Player").first()).toBeVisible();
     await expect(page.getByText("Sao Paulo, SP, Brazil")).toBeVisible();
     await expect(
       page.getByText("Aggressive loop driver playing out of Sao Paulo.")
@@ -82,10 +83,10 @@ test.describe("Profiles E2E journey", () => {
   }) => {
     await page.goto("/en/profiles/hugo_calderano");
 
-    await expect(page).toHaveTitle("@hugo_calderano | Rallies Table Tennis");
+    await expect(page).toHaveTitle("Hugo Calderano (@hugo_calderano) | Rallies");
     await expect(
       page.locator('meta[property="og:title"]')
-    ).toHaveAttribute("content", "@hugo_calderano | Rallies Table Tennis");
+    ).toHaveAttribute("content", "Hugo Calderano (@hugo_calderano) | Rallies");
     await expect(
       page.locator('meta[property="og:type"]')
     ).toHaveAttribute("content", "profile");
@@ -93,7 +94,11 @@ test.describe("Profiles E2E journey", () => {
       page.locator('meta[property="og:url"]')
     ).toHaveAttribute("content", "https://rallies.app/en/profiles/hugo_calderano");
 
-    await expect(page.getByRole("heading", { name: "@hugo_calderano" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Hugo Calderano" })).toBeVisible();
+    await expect(page.getByText("@hugo_calderano")).toBeVisible();
+    const card = page.getByTestId("public-player-collectible-card");
+    await expect(card).toContainText("Offensive");
+    await expect(card).not.toContainText("Offensive (Attack)");
     await expect(page.getByText("Active Player")).toBeVisible();
     await expect(page.getByText("Rio de Janeiro, RJ, Brazil")).toBeVisible();
     await expect(page.getByText("Player Bio")).toBeVisible();
@@ -105,12 +110,16 @@ test.describe("Profiles E2E journey", () => {
   }) => {
     await page.goto("/pt-BR/profiles/hugo_calderano");
 
-    await expect(page).toHaveTitle("@hugo_calderano | Rallies Table Tennis");
+    await expect(page).toHaveTitle("Hugo Calderano (@hugo_calderano) | Rallies");
     await expect(
       page.locator('meta[property="og:url"]')
     ).toHaveAttribute("content", "https://rallies.app/pt-BR/profiles/hugo_calderano");
 
-    await expect(page.getByRole("heading", { name: "@hugo_calderano" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Hugo Calderano" })).toBeVisible();
+    await expect(page.getByText("@hugo_calderano")).toBeVisible();
+    const card = page.getByTestId("public-player-collectible-card");
+    await expect(card).toContainText("Clássico");
+    await expect(card).toContainText("Ofensivo");
     await expect(page.getByText("Jogador Ativo")).toBeVisible();
     await expect(page.getByText("Biografia do Jogador")).toBeVisible();
     await expect(page.getByText(/Membro desde/)).toBeVisible();
@@ -146,6 +155,7 @@ test.describe("Profiles E2E journey", () => {
     });
 
     await page.goto("/en/profiles/me", { waitUntil: "networkidle" });
+    await page.getByTestId("profile-edit-toggle").click();
     await expect(page.getByTestId("profile-edit-form")).toBeVisible();
     await page.getByTestId("profile-edit-city").fill("Campinas");
     await page.getByTestId("profile-edit-bio").fill("Updated owner tournament bio.");
@@ -153,6 +163,7 @@ test.describe("Profiles E2E journey", () => {
     await expect(page.getByTestId("profile-edit-success")).toBeVisible();
 
     await page.reload({ waitUntil: "networkidle" });
+    await page.getByTestId("profile-edit-toggle").click();
     await expect(page.getByTestId("profile-edit-city")).toHaveValue("Campinas");
     await expect(page.getByTestId("profile-edit-bio")).toHaveValue("Updated owner tournament bio.");
     await expect(
