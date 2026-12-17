@@ -13,6 +13,7 @@ type UsernameAutocompleteInputProps = {
   value: string;
   onChange: (nextUsername: string) => void;
   disabled?: boolean;
+  excludeSelf?: boolean;
   placeholder?: string;
   testIdPrefix?: string;
   className?: string;
@@ -22,6 +23,7 @@ export function UsernameAutocompleteInput({
   value,
   onChange,
   disabled = false,
+  excludeSelf = false,
   placeholder,
   testIdPrefix = "username-autocomplete",
   className
@@ -51,6 +53,9 @@ export function UsernameAutocompleteInput({
           q: normalizedQuery,
           limit: "8"
         });
+        if (excludeSelf) {
+          params.set("excludeSelf", "true");
+        }
         const res = await fetch(
           `${getApiBaseUrl()}/profiles?${params.toString()}`,
           {
@@ -78,7 +83,7 @@ export function UsernameAutocompleteInput({
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [getToken, isOpen, normalizedQuery]);
+  }, [excludeSelf, getToken, isOpen, normalizedQuery]);
 
   return (
     <div className={cn("relative", className)}>

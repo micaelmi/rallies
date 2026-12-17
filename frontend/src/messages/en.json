@@ -482,7 +482,157 @@
     "syncingBalance": "Confirming payment and updating your balance...",
     "paymentSuccess": "Payment confirmed! Your wallet balance has been updated.",
     "paymentPending": "Payment submitted! Your coins will appear as soon as Stripe confirms the payment.",
-    "syncError": "Payment may have completed, but we couldn't refresh your balance automatically. Please reload the page."
+    "syncError": "Payment may have completed, but we couldn't refresh your balance automatically. Please reload the page.",
+    "costStrip": {
+      "broadcast": "Broadcast: 20c",
+      "publish": "Publish: 80c",
+      "boost": "Boost: 150c",
+      "league": "League/mo: 300c"
+    },
+    "packBadges": {
+      "oneTime": "ONE-TIME",
+      "subscription": "SUBSCRIPTION",
+      "bestValueRibbon": "BEST VALUE",
+      "perMonth": "/mo",
+      "perCoin": "{price}/coin"
+    },
+    "packs": {
+      "starter_pack": {
+        "name": "Starter Serve",
+        "bullet1": "5 live scoreboard broadcasts (20c)",
+        "bullet2": "1 event publication (80c)",
+        "bullet3": "One-time coins never expire"
+      },
+      "pro_pack": {
+        "name": "Topspin Pack",
+        "bullet1": "2 boosted events (150c each)",
+        "bullet2": "1 active league month (300c)",
+        "bullet3": "Great value for active players"
+      },
+      "organizer_pack": {
+        "name": "Golden Smash",
+        "bullet1": "2+ active leagues/month (300c)",
+        "bullet2": "5 event boosts or 10 publications",
+        "bullet3": "Built for clubs & tournament hosts"
+      },
+      "club_pass_monthly": {
+        "name": "Club Legend Pass",
+        "bullet1": "1 active league/mo (300c)",
+        "bullet2": "200 extra coins for boosts & live",
+        "bullet3": "Cancel anytime"
+      }
+    },
+    "trust": {
+      "stripeSecure": "Secured by Stripe",
+      "instantDelivery": "Instant credit delivery",
+      "noExpiry": "One-time coins never expire",
+      "portalAndRefundNote": "For cancellations and invoices, use the subscription portal. For refund requests, <supportLink>open a ticket in Support</supportLink>."
+    },
+    "portal": {
+      "manageBillingButton": "Manage Billing & Subscription",
+      "opening": "Opening billing portal...",
+      "error": "Unable to open the billing portal right now. Please try again."
+    },
+    "subscription": {
+      "activeBadge": "ACTIVE",
+      "renewsOn": "Renews on {date}",
+      "cancelsOn": "Cancels on {date}",
+      "manageCta": "Manage Subscription",
+      "subscribeCta": "Subscribe Pass",
+      "alreadyActiveError": "You already have an active Club Legend Pass subscription. Use Manage Subscription to update or cancel it."
+    },
+    "checkout": {
+      "linkedToAccount": "Purchase linked to {account}",
+      "errors": {
+        "attemptFailed": "Stripe blocked or could not complete this payment attempt.",
+        "pixBlockedHint": "If using Pix, double-check your billing details and ensure browser ad-blockers are not blocking m.stripe.com, or try paying with Card.",
+        "cardDeclined": "Your card was declined. Please check your card details or try another payment method.",
+        "insufficientFunds": "Insufficient funds on this payment method.",
+        "expiredCard": "This card appears to be expired. Please check the expiration date.",
+        "incorrectCvc": "Incorrect security code (CVC). Please check and try again.",
+        "processingError": "Stripe encountered a temporary processing error. Please try again in a moment."
+      }
+    },
+    "payments": {
+      "title": "My Payments",
+      "subtitle": "Your Stripe coin pack purchases, subscriptions, official receipts, and refund requests.",
+      "emptyTitle": "No payments recorded yet",
+      "emptyDescription": "Completed coin pack purchases and subscription invoices will appear here.",
+      "receiptLink": "Receipt",
+      "manageSubscription": "Manage subscription",
+      "requestRefund": "Request refund",
+      "status": {
+        "PAID": "Paid",
+        "PENDING": "Pending",
+        "REFUND_REQUESTED": "Refund requested",
+        "REFUNDED": "Refunded",
+        "FAILED": "Failed"
+      },
+      "refundModal": {
+        "title": "Request refund",
+        "description": "Our team reviews one-time coin pack refund requests if the coins have not been spent yet. Confirming opens a support request linked to this payment.",
+        "reasonLabel": "Reason (optional)",
+        "reasonPlaceholder": "Tell us briefly why you are requesting a refund...",
+        "cancel": "Cancel",
+        "confirm": "Submit refund request",
+        "submitting": "Submitting...",
+        "success": "Refund request submitted. Our support team will review your request shortly.",
+        "error": "Unable to submit the refund request right now. Please try again."
+      }
+    },
+    "transfer": {
+      "title": "Transfer Coins",
+      "subtitle": "Send coins directly to another player by their @username.",
+      "recipientLabel": "Recipient Username",
+      "recipientPlaceholder": "Search by @username...",
+      "amountLabel": "Amount",
+      "amountPlaceholder": "e.g. 50",
+      "availableBalance": "Available: {balance} Coins",
+      "insufficientInline": "Amount exceeds your available balance.",
+      "irreversibleTitle": "Irreversible Action",
+      "irreversibleDescription": "Coin transfers cannot be undone or refunded. Double-check the recipient username and amount before confirming.",
+      "confirmWord": "TRANSFER",
+      "confirmLabel": "Type {word} to confirm",
+      "confirmPlaceholder": "Type {word}",
+      "summaryPreview": "You are about to send {amount} Coins to @{username}.",
+      "submitButton": "Confirm Transfer",
+      "submittingButton": "Transferring...",
+      "successMessage": "Successfully transferred {amount} Coins to @{username}.",
+      "errorNotFound": "Recipient user not found. Check the @username and try again.",
+      "errorSelfTransfer": "You cannot transfer coins to your own account.",
+      "errorInsufficient": "Insufficient coin balance for this transfer.",
+      "errorGeneric": "Unable to complete the transfer. Please try again."
+    },
+    "history": {
+      "title": "Transaction History",
+      "subtitle": "Complete ledger of your coin purchases, transfers, and platform activity.",
+      "filterAll": "All",
+      "filterCredit": "Received",
+      "filterDebit": "Spent",
+      "emptyTitle": "No transactions yet",
+      "emptyDescription": "Your coin purchases, transfers, and rewards will appear here.",
+      "emptyFilter": "No transactions match this filter.",
+      "loadMore": "Load more",
+      "loadingMore": "Loading...",
+      "types": {
+        "transferOut": "Transfer to {target}",
+        "transferIn": "Transfer from {source}",
+        "transferOutGeneric": "Coin transfer sent",
+        "transferInGeneric": "Coin transfer received",
+        "stripePurchase": "Coin pack purchase",
+        "stripeSubscription": "Monthly pass renewal",
+        "profileReward": "Profile completion reward",
+        "clubFee": "Club plan",
+        "eventPublish": "Event publication",
+        "eventBoost": "Event boost",
+        "broadcastUnlock": "Scoreboard broadcast unlock",
+        "leagueFee": "League fee",
+        "tournamentFee": "Tournament creation",
+        "adminAdjustment": "Platform adjustment",
+        "genericCredit": "Coins received",
+        "genericDebit": "Coins spent"
+      }
+    }
   },
   "clubs": {
     "eyebrow": "Community Clubs",

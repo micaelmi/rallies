@@ -482,7 +482,157 @@
     "syncingBalance": "Confirmando pagamento e atualizando seu saldo...",
     "paymentSuccess": "Pagamento confirmado! Seu saldo foi atualizado.",
     "paymentPending": "Pagamento enviado! Suas moedas aparecerão assim que o Stripe confirmar o pagamento.",
-    "syncError": "O pagamento pode ter sido concluído, mas não conseguimos atualizar seu saldo automaticamente. Recarregue a página."
+    "syncError": "O pagamento pode ter sido concluído, mas não conseguimos atualizar seu saldo automaticamente. Recarregue a página.",
+    "costStrip": {
+      "broadcast": "Transmissão: 20m",
+      "publish": "Publicar: 80m",
+      "boost": "Destaque: 150m",
+      "league": "Liga/mês: 300m"
+    },
+    "packBadges": {
+      "oneTime": "AVULSO",
+      "subscription": "ASSINATURA",
+      "bestValueRibbon": "MAIS VANTAJOSO",
+      "perMonth": "/mês",
+      "perCoin": "{price}/moeda"
+    },
+    "packs": {
+      "starter_pack": {
+        "name": "Saque Inicial",
+        "bullet1": "5 transmissões ao vivo (20m)",
+        "bullet2": "1 publicação de evento (80m)",
+        "bullet3": "Moedas avulsas não expiram"
+      },
+      "pro_pack": {
+        "name": "Topspin Pack",
+        "bullet1": "2 eventos em destaque (150m)",
+        "bullet2": "1 mês de liga ativa (300m)",
+        "bullet3": "Ótimo custo-benefício para atletas"
+      },
+      "organizer_pack": {
+        "name": "Smash de Ouro",
+        "bullet1": "2+ ligas ativas/mês (300m)",
+        "bullet2": "5 destaques ou 10 publicações",
+        "bullet3": "Ideal para clubes e organizadores"
+      },
+      "club_pass_monthly": {
+        "name": "Passe Lendário",
+        "bullet1": "1 Liga ativa/mês (300m)",
+        "bullet2": "+200m extras para destaques e placar",
+        "bullet3": "Cancele quando quiser"
+      }
+    },
+    "trust": {
+      "stripeSecure": "Pagamento seguro via Stripe",
+      "instantDelivery": "Crédito instantâneo na carteira",
+      "noExpiry": "Moedas avulsas não expiram",
+      "portalAndRefundNote": "Para cancelamentos e faturas, use o portal de assinatura. Para solicitações de reembolso, <supportLink>abra um chamado no Suporte</supportLink>."
+    },
+    "portal": {
+      "manageBillingButton": "Gerenciar Pagamentos e Assinatura",
+      "opening": "Abrindo portal de assinatura...",
+      "error": "Não foi possível abrir o portal de assinatura agora. Tente novamente."
+    },
+    "subscription": {
+      "activeBadge": "ATIVO",
+      "renewsOn": "Renova em {date}",
+      "cancelsOn": "Cancela em {date}",
+      "manageCta": "Gerenciar Assinatura",
+      "subscribeCta": "Assinar Passe",
+      "alreadyActiveError": "Você já possui uma assinatura ativa do Passe Lendário. Use Gerenciar Assinatura para atualizar ou cancelar."
+    },
+    "checkout": {
+      "linkedToAccount": "Compra vinculada à conta {account}",
+      "errors": {
+        "attemptFailed": "O Stripe bloqueou ou não conseguiu concluir esta tentativa de pagamento.",
+        "pixBlockedHint": "Se estiver usando Pix, confira seus dados e certifique-se de que bloqueadores de anúncios não estejam bloqueando m.stripe.com, ou tente pagar com Cartão.",
+        "cardDeclined": "Seu cartão foi recusado. Confira os dados do cartão ou tente outro meio de pagamento.",
+        "insufficientFunds": "Saldo ou limite insuficiente neste meio de pagamento.",
+        "expiredCard": "Este cartão parece estar vencido. Verifique a data de validade.",
+        "incorrectCvc": "Código de segurança (CVC) incorreto. Verifique e tente novamente.",
+        "processingError": "Ocorreu um erro temporário de processamento no Stripe. Tente novamente em instantes."
+      }
+    },
+    "payments": {
+      "title": "Meus Pagamentos",
+      "subtitle": "Suas compras de pacotes de moedas, assinaturas, comprovantes oficiais e solicitações de reembolso.",
+      "emptyTitle": "Nenhum pagamento registrado ainda",
+      "emptyDescription": "Compras de pacotes avulsos e faturas de assinatura confirmadas aparecerão aqui.",
+      "receiptLink": "Comprovante",
+      "manageSubscription": "Gerenciar assinatura",
+      "requestRefund": "Solicitar reembolso",
+      "status": {
+        "PAID": "Pago",
+        "PENDING": "Pendente",
+        "REFUND_REQUESTED": "Reembolso solicitado",
+        "REFUNDED": "Reembolsado",
+        "FAILED": "Falhou"
+      },
+      "refundModal": {
+        "title": "Solicitar reembolso",
+        "description": "Nossa equipe analisa pedidos de reembolso de pacotes avulsos quando as moedas ainda não foram utilizadas. Ao confirmar, um chamado é registrado para este pagamento.",
+        "reasonLabel": "Motivo (opcional)",
+        "reasonPlaceholder": "Conte brevemente por que você deseja o reembolso...",
+        "cancel": "Cancelar",
+        "confirm": "Enviar solicitação",
+        "submitting": "Enviando...",
+        "success": "Solicitação de reembolso enviada. Nossa equipe de suporte analisará em breve.",
+        "error": "Não foi possível enviar o pedido de reembolso agora. Tente novamente."
+      }
+    },
+    "transfer": {
+      "title": "Transferir Moedas",
+      "subtitle": "Envie moedas diretamente para outro jogador pelo @usuário.",
+      "recipientLabel": "Usuário Destinatário",
+      "recipientPlaceholder": "Buscar por @usuário...",
+      "amountLabel": "Quantidade",
+      "amountPlaceholder": "ex: 50",
+      "availableBalance": "Disponível: {balance} Moedas",
+      "insufficientInline": "A quantidade excede seu saldo disponível.",
+      "irreversibleTitle": "Ação Irreversível",
+      "irreversibleDescription": "Transferências de moedas não podem ser desfeitas ou estornadas. Confira o @usuário destinatário e a quantidade antes de confirmar.",
+      "confirmWord": "TRANSFERIR",
+      "confirmLabel": "Digite {word} para confirmar",
+      "confirmPlaceholder": "Digite {word}",
+      "summaryPreview": "Você está prestes a enviar {amount} Moedas para @{username}.",
+      "submitButton": "Confirmar Transferência",
+      "submittingButton": "Transferindo...",
+      "successMessage": "{amount} Moedas transferidas com sucesso para @{username}.",
+      "errorNotFound": "Usuário destinatário não encontrado. Verifique o @usuário e tente novamente.",
+      "errorSelfTransfer": "Você não pode transferir moedas para sua própria conta.",
+      "errorInsufficient": "Saldo de moedas insuficiente para esta transferência.",
+      "errorGeneric": "Não foi possível concluir a transferência. Tente novamente."
+    },
+    "history": {
+      "title": "Histórico de Transações",
+      "subtitle": "Registro completo de compras de moedas, transferências e uso na plataforma.",
+      "filterAll": "Todas",
+      "filterCredit": "Entradas",
+      "filterDebit": "Saídas",
+      "emptyTitle": "Nenhuma transação ainda",
+      "emptyDescription": "Suas compras de moedas, transferências e recompensas aparecerão aqui.",
+      "emptyFilter": "Nenhuma transação encontrada neste filtro.",
+      "loadMore": "Carregar mais",
+      "loadingMore": "Carregando...",
+      "types": {
+        "transferOut": "Transferência para {target}",
+        "transferIn": "Transferência de {source}",
+        "transferOutGeneric": "Transferência enviada",
+        "transferInGeneric": "Transferência recebida",
+        "stripePurchase": "Compra de pacote de moedas",
+        "stripeSubscription": "Renovação do passe mensal",
+        "profileReward": "Recompensa de ficha completa",
+        "clubFee": "Plano de clube",
+        "eventPublish": "Publicação de evento",
+        "eventBoost": "Impulsionamento de evento",
+        "broadcastUnlock": "Liberação de transmissão do placar",
+        "leagueFee": "Taxa de liga",
+        "tournamentFee": "Criação de torneio",
+        "adminAdjustment": "Ajuste da plataforma",
+        "genericCredit": "Moedas recebidas",
+        "genericDebit": "Moedas utilizadas"
+      }
+    }
   },
   "clubs": {
     "eyebrow": "Clubes da Comunidade",

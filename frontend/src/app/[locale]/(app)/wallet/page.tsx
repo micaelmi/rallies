@@ -7,6 +7,13 @@ import {
   WalletPackagesClient,
   type BillingPackageView
 } from "@/components/wallet/wallet-packages-client";
+import type {
+  BillingPaymentItemView,
+  BillingPaymentsResponseView,
+  BillingStatusView,
+  WalletHistoryResponseView,
+  WalletLedgerEntryView
+} from "@/components/wallet/wallet-types";
 import { getApiBaseUrl } from "@/lib/api/config";
 
 type WalletPageProps = {
@@ -17,6 +24,18 @@ type WalletPageProps = {
 
 async function AuthenticatedWalletView({ locale }: { locale: string }) {
   let balance = 0;
+  let initialHistory: WalletLedgerEntryView[] = [];
+  let initialNextCursor: string | null = null;
+  let initialBillingStatus: BillingStatusView = {
+    hasCustomer: false,
+    hasActiveSubscription: false,
+    subscriptionStatus: null,
+    currentPeriodEnd: null,
+    cancelAtPeriodEnd: false,
+    customerEmail: null,
+    customerName: null
+  };
+  let initialPayments: BillingPaymentItemView[] = [];
   let token: string | null = null;
   const hasClerk = Boolean(process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY);
 
@@ -28,21 +47,49 @@ async function AuthenticatedWalletView({ locale }: { locale: string }) {
     }
   }
 
-  const [balanceRes, packagesRes] = await Promise.all([
-    token || !hasClerk
-      ? fetch(`${getApiBaseUrl()}/wallet/balance`, {
-          headers: {
-            ...(token ? { Authorization: `Bearer ${token}` } : {}),
-            "x-locale": locale
-          },
-          cache: "no-store"
-        }).catch(() => null)
-      : Promise.resolve(null),
-    fetch(`${getApiBaseUrl()}/billing/packages`, {
-      headers: { "x-locale": locale },
-      cache: "no-store"
-    }).catch(() => null)
-  ]);
+  const [balanceRes, historyRes, packagesRes, billingStatusRes, paymentsRes] =
+    await Promise.all([
+      token || !hasClerk
+        ? fetch(`${getApiBaseUrl()}/wallet/balance`, {
+            headers: {
+              ...(token ? { Authorization: `Bearer ${token}` } : {}),
+              "x-locale": locale
+            },
+            cache: "no-store"
+          }).catch(() => null)
+        : Promise.resolve(null),
+      token || !hasClerk
+        ? fetch(`${getApiBaseUrl()}/wallet/history?limit=15`, {
+            headers: {
+              ...(token ? { Authorization: `Bearer ${token}` } : {}),
+              "x-locale": locale
+            },
+            cache: "no-store"
+          }).catch(() => null)
+        : Promise.resolve(null),
+      fetch(`${getApiBaseUrl()}/billing/packages`, {
+        headers: { "x-locale": locale },
+        cache: "no-store"
+      }).catch(() => null),
+      token || !hasClerk
+        ? fetch(`${getApiBaseUrl()}/billing/status`, {
+            headers: {
+              ...(token ? { Authorization: `Bearer ${token}` } : {}),
+              "x-locale": locale
+            },
+            cache: "no-store"
+          }).catch(() => null)
+        : Promise.resolve(null),
+      token || !hasClerk
+        ? fetch(`${getApiBaseUrl()}/billing/payments`, {
+            headers: {
+              ...(token ? { Authorization: `Bearer ${token}` } : {}),
+              "x-locale": locale
+            },
+            cache: "no-store"
+          }).catch(() => null)
+        : Promise.resolve(null)
+    ]);
 
   if (balanceRes?.ok) {
     const data = (await balanceRes.json().catch(() => null)) as {
@@ -50,6 +97,16 @@ async function AuthenticatedWalletView({ locale }: { locale: string }) {
     } | null;
     if (data) {
       balance = data.balance;
+    }
+  }
+
+  if (historyRes?.ok) {
+    const data = (await historyRes
+      .json()
+      .catch(() => null)) as WalletHistoryResponseView | null;
+    if (data) {
+      initialHistory = data.items ?? [];
+      initialNextCursor = data.nextCursor ?? null;
     }
   }
 
@@ -63,12 +120,44 @@ async function AuthenticatedWalletView({ locale }: { locale: string }) {
     }
   }
 
+  if (billingStatusRes?.ok) {
+    const data = (await billingStatusRes
+      .json()
+      .catch(() => null)) as BillingStatusView | null;
+    if (data) {
+      initialBillingStatus = data;
+    }
+  }
+
+  if (paymentsRes?.ok) {
+    const data = (await paymentsRes
+      .json()
+      .catch(() => null)) as BillingPaymentsResponseView | null;
+    if (data) {
+      initialPayments = data.items ?? [];
+    }
+  }
+
   return (
     <PageFrame className="py-10">
       {hasClerk ? (
-        <ClerkWalletPackagesClient balance={balance} packages={packages} />
+        <ClerkWalletPackagesClient
+          balance={balance}
+          packages={packages}
+          initialHistory={initialHistory}
+          initialNextCursor={initialNextCursor}
+          initialBillingStatus={initialBillingStatus}
+          initialPayments={initialPayments}
+        />
       ) : (
-        <WalletPackagesClient balance={balance} packages={packages} />
+        <WalletPackagesClient
+          balance={balance}
+          packages={packages}
+          initialHistory={initialHistory}
+          initialNextCursor={initialNextCursor}
+          initialBillingStatus={initialBillingStatus}
+          initialPayments={initialPayments}
+        />
       )}
     </PageFrame>
   );

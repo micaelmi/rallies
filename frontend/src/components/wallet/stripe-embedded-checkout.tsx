@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import Script from "next/script";
-import { Loader2, AlertCircle } from "lucide-react";
+import { AlertCircle, Loader2, UserCheck } from "lucide-react";
 import { getApiBaseUrl } from "@/lib/api/config";
 
 type StripeCheckoutForm = {
@@ -12,8 +12,14 @@ type StripeCheckoutForm = {
   on: (event: "confirm", handler: (event: unknown) => void | Promise<void>) => void;
 };
 
+type StripeConfirmError = {
+  code?: string;
+  message?: string;
+  type?: string;
+};
+
 type StripeCheckoutSdk = {
-  createForm: (options: { layout: "expanded" | "compact" }) => StripeCheckoutForm;
+  createForm: (options: { layout: "expanded" }) => StripeCheckoutForm;
   loadActions: () => Promise<
     | {
         type: "success";
@@ -25,7 +31,7 @@ type StripeCheckoutSdk = {
           }) => Promise<unknown>;
         };
       }
-    | { type: string; error?: { message?: string } }
+    | { type: string; error?: StripeConfirmError }
   >;
 };
 
@@ -43,34 +49,86 @@ declare global {
 }
 
 const APPEARANCE = {
-  theme: "stripe",
+  theme: "night",
   labels: "above",
   variables: {
-    borderRadius: "4px",
-    colorBackground: "#ffffff",
-    colorDanger: "#df1b41",
-    colorPrimary: "#0570de",
-    colorSuccess: "#00c853",
-    colorText: "#30313d",
-    fontSizeBase: "16px",
+    borderRadius: "10px",
+    colorBackground: "#0B172B",
+    colorDanger: "#EF4444",
+    colorPrimary: "#2563EB",
+    colorSuccess: "#10B981",
+    colorText: "#F8FAFC",
+    fontSizeBase: "15px",
     spacingUnit: "4px"
   }
 } as const;
 
+export type StripeCheckoutErrorMessages = {
+  attemptFailed: string;
+  pixBlockedHint: string;
+  cardDeclined: string;
+  insufficientFunds: string;
+  expiredCard: string;
+  incorrectCvc: string;
+  processingError: string;
+};
+
 type StripeEmbeddedCheckoutProps = {
   priceId: string;
+  locale: "pt-BR" | "en";
   loadingLabel: string;
   errorLabel: string;
+  alreadySubscribedLabel?: string;
+  linkedAccountLabel?: string | null;
+  errorMessages?: StripeCheckoutErrorMessages;
   getToken?: () => Promise<string | null>;
   onPaymentSuccess?: (sessionId: string) => void | Promise<void>;
 };
 
 const defaultGetToken = async (): Promise<string | null> => null;
 
+function mapStripeConfirmError(
+  error: StripeConfirmError | undefined,
+  fallback: string,
+  messages?: StripeCheckoutErrorMessages
+): string {
+  const code = error?.code;
+  const rawMessage = error?.message?.trim();
+
+  if (code && messages) {
+    switch (code) {
+      case "payment_intent_payment_attempt_failed":
+        return `${messages.attemptFailed} ${messages.pixBlockedHint}`;
+      case "card_declined":
+        return messages.cardDeclined;
+      case "insufficient_funds":
+        return messages.insufficientFunds;
+      case "expired_card":
+        return messages.expiredCard;
+      case "incorrect_cvc":
+        return messages.incorrectCvc;
+      case "processing_error":
+        return messages.processingError;
+      default:
+        break;
+    }
+  }
+
+  if (rawMessage) {
+    return rawMessage;
+  }
+
+  return fallback;
+}
+
 export const StripeEmbeddedCheckout: React.FC<StripeEmbeddedCheckoutProps> = ({
   priceId,
+  locale,
   loadingLabel,
   errorLabel,
+  alreadySubscribedLabel,
+  linkedAccountLabel,
+  errorMessages,
   getToken = defaultGetToken,
   onPaymentSuccess
 }) => {
@@ -83,6 +141,8 @@ export const StripeEmbeddedCheckout: React.FC<StripeEmbeddedCheckoutProps> = ({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const getTokenRef = useRef(getToken);
   const errorLabelRef = useRef(errorLabel);
+  const alreadySubscribedLabelRef = useRef(alreadySubscribedLabel);
+  const errorMessagesRef = useRef(errorMessages);
   const onPaymentSuccessRef = useRef(onPaymentSuccess);
 
   useEffect(() => {
@@ -92,6 +152,14 @@ export const StripeEmbeddedCheckout: React.FC<StripeEmbeddedCheckoutProps> = ({
   useEffect(() => {
     errorLabelRef.current = errorLabel;
   }, [errorLabel]);
+
+  useEffect(() => {
+    alreadySubscribedLabelRef.current = alreadySubscribedLabel;
+  }, [alreadySubscribedLabel]);
+
+  useEffect(() => {
+    errorMessagesRef.current = errorMessages;
+  }, [errorMessages]);
 
   useEffect(() => {
     onPaymentSuccessRef.current = onPaymentSuccess;
@@ -136,15 +204,23 @@ export const StripeEmbeddedCheckout: React.FC<StripeEmbeddedCheckoutProps> = ({
               "Content-Type": "application/json",
               ...(token ? { Authorization: `Bearer ${token}` } : {})
             },
-            body: JSON.stringify({ priceId })
+            body: JSON.stringify({ priceId, locale })
           }
         );
 
         if (!response.ok) {
-          const errorBody = await response.text().catch(() => "");
-          throw new Error(
-            `Failed to initialize checkout session (${response.status}): ${errorBody}`
-          );
+          const errorJson = (await response.json().catch(() => null)) as {
+            error?: { code?: string };
+          } | null;
+          if (
+            response.status === 409 &&
+            errorJson?.error?.code === "SUBSCRIPTION_ALREADY_ACTIVE"
+          ) {
+            throw new Error(
+              alreadySubscribedLabelRef.current ?? errorLabelRef.current
+            );
+          }
+          throw new Error(errorLabelRef.current);
         }
 
         const data = (await response.json()) as {
@@ -173,6 +249,7 @@ export const StripeEmbeddedCheckout: React.FC<StripeEmbeddedCheckoutProps> = ({
 
         if (loadActionsResult.type === "success" && "actions" in loadActionsResult) {
           form.on("confirm", async (event) => {
+            setErrorMessage(null);
             try {
               const returnUrl = `${window.location.origin}${window.location.pathname}?session_id=${encodeURIComponent(data.sessionId)}`;
               const confirmResult = await loadActionsResult.actions.confirm({
@@ -184,24 +261,70 @@ export const StripeEmbeddedCheckout: React.FC<StripeEmbeddedCheckoutProps> = ({
               if (
                 confirmResult &&
                 typeof confirmResult === "object" &&
-                "type" in confirmResult &&
-                confirmResult.type === "success"
+                "type" in confirmResult
               ) {
-                await onPaymentSuccessRef.current?.(data.sessionId);
+                const typedResult = confirmResult as {
+                  type: string;
+                  error?: StripeConfirmError;
+                };
+
+                if (typedResult.type === "success") {
+                  await onPaymentSuccessRef.current?.(data.sessionId);
+                  return;
+                }
+
+                if (typedResult.type === "error") {
+                  if (process.env.NODE_ENV !== "production") {
+                    console.error("[Stripe Checkout confirm error]", typedResult);
+                  }
+                  setErrorMessage(
+                    mapStripeConfirmError(
+                      typedResult.error,
+                      errorLabelRef.current,
+                      errorMessagesRef.current
+                    )
+                  );
+                }
               }
             } catch (error) {
-              console.error("Payment confirmation error:", error);
-              setErrorMessage(errorLabelRef.current);
+              if (process.env.NODE_ENV !== "production") {
+                console.error("[Stripe Checkout confirm exception]", error);
+              }
+              const stripeErr =
+                typeof error === "object" && error !== null
+                  ? (error as StripeConfirmError)
+                  : undefined;
+              setErrorMessage(
+                mapStripeConfirmError(
+                  stripeErr,
+                  errorLabelRef.current,
+                  errorMessagesRef.current
+                )
+              );
             }
           });
         } else {
-          console.error("Stripe checkout.loadActions failed:", loadActionsResult);
-          setErrorMessage(errorLabelRef.current);
+          if (process.env.NODE_ENV !== "production") {
+            console.error("[Stripe Checkout loadActions failed]", loadActionsResult);
+          }
+          setErrorMessage(
+            mapStripeConfirmError(
+              "error" in loadActionsResult ? loadActionsResult.error : undefined,
+              errorLabelRef.current,
+              errorMessagesRef.current
+            )
+          );
         }
       } catch (error) {
         console.error("Stripe embedded checkout initialization error:", error);
         if (!cancelled) {
-          setErrorMessage(errorLabelRef.current);
+          const customMessage =
+            error instanceof Error &&
+            alreadySubscribedLabelRef.current &&
+            error.message === alreadySubscribedLabelRef.current
+              ? error.message
+              : errorLabelRef.current;
+          setErrorMessage(customMessage);
         }
       } finally {
         if (!cancelled) {
@@ -219,10 +342,10 @@ export const StripeEmbeddedCheckout: React.FC<StripeEmbeddedCheckoutProps> = ({
       mountedFormRef.current = null;
       containerRef.current?.replaceChildren();
     };
-  }, [scriptLoaded, priceId]);
+  }, [scriptLoaded, priceId, locale]);
 
   return (
-    <div className="space-y-4">
+    <div className="w-full min-w-0 space-y-4 overflow-visible">
       <Script
         src="https://js.stripe.com/endive/stripe.js"
         strategy="afterInteractive"
@@ -235,6 +358,18 @@ export const StripeEmbeddedCheckout: React.FC<StripeEmbeddedCheckoutProps> = ({
         }}
       />
 
+      {linkedAccountLabel ? (
+        <div
+          className="flex items-start gap-2.5 rounded-lg border border-sky-400/25 bg-sky-500/10 px-3 py-2 text-xs text-slate-200"
+          data-testid="wallet-checkout-account-banner"
+        >
+          <UserCheck className="mt-0.5 h-4 w-4 shrink-0 text-sky-400" />
+          <span className="min-w-0 break-words leading-snug">
+            {linkedAccountLabel}
+          </span>
+        </div>
+      ) : null}
+
       {isLoading && (
         <div className="flex items-center gap-2 text-muted-foreground text-sm">
           <Loader2 className="w-4 h-4 animate-spin" />
@@ -243,13 +378,20 @@ export const StripeEmbeddedCheckout: React.FC<StripeEmbeddedCheckoutProps> = ({
       )}
 
       {errorMessage && (
-        <div className="flex items-center gap-2 bg-destructive/15 p-3 border border-destructive/30 rounded-lg text-destructive text-sm">
-          <AlertCircle className="w-4 h-4 shrink-0" />
+        <div
+          className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/15 p-3 text-sm text-destructive"
+          data-testid="wallet-checkout-error"
+        >
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
           <span>{errorMessage}</span>
         </div>
       )}
 
-      <div ref={containerRef} id="checkout-form" className="bg-white p-4 rounded-xl" />
+      <div
+        ref={containerRef}
+        id="checkout-form"
+        className="w-full min-w-0 min-h-[120px] overflow-visible [&_iframe]:w-full [&_iframe]:max-w-full"
+      />
     </div>
   );
 };
