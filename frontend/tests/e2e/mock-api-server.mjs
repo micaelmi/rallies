@@ -137,28 +137,53 @@ const walletPackages = [
     priceId: "price_e2e_starter",
     coinsAmount: 100,
     kind: "ONE_TIME",
-    displayPriceCents: 500,
-    currency: "USD"
+    displayPriceCents: 1500,
+    currency: "BRL"
   },
   {
     id: "pro_pack",
     priceId: "price_e2e_pro",
-    coinsAmount: 500,
+    coinsAmount: 350,
     kind: "ONE_TIME",
-    displayPriceCents: 2000,
-    currency: "USD"
+    displayPriceCents: 4200,
+    currency: "BRL"
+  },
+  {
+    id: "organizer_pack",
+    priceId: "price_e2e_organizer",
+    coinsAmount: 800,
+    kind: "ONE_TIME",
+    displayPriceCents: 8000,
+    currency: "BRL"
   },
   {
     id: "club_pass_monthly",
     priceId: "price_e2e_club_pass",
-    coinsAmount: 300,
+    coinsAmount: 500,
     kind: "SUBSCRIPTION",
-    displayPriceCents: 999,
-    currency: "USD"
+    displayPriceCents: 4500,
+    currency: "BRL"
   }
 ];
 
+function createDefaultBillingStatus() {
+  return {
+    hasCustomer: false,
+    hasActiveSubscription: false,
+    subscriptionStatus: null,
+    currentPeriodEnd: null,
+    cancelAtPeriodEnd: false,
+    customerEmail: "e2e@rallies.test",
+    customerName: "Micael E2E"
+  };
+}
+
 let walletBalance = 0;
+let walletLedgerEntries = [];
+let walletLedgerSeq = 0;
+let walletBillingStatus = createDefaultBillingStatus();
+let walletPayments = [];
+let walletPaymentSeq = 0;
 let activeE2eUserId = "user_e2e_1";
 let activeE2eRole = "USER";
 let activeE2eSignedIn = true;
@@ -1352,6 +1377,11 @@ const server = http.createServer(async (req, res) => {
 
   if (req.method === "POST" && url.pathname === "/api/v1/e2e/wallet/reset") {
     walletBalance = 0;
+    walletLedgerEntries = [];
+    walletLedgerSeq = 0;
+    walletBillingStatus = createDefaultBillingStatus();
+    walletPayments = [];
+    walletPaymentSeq = 0;
     activeE2eUserId = "user_e2e_1";
     checkoutSessions.clear();
     syncedSessionIds.clear();
@@ -1401,6 +1431,223 @@ const server = http.createServer(async (req, res) => {
       balance: walletBalance,
       currency: "COINS",
       updatedAt: new Date().toISOString()
+    });
+    return;
+  }
+
+  if (req.method === "GET" && url.pathname === "/api/v1/wallet/history") {
+    if (!activeE2eSignedIn) {
+      sendJson(res, 401, {
+        error: {
+          code: "AUTHENTICATION_REQUIRED",
+          messageKey: "errors.auth.authentication_required"
+        }
+      });
+      return;
+    }
+
+    const limitParam = Number(url.searchParams.get("limit") ?? 20);
+    const limit = Number.isInteger(limitParam)
+      ? Math.max(1, Math.min(100, limitParam))
+      : 20;
+    const cursor = url.searchParams.get("cursor");
+
+    const userEntries = walletLedgerEntries.filter(
+      (entry) => entry.userId === activeE2eUserId
+    );
+    const ordered = [...userEntries].reverse();
+    let startIndex = 0;
+    if (cursor) {
+      const idx = ordered.findIndex((entry) => entry.id === cursor);
+      startIndex = idx >= 0 ? idx + 1 : ordered.length;
+    }
+    const slice = ordered.slice(startIndex, startIndex + limit);
+    const hasMore = startIndex + limit < ordered.length;
+    const nextCursor = hasMore ? slice[slice.length - 1]?.id ?? null : null;
+
+    const toPublicEntry = (entry) => ({
+      id: entry.id,
+      walletId: entry.walletId,
+      type: entry.type,
+      amount: entry.amount,
+      referenceType: entry.referenceType,
+      referenceId: entry.referenceId,
+      description: entry.description,
+      createdAt: entry.createdAt
+    });
+
+    sendJson(res, 200, {
+      items: slice.map(toPublicEntry),
+      nextCursor
+    });
+    return;
+  }
+
+  if (req.method === "POST" && url.pathname === "/api/v1/wallet/transfer") {
+    if (!activeE2eSignedIn) {
+      sendJson(res, 401, {
+        error: {
+          code: "AUTHENTICATION_REQUIRED",
+          messageKey: "errors.auth.authentication_required"
+        }
+      });
+      return;
+    }
+
+    const body = await readBody(req);
+    const rawUsername = String(body.recipientUsername ?? "")
+      .trim()
+      .replace(/^@+/, "");
+    const amount = Number(body.amount);
+    const idempotencyKey = String(body.idempotencyKey ?? "").trim();
+
+    if (!rawUsername || !Number.isInteger(amount) || amount <= 0 || !idempotencyKey) {
+      sendJson(res, 400, {
+        error: {
+          code: "VALIDATION_ERROR",
+          messageKey: "errors.validation.invalid_request"
+        }
+      });
+      return;
+    }
+
+    const recipientProfile =
+      profiles.get(rawUsername) ?? profiles.get(rawUsername.toLowerCase());
+    if (!recipientProfile) {
+      sendJson(res, 404, {
+        error: {
+          code: "TRANSFER_RECIPIENT_NOT_FOUND",
+          messageKey: "errors.wallet.recipient_not_found"
+        }
+      });
+      return;
+    }
+
+    if (recipientProfile.userId === activeE2eUserId) {
+      sendJson(res, 400, {
+        error: {
+          code: "SELF_TRANSFER_NOT_ALLOWED",
+          messageKey: "errors.wallet.self_transfer_not_allowed"
+        }
+      });
+      return;
+    }
+
+    const existingDebit = walletLedgerEntries.find(
+      (entry) =>
+        entry.userId === activeE2eUserId &&
+        entry.type === "DEBIT" &&
+        entry.referenceType === "TRANSFER_OUT" &&
+        entry.referenceId === idempotencyKey
+    );
+
+    if (existingDebit) {
+      if (existingDebit.amount !== amount) {
+        sendJson(res, 409, {
+          error: {
+            code: "IDEMPOTENCY_COLLISION",
+            messageKey: "errors.wallet.idempotency_collision"
+          }
+        });
+        return;
+      }
+
+      sendJson(res, 200, {
+        wallet: {
+          userId: activeE2eUserId,
+          balance: walletBalance,
+          currency: "COINS",
+          updatedAt: new Date().toISOString()
+        },
+        entry: {
+          id: existingDebit.id,
+          walletId: existingDebit.walletId,
+          type: existingDebit.type,
+          amount: existingDebit.amount,
+          referenceType: existingDebit.referenceType,
+          referenceId: existingDebit.referenceId,
+          description: existingDebit.description,
+          createdAt: existingDebit.createdAt
+        },
+        recipient: {
+          username: recipientProfile.username,
+          fullName: recipientProfile.fullName ?? null
+        },
+        alreadyProcessed: true
+      });
+      return;
+    }
+
+    if (walletBalance < amount) {
+      sendJson(res, 409, {
+        error: {
+          code: "INSUFFICIENT_BALANCE",
+          messageKey: "errors.wallet.insufficient_balance",
+          details: { balance: walletBalance, required: amount }
+        }
+      });
+      return;
+    }
+
+    let senderProfile = null;
+    for (const p of profiles.values()) {
+      if (p.userId === activeE2eUserId) {
+        senderProfile = p;
+        break;
+      }
+    }
+
+    walletBalance -= amount;
+    const timestamp = new Date().toISOString();
+    walletLedgerSeq += 1;
+    const debitEntry = {
+      id: `ledger_e2e_${walletLedgerSeq}`,
+      userId: activeE2eUserId,
+      walletId: `wallet_${activeE2eUserId}`,
+      type: "DEBIT",
+      amount,
+      referenceType: "TRANSFER_OUT",
+      referenceId: idempotencyKey,
+      description: `@${recipientProfile.username}`,
+      createdAt: timestamp
+    };
+    walletLedgerEntries.push(debitEntry);
+
+    walletLedgerSeq += 1;
+    walletLedgerEntries.push({
+      id: `ledger_e2e_${walletLedgerSeq}`,
+      userId: recipientProfile.userId,
+      walletId: `wallet_${recipientProfile.userId}`,
+      type: "CREDIT",
+      amount,
+      referenceType: "TRANSFER_IN",
+      referenceId: idempotencyKey,
+      description: senderProfile ? `@${senderProfile.username}` : null,
+      createdAt: timestamp
+    });
+
+    sendJson(res, 200, {
+      wallet: {
+        userId: activeE2eUserId,
+        balance: walletBalance,
+        currency: "COINS",
+        updatedAt: timestamp
+      },
+      entry: {
+        id: debitEntry.id,
+        walletId: debitEntry.walletId,
+        type: debitEntry.type,
+        amount: debitEntry.amount,
+        referenceType: debitEntry.referenceType,
+        referenceId: debitEntry.referenceId,
+        description: debitEntry.description,
+        createdAt: debitEntry.createdAt
+      },
+      recipient: {
+        username: recipientProfile.username,
+        fullName: recipientProfile.fullName ?? null
+      },
+      alreadyProcessed: false
     });
     return;
   }
@@ -2292,6 +2539,47 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  if (req.method === "GET" && url.pathname === "/api/v1/billing/status") {
+    sendJson(res, 200, walletBillingStatus);
+    return;
+  }
+
+  if (req.method === "GET" && url.pathname === "/api/v1/billing/payments") {
+    sendJson(res, 200, { items: walletPayments });
+    return;
+  }
+
+  if (
+    req.method === "POST" &&
+    url.pathname.startsWith("/api/v1/billing/payments/") &&
+    url.pathname.endsWith("/refund-request")
+  ) {
+    const paymentId = decodeURIComponent(
+      url.pathname
+        .replace("/api/v1/billing/payments/", "")
+        .replace(/\/refund-request$/, "")
+    );
+    const body = await readBody(req);
+    const payment = walletPayments.find((item) => item.id === paymentId);
+    if (!payment) {
+      sendJson(res, 404, { error: { code: "BILLING_PAYMENT_NOT_FOUND" } });
+      return;
+    }
+    if (payment.kind !== "ONE_TIME" || payment.status !== "PAID") {
+      sendJson(res, 409, { error: { code: "REFUND_ALREADY_REQUESTED" } });
+      return;
+    }
+    payment.status = "REFUND_REQUESTED";
+    payment.refundRequestedAt = new Date().toISOString();
+    payment.refundReason =
+      typeof body?.reason === "string" && body.reason.trim().length > 0
+        ? body.reason.trim()
+        : null;
+    payment.canRequestRefund = false;
+    sendJson(res, 200, { payment });
+    return;
+  }
+
   if (req.method === "POST" && url.pathname === "/api/v1/billing/checkout-sessions") {
     const body = await readBody(req);
     const pkg = walletPackages.find((entry) => entry.priceId === body.priceId);
@@ -2301,12 +2589,45 @@ const server = http.createServer(async (req, res) => {
       });
       return;
     }
+    if (pkg.kind === "SUBSCRIPTION" && walletBillingStatus.hasActiveSubscription) {
+      sendJson(res, 409, {
+        error: {
+          code: "SUBSCRIPTION_ALREADY_ACTIVE",
+          messageKey: "errors.billing.subscription_already_active"
+        }
+      });
+      return;
+    }
     const sessionId = `cs_e2e_${checkoutSessions.size + 1}_${Date.now()}`;
     checkoutSessions.set(sessionId, pkg);
     sendJson(res, 201, {
       sessionId,
       client_secret: `${sessionId}_secret_e2e`
     });
+    return;
+  }
+
+  if (req.method === "POST" && url.pathname === "/api/v1/billing/portal-session") {
+    const body = await readBody(req);
+    if (!walletBillingStatus.hasCustomer) {
+      sendJson(res, 404, {
+        error: {
+          code: "BILLING_CUSTOMER_NOT_FOUND",
+          messageKey: "errors.billing.customer_not_found"
+        }
+      });
+      return;
+    }
+    const locale = typeof body?.locale === "string" ? body.locale : "auto";
+    sendJson(res, 201, {
+      url: `http://127.0.0.1:4344/e2e/stripe-portal?locale=${encodeURIComponent(locale)}`
+    });
+    return;
+  }
+
+  if (req.method === "GET" && url.pathname === "/e2e/stripe-portal") {
+    res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+    res.end(`<html><body><main data-testid="mock-stripe-portal">Stripe Portal (${url.searchParams.get("locale") ?? "auto"})</main></body></html>`);
     return;
   }
 
@@ -2338,6 +2659,44 @@ const server = http.createServer(async (req, res) => {
 
     syncedSessionIds.add(sessionId);
     walletBalance += pkg.coinsAmount;
+    walletBillingStatus.hasCustomer = true;
+    if (pkg.kind === "SUBSCRIPTION") {
+      walletBillingStatus.hasActiveSubscription = true;
+      walletBillingStatus.subscriptionStatus = "active";
+      walletBillingStatus.currentPeriodEnd = "2027-01-17T12:00:00.000Z";
+      walletBillingStatus.cancelAtPeriodEnd = false;
+    }
+    walletPaymentSeq += 1;
+    walletPayments.unshift({
+      id: `pay_e2e_${walletPaymentSeq}`,
+      kind: pkg.kind,
+      status: "PAID",
+      packageId: pkg.id,
+      coinsAmount: pkg.coinsAmount,
+      amountCents: pkg.displayPriceCents,
+      currency: pkg.currency,
+      receiptUrl: `https://pay.stripe.com/receipts/e2e_${walletPaymentSeq}`,
+      refundRequestedAt: null,
+      refundReason: null,
+      refundedAt: null,
+      canRequestRefund: pkg.kind === "ONE_TIME",
+      createdAt: new Date().toISOString()
+    });
+    walletLedgerSeq += 1;
+    walletLedgerEntries.push({
+      id: `ledger_e2e_${walletLedgerSeq}`,
+      userId: activeE2eUserId,
+      walletId: `wallet_${activeE2eUserId}`,
+      type: "CREDIT",
+      amount: pkg.coinsAmount,
+      referenceType:
+        pkg.kind === "SUBSCRIPTION"
+          ? "STRIPE_SUBSCRIPTION"
+          : "STRIPE_PURCHASE",
+      referenceId: sessionId,
+      description: null,
+      createdAt: new Date().toISOString()
+    });
     sendJson(res, 200, { status: "credited", balance: walletBalance });
     return;
   }
