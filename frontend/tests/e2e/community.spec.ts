@@ -234,4 +234,51 @@ test.describe("Clubs & Events Community E2E journey", () => {
     await page.waitForURL("**/en/events");
     await expect(page.getByRole("heading", { name: "Campinas Cup Updated" })).toHaveCount(0);
   });
+
+  test("clicking anywhere on club and event cards navigates to detail pages", async ({
+    page,
+    request
+  }) => {
+    const clubRes = await request.post(`${MOCK_API_BASE}/clubs`, {
+      data: {
+        name: "Click Test Club",
+        slug: "click-test-club",
+        description: "Club for full card click verification",
+        email: "click@rallies.gg",
+        country: "Brazil",
+        state: "SP",
+        city: "Sao Paulo",
+        address: "Av. Paulista, 100"
+      }
+    });
+    expect(clubRes.ok()).toBeTruthy();
+
+    await page.goto("/en/clubs", { waitUntil: "networkidle" });
+    const clubHeading = page
+      .getByTestId("my-club-card-click-test-club")
+      .locator("h3");
+    await expect(clubHeading).toBeVisible();
+    const clubBox = await clubHeading.boundingBox();
+    expect(clubBox).not.toBeNull();
+    await page.mouse.click(
+      clubBox!.x + clubBox!.width / 2,
+      clubBox!.y + clubBox!.height / 2
+    );
+    await expect(page).toHaveURL(/\/en\/clubs\/click-test-club$/, {
+      timeout: 15_000
+    });
+
+    await page.goto("/en/events", { waitUntil: "networkidle" });
+    const firstEventHeading = page
+      .locator('[data-testid^="events-section-"] h3')
+      .first();
+    await expect(firstEventHeading).toBeVisible();
+    const eventBox = await firstEventHeading.boundingBox();
+    expect(eventBox).not.toBeNull();
+    await page.mouse.click(
+      eventBox!.x + eventBox!.width / 2,
+      eventBox!.y + eventBox!.height / 2
+    );
+    await expect(page).toHaveURL(/\/en\/events\/.+/, { timeout: 15_000 });
+  });
 });

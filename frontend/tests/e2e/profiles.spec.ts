@@ -50,8 +50,8 @@ test.describe("Profiles E2E journey", () => {
     await page.getByPlaceholder("e.g. California or São Paulo").fill("SP");
     await page.getByPlaceholder("e.g. San Jose or Rio de Janeiro").fill("Sao Paulo");
     await page
-      .getByPlaceholder("https://instagram.com/yourhandle")
-      .fill(`https://www.instagram.com/${uniqueHandle}`);
+      .getByPlaceholder("yourhandle")
+      .fill(`@${uniqueHandle}`);
 
     await page.getByRole("button", { name: "Publish Player Card" }).click();
 
@@ -205,5 +205,21 @@ test.describe("Profiles E2E journey", () => {
     await page.getByTestId("profiles-directory-search").fill("e2e_player");
     await expect(page.getByTestId("profiles-directory-count")).toContainText("0");
     await expect(page.getByTestId("profile-card-e2e_player")).toHaveCount(0);
+  });
+
+  test("clicking anywhere on a profile card navigates to the player profile", async ({
+    page
+  }) => {
+    await page.goto("/en/profiles", { waitUntil: "networkidle" });
+    const card = page.getByTestId("profile-card-hugo_calderano");
+    await expect(card).toBeVisible();
+
+    const heading = card.getByRole("heading", { name: "Hugo Calderano" });
+    const box = await heading.boundingBox();
+    expect(box).not.toBeNull();
+    await page.mouse.click(box!.x + box!.width / 2, box!.y + box!.height / 2);
+    await expect(page).toHaveURL(/\/en\/profiles\/hugo_calderano$/, {
+      timeout: 15_000
+    });
   });
 });

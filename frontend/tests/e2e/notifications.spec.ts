@@ -105,4 +105,22 @@ test.describe.serial("Notifications System — Bell Popover & Inbox", () => {
     await inbox.locator('[data-testid^="notification-delete-"]').first().click();
     await expect(inbox.locator('[data-testid^="notification-item-"]')).toHaveCount(2);
   });
+
+  test("renders notification popover completely inside mobile viewport bounds", async ({
+    page,
+    request
+  }) => {
+    await request.post(`${MOCK_API_BASE}/e2e/notifications/reset`);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/en/app");
+
+    await page.getByTestId("notification-bell-trigger").click();
+    const popover = page.getByTestId("notification-popover");
+    await expect(popover).toBeVisible();
+
+    const box = await popover.boundingBox();
+    expect(box).not.toBeNull();
+    expect(box!.x).toBeGreaterThanOrEqual(0);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(390);
+  });
 });

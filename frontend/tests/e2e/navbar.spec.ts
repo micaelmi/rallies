@@ -101,4 +101,23 @@ test.describe.serial("Responsive Navbar, Collapsible Sidebar & Mobile Bottom Nav
     await expect(burgerMenu.getByRole("link", { name: "Support" })).toBeVisible();
     await expect(burgerMenu.getByRole("link", { name: "Admin" })).toBeVisible();
   });
+
+  test("scrolls back to top when navigating to a new page", async ({
+    page,
+    request
+  }) => {
+    await request.post(`${MOCK_API_BASE}/e2e/support-admin/reset`);
+    await request.post(`${MOCK_API_BASE}/e2e/auth/state`, {
+      data: { signedIn: true, role: "USER" }
+    });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/en/app", { waitUntil: "networkidle" });
+
+    await page.evaluate(() => window.scrollTo(0, 600));
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(200);
+
+    await page.getByTestId("mobile-nav-clubs").click();
+    await expect(page).toHaveURL(/\/en\/clubs$/, { timeout: 15_000 });
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+  });
 });
