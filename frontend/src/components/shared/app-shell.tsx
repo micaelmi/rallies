@@ -601,7 +601,7 @@ export function AppShell({ locale, hasClerk, authSlot, children }: AppShellProps
                 data-active={active ? "true" : "false"}
                 data-testid={`mobile-nav-${item.key}`}
                 className={cn(
-                  "relative flex flex-col items-center justify-center gap-0.5 py-2 text-[11px] font-medium transition-colors",
+                  "relative flex flex-col items-center justify-center gap-1 py-2 text-[11px] font-medium transition-colors",
                   active ? "text-primary" : "text-muted-foreground hover:text-foreground"
                 )}
               >
@@ -615,13 +615,13 @@ export function AppShell({ locale, hasClerk, authSlot, children }: AppShellProps
                   data-testid={`mobile-nav-icon-${item.key}`}
                   data-active={active ? "true" : "false"}
                   className={cn(
-                    "flex h-7 w-11 items-center justify-center rounded-full transition-all",
+                    "flex h-8 w-12 items-center justify-center rounded-full transition-all",
                     active
                       ? "scale-105 bg-primary/15 text-primary ring-1 ring-primary/30"
                       : "text-muted-foreground"
                   )}
                 >
-                  <Icon className="h-4 w-4" strokeWidth={active ? 2.5 : 1.75} />
+                  <Icon className="h-5 w-5" strokeWidth={active ? 2.4 : 1.85} />
                 </span>
                 <span className="max-w-full truncate px-1">{t(item.key)}</span>
               </Link>

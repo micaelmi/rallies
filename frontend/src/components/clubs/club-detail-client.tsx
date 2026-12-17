@@ -35,6 +35,11 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { dispatchWalletUpdated } from "@/components/wallet/wallet-balance-badge";
 import { getApiBaseUrl } from "@/lib/api/config";
+import {
+  buildInstagramUrlFromHandle,
+  extractInstagramHandle,
+  normalizeInstagramHandleInput
+} from "@/lib/instagram";
 import { cn } from "@/lib/utils";
 import { ClubAnnouncementsPanel } from "./club-announcements-panel";
 import { ClubCoverBanner } from "./club-cover-banner";
@@ -157,8 +162,8 @@ export const ClubDetailClient: React.FC<ClubDetailClientProps> = ({
   const [name, setName] = useState(initialClub.name);
   const [email, setEmail] = useState(initialClub.email);
   const [phone, setPhone] = useState(initialClub.phone ?? "");
-  const [instagramUrl, setInstagramUrl] = useState(
-    initialClub.instagramUrl ?? ""
+  const [instagramHandle, setInstagramHandle] = useState(
+    extractInstagramHandle(initialClub.instagramUrl)
   );
   const [otherContacts, setOtherContacts] = useState(
     initialClub.otherContacts ?? ""
@@ -407,7 +412,7 @@ export const ClubDetailClient: React.FC<ClubDetailClientProps> = ({
                 : null,
             email: email.trim(),
             phone: phone.trim() ? phone.trim() : null,
-            instagramUrl: instagramUrl.trim() ? instagramUrl.trim() : null,
+            instagramUrl: buildInstagramUrlFromHandle(instagramHandle),
             otherContacts: otherContacts.trim() ? otherContacts.trim() : null,
             pricesDescription: pricesDescription.trim()
               ? pricesDescription.trim()
@@ -774,12 +779,26 @@ export const ClubDetailClient: React.FC<ClubDetailClientProps> = ({
                 <span className="text-sm font-medium">
                   {t("instagramLabel")}
                 </span>
-                <Input
-                  type="url"
-                  value={instagramUrl}
-                  onChange={(e) => setInstagramUrl(e.target.value)}
-                  data-testid="club-edit-instagram"
-                />
+                <div className="relative">
+                  <span className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-sm font-medium text-muted-foreground">
+                    @
+                  </span>
+                  <Input
+                    type="text"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    value={instagramHandle}
+                    onChange={(e) =>
+                      setInstagramHandle(
+                        normalizeInstagramHandleInput(e.target.value)
+                      )
+                    }
+                    placeholder={t("instagramPlaceholder")}
+                    className="pl-8"
+                    data-testid="club-edit-instagram"
+                  />
+                </div>
               </label>
 
               <label className="space-y-1.5">

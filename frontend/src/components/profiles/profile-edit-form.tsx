@@ -30,6 +30,11 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { getApiBaseUrl } from "@/lib/api/config";
+import {
+  buildInstagramUrlFromHandle,
+  extractInstagramHandle,
+  normalizeInstagramHandleInput
+} from "@/lib/instagram";
 import { cn } from "@/lib/utils";
 import {
   CATEGORY_PRESETS_BY_LOCALE,
@@ -96,8 +101,8 @@ export function ProfileEditForm({
   const [country, setCountry] = useState(initialProfile.country);
   const [stateRegion, setStateRegion] = useState(initialProfile.state ?? "");
   const [city, setCity] = useState(initialProfile.city ?? "");
-  const [instagramUrl, setInstagramUrl] = useState(
-    initialProfile.instagramUrl ?? ""
+  const [instagramHandle, setInstagramHandle] = useState(
+    extractInstagramHandle(initialProfile.instagramUrl)
   );
   const [description, setDescription] = useState(
     initialProfile.description ?? ""
@@ -140,6 +145,10 @@ export function ProfileEditForm({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState(false);
   const [rewardedCoins, setRewardedCoins] = useState(0);
+
+  useEffect(() => {
+    setInstagramHandle(extractInstagramHandle(initialProfile.instagramUrl));
+  }, [initialProfile.instagramUrl]);
 
   // Debounced live username availability check when username is modified
   useEffect(() => {
@@ -292,7 +301,7 @@ export function ProfileEditForm({
         country: country.trim(),
         city: city.trim() ? city.trim() : null,
         state: stateRegion.trim() ? stateRegion.trim() : null,
-        instagramUrl: instagramUrl.trim() ? instagramUrl.trim() : null,
+        instagramUrl: buildInstagramUrlFromHandle(instagramHandle),
         description: description.trim() ? description.trim() : null,
         gripStyle: gripStyle || null,
         dominantHand: dominantHand || null,
@@ -621,14 +630,26 @@ export function ProfileEditForm({
               <span className="text-sm font-medium text-foreground">
                 {t("instagramLabel")}
               </span>
-              <Input
-                type="url"
-                maxLength={2048}
-                value={instagramUrl}
-                onChange={(e) => setInstagramUrl(e.target.value)}
-                placeholder="https://www.instagram.com/handle"
-                data-testid="profile-edit-instagram"
-              />
+              <div className="relative">
+                <span className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-sm font-medium text-muted-foreground">
+                  @
+                </span>
+                <Input
+                  type="text"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  value={instagramHandle}
+                  onChange={(e) =>
+                    setInstagramHandle(
+                      normalizeInstagramHandleInput(e.target.value)
+                    )
+                  }
+                  placeholder={t("instagramPlaceholder")}
+                  className="pl-8"
+                  data-testid="profile-edit-instagram"
+                />
+              </div>
             </label>
 
             {initialProfile.preferredLocale !== undefined ? (

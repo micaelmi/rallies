@@ -27,6 +27,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { getApiBaseUrl } from "@/lib/api/config";
+import { cn } from "@/lib/utils";
 import {
   ScoreboardCourtHalf,
   ScoreboardNetDivider
@@ -691,102 +692,138 @@ export function ScoreboardPlayClient({ sessionId }: Props) {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card p-3 shadow-md sm:p-4">
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge variant={wsConnected ? "default" : "outline"} className="gap-1.5">
-            {wsConnected ? <Wifi className="h-3.5 w-3.5" /> : <WifiOff className="h-3.5 w-3.5" />}
-            {wsConnected ? t("liveConnected") : t("reconnecting")}
-          </Badge>
+      <div className="flex flex-col gap-3 rounded-2xl border border-border border-t-2 border-t-primary/60 bg-card p-3.5 shadow-md sm:p-4 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-col gap-2">
+          <div className="flex items-center justify-between gap-2 lg:justify-start">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Badge variant={wsConnected ? "default" : "outline"} className="gap-1.5">
+                {wsConnected ? <Wifi className="h-3.5 w-3.5" /> : <WifiOff className="h-3.5 w-3.5" />}
+                {wsConnected ? t("liveConnected") : t("reconnecting")}
+              </Badge>
 
-          <Badge variant="secondary" className="tabular-nums">
-            {t("setProgress", { current: room.currentGameNumber, bestOf: room.bestOf })}
-          </Badge>
+              {!room.isPrivate ? (
+                <Badge className="gap-1 bg-emerald-600 text-white">
+                  <Radio className="h-3 w-3" />
+                  {t("spectatorsPublicBadge")}
+                </Badge>
+              ) : (
+                <Badge variant="outline" className="gap-1">
+                  <Lock className="h-3 w-3" />
+                  {t("spectatorsPrivateBadge")}
+                </Badge>
+              )}
+            </div>
 
-          {!room.isPrivate ? (
-            <Badge className="gap-1 bg-emerald-600 text-white">
-              <Radio className="h-3 w-3" />
-              {t("spectatorsPublicBadge")}
+            <Badge
+              variant="secondary"
+              className="shrink-0 font-display text-xs font-bold tracking-wide tabular-nums"
+            >
+              {t("setProgress", { current: room.currentGameNumber, bestOf: room.bestOf })}
             </Badge>
-          ) : (
-            <Badge variant="outline" className="gap-1">
-              <Lock className="h-3 w-3" />
-              {t("spectatorsPrivateBadge")}
-            </Badge>
-          )}
+          </div>
 
-          {deuceActive ? (
-            <Badge variant="destructive" data-testid="badge-deuce">
-              {t("deuce")}
-            </Badge>
-          ) : null}
+          {deuceActive || matchPointSide || gamePointSide ? (
+            <div className="flex flex-wrap items-center gap-1.5">
+              {deuceActive ? (
+                <Badge variant="destructive" data-testid="badge-deuce">
+                  {t("deuce")}
+                </Badge>
+              ) : null}
 
-          {matchPointSide ? (
-            <Badge className="bg-amber-500 font-bold text-slate-950" data-testid="badge-match-point">
-              {t("matchPoint")} ({matchPointSide === "A" ? teamALabel : teamBLabel})
-            </Badge>
-          ) : null}
+              {matchPointSide ? (
+                <Badge className="bg-amber-500 font-bold text-slate-950" data-testid="badge-match-point">
+                  {t("matchPoint")} ({matchPointSide === "A" ? teamALabel : teamBLabel})
+                </Badge>
+              ) : null}
 
-          {gamePointSide ? (
-            <Badge variant="secondary" data-testid="badge-game-point">
-              {t("gamePoint")}
-            </Badge>
+              {gamePointSide ? (
+                <Badge variant="secondary" data-testid="badge-game-point">
+                  {t("gamePoint")}
+                </Badge>
+              ) : null}
+            </div>
           ) : null}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={isFinished || pendingSetConfirmation !== null}
-            onClick={() => void handleSwitchSides()}
-            data-testid="switch-sides-btn"
-          >
-            <ArrowLeftRight className="mr-1.5 h-3.5 w-3.5" />
-            {t("switchSides")}
-          </Button>
+        <div className="h-px bg-border/60 lg:hidden" />
 
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={isFinished || pendingSetConfirmation !== null}
-            onClick={() => void handleSwitchServer()}
-            data-testid="switch-server-btn"
-          >
-            <Repeat className="mr-1.5 h-3.5 w-3.5" />
-            {t("switchServer")}
-          </Button>
+        <div className="flex flex-col gap-2 lg:flex-row lg:flex-wrap lg:items-center">
+          <div className="grid grid-cols-2 gap-2 lg:flex lg:items-center">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={isFinished || pendingSetConfirmation !== null}
+              onClick={() => void handleSwitchSides()}
+              data-testid="switch-sides-btn"
+              className="h-10 w-full justify-center rounded-xl border-border/80 bg-secondary/50 text-xs font-semibold hover:bg-accent lg:h-9 lg:w-auto"
+            >
+              <ArrowLeftRight className="mr-1.5 h-3.5 w-3.5 shrink-0" />
+              <span className="truncate">{t("switchSides")}</span>
+            </Button>
 
-          <Button type="button" variant="outline" size="sm" onClick={handleCopyWatchLink}>
-            {copiedLink ? <Check className="mr-1.5 h-3.5 w-3.5" /> : <Copy className="mr-1.5 h-3.5 w-3.5" />}
-            {copiedLink ? t("linkCopied") : t("copyWatchLink")}
-          </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={isFinished || pendingSetConfirmation !== null}
+              onClick={() => void handleSwitchServer()}
+              data-testid="switch-server-btn"
+              className="h-10 w-full justify-center rounded-xl border-border/80 bg-secondary/50 text-xs font-semibold hover:bg-accent lg:h-9 lg:w-auto"
+            >
+              <Repeat className="mr-1.5 h-3.5 w-3.5 shrink-0" />
+              <span className="truncate">{t("switchServer")}</span>
+            </Button>
 
-          {!room.broadcastUnlocked ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={handleCopyWatchLink}
+              className="col-span-2 h-10 w-full justify-center rounded-xl border-border/80 bg-secondary/35 text-xs font-semibold hover:bg-accent lg:col-span-1 lg:h-9 lg:w-auto"
+            >
+              {copiedLink ? (
+                <Check className="mr-1.5 h-3.5 w-3.5 shrink-0 text-emerald-400" />
+              ) : (
+                <Copy className="mr-1.5 h-3.5 w-3.5 shrink-0" />
+              )}
+              <span className="truncate">
+                {copiedLink ? t("linkCopied") : t("copyWatchLink")}
+              </span>
+            </Button>
+          </div>
+
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:flex lg:items-center">
+            {!room.broadcastUnlocked ? (
+              <TactileButton
+                type="button"
+                tone="amber"
+                size="sm"
+                onClick={() => setShowUpgradeModal(true)}
+                data-testid="open-upgrade-broadcast-btn"
+                className="h-10 w-full justify-center lg:h-9 lg:w-auto"
+              >
+                <Sparkles className="h-3.5 w-3.5 shrink-0" />
+                <span>{t("upgradeBroadcast")}</span>
+              </TactileButton>
+            ) : null}
+
             <TactileButton
               type="button"
-              tone="amber"
+              tone="crimson"
               size="sm"
-              onClick={() => setShowUpgradeModal(true)}
-              data-testid="open-upgrade-broadcast-btn"
+              disabled={isFinishing}
+              onClick={handleFinishMatch}
+              data-testid="finish-match-btn"
+              className={cn(
+                "h-10 w-full justify-center lg:h-9 lg:w-auto",
+                room.broadcastUnlocked && "sm:col-span-2 lg:col-span-1"
+              )}
             >
-              <Sparkles className="h-3.5 w-3.5" />
-              <span>{t("upgradeBroadcast")}</span>
+              <Flag className="h-3.5 w-3.5 shrink-0" />
+              <span>{isFinishing ? t("finishingMatch") : t("finishMatch")}</span>
             </TactileButton>
-          ) : null}
-
-          <TactileButton
-            type="button"
-            tone="crimson"
-            size="sm"
-            disabled={isFinishing}
-            onClick={handleFinishMatch}
-            data-testid="finish-match-btn"
-          >
-            <Flag className="h-3.5 w-3.5" />
-            <span>{isFinishing ? t("finishingMatch") : t("finishMatch")}</span>
-          </TactileButton>
+          </div>
         </div>
       </div>
 

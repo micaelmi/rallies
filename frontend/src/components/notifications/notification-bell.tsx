@@ -121,7 +121,7 @@ export function NotificationBell({ hasClerk }: NotificationBellProps) {
   useEffect(() => {
     if (!open) return;
 
-    const handlePointerDown = (event: MouseEvent) => {
+    const handlePointerDown = (event: PointerEvent) => {
       if (
         containerRef.current &&
         !containerRef.current.contains(event.target as Node)
@@ -136,10 +136,10 @@ export function NotificationBell({ hasClerk }: NotificationBellProps) {
       }
     };
 
-    document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("pointerdown", handlePointerDown);
     document.addEventListener("keydown", handleKeyDown);
     return () => {
-      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("pointerdown", handlePointerDown);
       document.removeEventListener("keydown", handleKeyDown);
     };
   }, [open]);
@@ -252,7 +252,8 @@ export function NotificationBell({ hasClerk }: NotificationBellProps) {
           aria-label={t("title")}
           data-testid="notification-popover"
           className={cn(
-            "absolute right-0 mt-2 z-50 w-[min(92vw,380px)] rounded-2xl border border-border bg-card shadow-2xl shadow-black/40 overflow-hidden"
+            "fixed left-3 right-3 top-16 z-50 mx-auto w-auto max-w-[420px] rounded-2xl border border-border bg-card shadow-2xl shadow-black/40 overflow-hidden",
+            "md:absolute md:left-auto md:right-0 md:top-full md:mx-0 md:mt-2 md:w-[380px] md:max-w-[calc(100vw-2rem)]"
           )}
         >
           <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
@@ -290,7 +291,7 @@ export function NotificationBell({ hasClerk }: NotificationBellProps) {
             </div>
           ) : null}
 
-          <div className="max-h-[380px] overflow-y-auto p-3 space-y-2">
+          <div className="max-h-[min(60vh,380px)] overflow-y-auto p-3 space-y-2">
             {loading && items.length === 0 ? (
               <p className="py-6 text-center text-xs text-muted-foreground">
                 {t("loading")}

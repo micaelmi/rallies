@@ -111,7 +111,7 @@ export function EventPassCard({
     <Card
       data-testid={testId}
       className={cn(
-        "group relative flex h-full cursor-pointer flex-col justify-between overflow-visible rounded-2xl border bg-card shadow-md transition-all hover:-translate-y-0.5",
+        "group relative flex h-full cursor-pointer flex-col justify-between overflow-visible rounded-2xl border bg-card shadow-md transition-all hover:-translate-y-0.5 focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 focus-within:ring-offset-background",
         event.isBoosted
           ? "border-amber-500/60 hover:border-amber-400"
           : "border-border hover:border-primary/60",
@@ -219,7 +219,7 @@ export function EventPassCard({
       </div>
 
       {/* Ticket Perforation Divider + Cutout Notches + Tactile CTA */}
-      <div className="relative px-4 pb-4 pt-3">
+      <div className="px-4 pb-4 pt-3">
         <div className="relative mb-3 border-t border-dashed border-border">
           <span
             aria-hidden="true"
@@ -233,14 +233,18 @@ export function EventPassCard({
         <Link
           href={`/events/${event.id}`}
           tabIndex={linkTabIndex}
-          className={tactileButtonClasses(
-            "blue",
-            "sm",
-            "w-full after:absolute after:inset-0 after:z-0"
-          )}
+          className="block w-full focus-visible:outline-none after:content-[''] after:absolute after:inset-0 after:z-20 after:rounded-2xl"
         >
-          <span>{tEvents("viewEvent")}</span>
-          <ArrowRight className="h-3.5 w-3.5" />
+          <span
+            className={tactileButtonClasses(
+              "blue",
+              "sm",
+              "w-full group-hover:bg-blue-500"
+            )}
+          >
+            <span>{tEvents("viewEvent")}</span>
+            <ArrowRight className="h-3.5 w-3.5" />
+          </span>
         </Link>
       </div>
     </Card>

@@ -7,6 +7,7 @@ import {
   Coins,
   Eye,
   Lock,
+  MapPin,
   Sparkles,
   UserCog
 } from "lucide-react";
@@ -124,9 +125,14 @@ function ProfileMeHeaderInner({
 
   return (
     <div className="space-y-4">
-      <Card className="relative overflow-hidden border-t-2 border-t-amber-400/75 p-6 sm:p-8">
-        <div className="relative z-10 flex flex-wrap items-start justify-between gap-6">
-          <div className="flex items-center gap-5">
+      <Card className="relative overflow-hidden border-t-2 border-t-amber-400/75 p-5 sm:p-8">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-[radial-gradient(ellipse_at_top,rgba(245,158,11,0.12),transparent_70%)]"
+        />
+
+        <div className="relative z-10 flex flex-col items-center gap-5 text-center sm:flex-row sm:items-start sm:justify-between sm:text-left">
+          <div className="flex w-full flex-col items-center gap-4 sm:w-auto sm:flex-row sm:items-start sm:gap-5">
             {onOpenManageAccount ? (
               <button
                 type="button"
@@ -134,27 +140,35 @@ function ProfileMeHeaderInner({
                 title={t("manageAccountHint")}
                 aria-label={t("manageAccountHint")}
                 data-testid="profile-me-avatar-trigger"
-                className="group relative flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-amber-400/70 bg-background shadow-lg transition hover:ring-2 hover:ring-primary sm:h-24 sm:w-24"
+                className="group relative shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
               >
-                {syncedAvatar ? (
-                  <img
-                    src={syncedAvatar}
-                    alt={displayName}
-                    className="h-full w-full object-cover"
-                  />
-                ) : (
-                  <PlayerFallbackAvatar
-                    playStyle={profile.playStyle}
-                    gripStyle={profile.gripStyle}
-                  />
-                )}
-                <span className="absolute inset-0 flex items-center justify-center bg-black/50 opacity-0 transition-opacity group-hover:opacity-100">
-                  <Camera className="h-5 w-5 text-white" />
+                <span className="relative flex h-24 w-24 items-center justify-center overflow-hidden rounded-full border-2 border-amber-400/80 bg-background shadow-xl ring-4 ring-amber-400/10 transition group-hover:ring-primary/40">
+                  {syncedAvatar ? (
+                    <img
+                      src={syncedAvatar}
+                      alt={displayName}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <PlayerFallbackAvatar
+                      playStyle={profile.playStyle}
+                      gripStyle={profile.gripStyle}
+                    />
+                  )}
+                  <span className="absolute inset-0 flex items-center justify-center bg-black/50 opacity-0 transition-opacity group-hover:opacity-100">
+                    <Camera className="h-5 w-5 text-white" />
+                  </span>
+                </span>
+                <span
+                  aria-hidden="true"
+                  className="absolute -bottom-0.5 -right-0.5 flex h-7 w-7 items-center justify-center rounded-full border-2 border-card bg-primary text-white shadow-md"
+                >
+                  <Camera className="h-3.5 w-3.5" />
                 </span>
               </button>
             ) : (
               <div
-                className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-amber-400/70 bg-background shadow-lg sm:h-24 sm:w-24"
+                className="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-amber-400/80 bg-background shadow-xl ring-4 ring-amber-400/10"
                 data-testid="profile-me-avatar-static"
               >
                 {syncedAvatar ? (
@@ -172,11 +186,29 @@ function ProfileMeHeaderInner({
               </div>
             )}
 
-            <div>
-              <div className="flex flex-wrap items-center gap-2.5">
-                <h1 className="font-bold text-foreground text-2xl tracking-tight sm:text-3xl">
-                  {displayName}
-                </h1>
+            <div className="flex min-w-0 flex-col items-center sm:items-start">
+              <h1 className="font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+                {displayName}
+              </h1>
+
+              <div className="mt-1 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-sm sm:justify-start">
+                <span className="font-semibold text-primary">
+                  @{profile.username}
+                </span>
+                {locationStr ? (
+                  <>
+                    <span aria-hidden="true" className="text-muted-foreground/50">
+                      ·
+                    </span>
+                    <span className="inline-flex items-center gap-1 text-muted-foreground">
+                      <MapPin className="h-3.5 w-3.5 shrink-0 text-primary/80" />
+                      <span>{locationStr}</span>
+                    </span>
+                  </>
+                ) : null}
+              </div>
+
+              <div className="mt-2.5 flex flex-wrap items-center justify-center gap-2 sm:justify-start">
                 <Badge variant="success">{profile.status}</Badge>
                 <Badge variant="outline" className="gap-1">
                   {profile.visibility === "CLUB_MATES" ? (
@@ -187,45 +219,44 @@ function ProfileMeHeaderInner({
                   <span>{tEnums(`visibility.${profile.visibility}`)}</span>
                 </Badge>
               </div>
-              <p className="mt-1 font-medium text-primary text-sm">
-                @{profile.username}
-              </p>
-              {locationStr && (
-                <p className="mt-1 text-muted-foreground text-sm">{locationStr}</p>
-              )}
+
               <ProfileFollowBar
                 username={profile.username}
                 initialFollowersCount={profile.followersCount ?? 0}
                 initialFollowingCount={profile.followingCount ?? 0}
                 isOwnProfile={true}
                 showFollowButton={false}
+                className="mt-3 justify-center rounded-xl border border-border/70 bg-muted/40 px-3.5 py-2 sm:justify-start sm:rounded-none sm:border-0 sm:bg-transparent sm:p-0"
               />
-              {onOpenManageAccount && (
-                <button
-                  type="button"
-                  onClick={onOpenManageAccount}
-                  className="mt-2 inline-flex items-center gap-1.5 text-primary text-xs hover:underline"
-                >
-                  <UserCog className="h-3.5 w-3.5" />
-                  <span>{t("manageAccountHint")}</span>
-                </button>
-              )}
             </div>
           </div>
 
-          <Link
-            href={`/profiles/${encodeURIComponent(profile.username)}`}
-            className={tactileButtonClasses("blue", "default")}
-          >
-            {tApp("viewPublicProfile")}
-          </Link>
+          <div className="flex w-full flex-col gap-2 sm:w-auto sm:shrink-0 sm:items-end">
+            <Link
+              href={`/profiles/${encodeURIComponent(profile.username)}`}
+              className={tactileButtonClasses("blue", "default", "w-full justify-center sm:w-auto")}
+            >
+              {tApp("viewPublicProfile")}
+            </Link>
+
+            {onOpenManageAccount ? (
+              <button
+                type="button"
+                onClick={onOpenManageAccount}
+                className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-border/70 bg-muted/40 px-3.5 py-2 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:bg-accent hover:text-foreground sm:w-auto sm:border-0 sm:bg-transparent sm:px-0 sm:py-1 sm:text-primary sm:hover:bg-transparent sm:hover:underline"
+              >
+                <UserCog className="h-3.5 w-3.5 shrink-0" />
+                <span>{t("manageAccountHint")}</span>
+              </button>
+            ) : null}
+          </div>
         </div>
 
-        <div className="relative z-10 mt-6 border-t border-border pt-5">
-          <h2 className="font-semibold text-muted-foreground text-xs uppercase tracking-wider">
+        <div className="relative z-10 mt-5 rounded-xl border border-border/70 bg-muted/35 p-4 text-left sm:mt-6 sm:rounded-none sm:border-0 sm:border-t sm:border-border sm:bg-transparent sm:p-0 sm:pt-5">
+          <h2 className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
             {tPub("bio")}
           </h2>
-          <p className="mt-2 whitespace-pre-wrap text-foreground/90 text-sm leading-relaxed">
+          <p className="mt-1.5 whitespace-pre-wrap text-sm leading-relaxed text-foreground/90">
             {profile.description?.trim() || tPub("noBio")}
           </p>
         </div>

@@ -169,35 +169,40 @@ export async function LandingPageView({ locale, events, clubs }: LandingPageView
             data-testid="landing-events-row"
           >
             {visibleEvents.map((event) => (
-              <Card
+              <Link
                 key={event.id}
-                data-testid="landing-event-card"
-                className="flex flex-col justify-between transition-colors hover:border-primary/40"
+                href={`/events/${event.id}`}
+                className="block h-full rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <CardHeader className="space-y-2 pb-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground">
-                      <Calendar className="h-3.5 w-3.5 text-primary" />
-                      {dateFormatter.format(new Date(event.startAt))}
-                    </span>
-                    {event.isBoosted ? (
-                      <Badge className="gap-1 bg-amber-500/20 text-amber-300">
-                        <Sparkles className="h-3 w-3" />
-                        {t("eventsPreview.boosted")}
-                      </Badge>
-                    ) : null}
-                  </div>
-                  <CardTitle className="line-clamp-2 text-base">{event.title}</CardTitle>
-                </CardHeader>
-                <CardContent className="pt-0">
-                  <p className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-                    <MapPin className="h-3.5 w-3.5 shrink-0" />
-                    <span className="truncate">
-                      {[event.city, event.state, event.country].filter(Boolean).join(", ") || "—"}
-                    </span>
-                  </p>
-                </CardContent>
-              </Card>
+                <Card
+                  data-testid="landing-event-card"
+                  className="flex h-full cursor-pointer flex-col justify-between transition-all hover:-translate-y-0.5 hover:border-primary/40"
+                >
+                  <CardHeader className="space-y-2 pb-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground">
+                        <Calendar className="h-3.5 w-3.5 text-primary" />
+                        {dateFormatter.format(new Date(event.startAt))}
+                      </span>
+                      {event.isBoosted ? (
+                        <Badge className="gap-1 bg-amber-500/20 text-amber-300">
+                          <Sparkles className="h-3 w-3" />
+                          {t("eventsPreview.boosted")}
+                        </Badge>
+                      ) : null}
+                    </div>
+                    <CardTitle className="line-clamp-2 text-base">{event.title}</CardTitle>
+                  </CardHeader>
+                  <CardContent className="pt-0">
+                    <p className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+                      <MapPin className="h-3.5 w-3.5 shrink-0" />
+                      <span className="truncate">
+                        {[event.city, event.state, event.country].filter(Boolean).join(", ") || "—"}
+                      </span>
+                    </p>
+                  </CardContent>
+                </Card>
+              </Link>
             ))}
           </div>
         )}
@@ -238,29 +243,34 @@ export async function LandingPageView({ locale, events, clubs }: LandingPageView
             data-testid="landing-clubs-row"
           >
             {visibleClubs.map((club) => (
-              <Card
+              <Link
                 key={club.id}
-                data-testid="landing-club-card"
-                className="flex flex-col justify-between transition-colors hover:border-primary/40"
+                href={`/clubs/${encodeURIComponent(club.slug)}`}
+                className="block h-full rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <CardHeader className="space-y-2 pb-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <Badge variant="outline" className="gap-1 text-xs">
-                      <Users className="h-3 w-3 text-primary" />
-                      {t("clubsPreview.members", { count: club.memberCount ?? 0 })}
-                    </Badge>
-                  </div>
-                  <CardTitle className="line-clamp-2 text-base">{club.name}</CardTitle>
-                </CardHeader>
-                <CardContent className="pt-0">
-                  <p className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-                    <MapPin className="h-3.5 w-3.5 shrink-0" />
-                    <span className="truncate">
-                      {[club.city, club.state, club.country].filter(Boolean).join(", ") || "—"}
-                    </span>
-                  </p>
-                </CardContent>
-              </Card>
+                <Card
+                  data-testid="landing-club-card"
+                  className="flex h-full cursor-pointer flex-col justify-between transition-all hover:-translate-y-0.5 hover:border-primary/40"
+                >
+                  <CardHeader className="space-y-2 pb-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <Badge variant="outline" className="gap-1 text-xs">
+                        <Users className="h-3 w-3 text-primary" />
+                        {t("clubsPreview.members", { count: club.memberCount ?? 0 })}
+                      </Badge>
+                    </div>
+                    <CardTitle className="line-clamp-2 text-base">{club.name}</CardTitle>
+                  </CardHeader>
+                  <CardContent className="pt-0">
+                    <p className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+                      <MapPin className="h-3.5 w-3.5 shrink-0" />
+                      <span className="truncate">
+                        {[club.city, club.state, club.country].filter(Boolean).join(", ") || "—"}
+                      </span>
+                    </p>
+                  </CardContent>
+                </Card>
+              </Link>
             ))}
           </div>
         )}

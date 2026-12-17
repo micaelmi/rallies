@@ -76,7 +76,7 @@ export function ClubPennantCard({
     <Card
       data-testid={testId}
       className={cn(
-        "group relative flex h-full cursor-pointer flex-col justify-between overflow-hidden rounded-2xl border bg-card shadow-md transition-all hover:-translate-y-0.5",
+        "group relative flex h-full cursor-pointer flex-col justify-between overflow-hidden rounded-2xl border bg-card shadow-md transition-all hover:-translate-y-0.5 focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 focus-within:ring-offset-background",
         club.tier === "SUPER"
           ? "border-amber-400/55 hover:border-amber-400"
           : "border-border hover:border-primary/50",
@@ -180,19 +180,23 @@ export function ClubPennantCard({
       <div className="flex items-center gap-2 px-4 pb-4">
         <Link
           href={`/clubs/${encodeURIComponent(club.slug)}`}
-          className={tactileButtonClasses(
-            "blue",
-            "sm",
-            "flex-1 after:absolute after:inset-0 after:z-0"
-          )}
+          className="block flex-1 focus-visible:outline-none after:content-[''] after:absolute after:inset-0 after:z-20 after:rounded-2xl"
         >
-          <span>{primaryCtaLabel}</span>
-          <ArrowRight className="h-3.5 w-3.5" />
+          <span
+            className={tactileButtonClasses(
+              "blue",
+              "sm",
+              "w-full group-hover:bg-blue-500"
+            )}
+          >
+            <span>{primaryCtaLabel}</span>
+            <ArrowRight className="h-3.5 w-3.5" />
+          </span>
         </Link>
         {showAnnouncementsShortcut ? (
           <Link
             href={`/clubs/${encodeURIComponent(club.slug)}?tab=announcements`}
-            className={tactileButtonClasses("slate", "sm", "relative z-10 gap-1.5")}
+            className={tactileButtonClasses("slate", "sm", "relative z-30 gap-1.5")}
           >
             <Megaphone className="h-3.5 w-3.5" />
             <span>{tClubs("announcementsShortcutCta")}</span>

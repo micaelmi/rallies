@@ -26,6 +26,11 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { getApiBaseUrl } from "@/lib/api/config";
+import {
+  buildInstagramUrlFromHandle,
+  extractInstagramHandle,
+  normalizeInstagramHandleInput
+} from "@/lib/instagram";
 import { cn } from "@/lib/utils";
 import { dispatchWalletUpdated } from "@/components/wallet/wallet-balance-badge";
 import { TrainingTimesEditor } from "@/components/clubs/training-times-editor";
@@ -200,7 +205,7 @@ export function MyCreationsSection() {
     setClubName(club.name);
     setClubEmail(club.email);
     setClubPhone(club.phone ?? "");
-    setClubInstagram(club.instagramUrl ?? "");
+    setClubInstagram(extractInstagramHandle(club.instagramUrl));
     setClubOtherContacts(club.otherContacts ?? "");
     setClubPricesDescription(club.pricesDescription ?? "");
     setClubTrainingTimes(parseTrainingTimes(club.trainingTimes).entries);
@@ -265,7 +270,7 @@ export function MyCreationsSection() {
             name: clubName.trim(),
             email: clubEmail.trim(),
             phone: clubPhone.trim() ? clubPhone.trim() : null,
-            instagramUrl: clubInstagram.trim() ? clubInstagram.trim() : null,
+            instagramUrl: buildInstagramUrlFromHandle(clubInstagram),
             otherContacts: clubOtherContacts.trim()
               ? clubOtherContacts.trim()
               : null,
@@ -581,11 +586,25 @@ export function MyCreationsSection() {
                   </label>
                   <label className="space-y-1">
                     <span className="font-medium text-xs">{tClubs("instagramLabel")}</span>
-                    <Input
-                      type="url"
-                      value={clubInstagram}
-                      onChange={(e) => setClubInstagram(e.target.value)}
-                    />
+                    <div className="relative">
+                      <span className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-sm font-medium text-muted-foreground">
+                        @
+                      </span>
+                      <Input
+                        type="text"
+                        autoCapitalize="none"
+                        autoCorrect="off"
+                        spellCheck={false}
+                        value={clubInstagram}
+                        onChange={(e) =>
+                          setClubInstagram(
+                            normalizeInstagramHandleInput(e.target.value)
+                          )
+                        }
+                        placeholder={tClubs("instagramPlaceholder")}
+                        className="pl-8"
+                      />
+                    </div>
                   </label>
                   <label className="space-y-1">
                     <span className="font-medium text-xs">{tClubs("otherContactsLabel")}</span>

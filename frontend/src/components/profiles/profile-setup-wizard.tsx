@@ -20,6 +20,10 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { getApiBaseUrl } from "@/lib/api/config";
+import {
+  buildInstagramUrlFromHandle,
+  normalizeInstagramHandleInput
+} from "@/lib/instagram";
 import { WALLET_UPDATED_EVENT } from "@/components/wallet/wallet-balance-badge";
 import { TactileButton } from "@/components/shared/tactile-button";
 import { Button } from "@/components/ui/button";
@@ -94,7 +98,7 @@ const ProfileSetupWizardInner: React.FC<
   const [ratingSystem, setRatingSystem] = useState<RatingSystem>("CBTM");
   const [ratingPoints, setRatingPoints] = useState<string>("");
   const [bio, setBio] = useState("");
-  const [instagramUrl, setInstagramUrl] = useState("");
+  const [instagramHandle, setInstagramHandle] = useState("");
   const [country, setCountry] = useState("Brazil");
   const [stateRegion, setStateRegion] = useState("");
   const [city, setCity] = useState("");
@@ -198,7 +202,7 @@ const ProfileSetupWizardInner: React.FC<
       city: city.trim() || undefined,
       state: stateRegion.trim() || undefined,
       country: country.trim() || "Brazil",
-      instagramUrl: instagramUrl.trim() || undefined,
+      instagramUrl: buildInstagramUrlFromHandle(instagramHandle) ?? undefined,
       description: bio.trim() || undefined,
       preferredLocale: locale === "pt-BR" ? "pt-BR" : "en",
       visibility,
@@ -723,15 +727,23 @@ const ProfileSetupWizardInner: React.FC<
                       {t("instagramLabel")}
                     </label>
                     <div className="relative mt-2">
-                      <div className="left-0 absolute inset-y-0 flex items-center pl-3.5 text-muted-foreground pointer-events-none">
-                        <InstagramIcon className="w-4 h-4" />
+                      <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center gap-1.5 pl-3.5 text-muted-foreground">
+                        <InstagramIcon className="h-4 w-4" />
+                        <span className="font-medium">@</span>
                       </div>
                       <Input
-                        type="url"
-                        value={instagramUrl}
-                        onChange={(e) => setInstagramUrl(e.target.value)}
+                        type="text"
+                        autoCapitalize="none"
+                        autoCorrect="off"
+                        spellCheck={false}
+                        value={instagramHandle}
+                        onChange={(e) =>
+                          setInstagramHandle(
+                            normalizeInstagramHandleInput(e.target.value)
+                          )
+                        }
                         placeholder={t("instagramPlaceholder")}
-                        className="py-2 pr-4 pl-10"
+                        className="py-2 pl-14 pr-4"
                       />
                     </div>
                   </div>

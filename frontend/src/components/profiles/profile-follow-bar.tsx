@@ -27,6 +27,7 @@ type ProfileFollowBarProps = {
   initialIsFollowing?: boolean;
   isOwnProfile?: boolean;
   showFollowButton?: boolean;
+  className?: string;
 };
 
 export function ProfileFollowBar({
@@ -35,7 +36,8 @@ export function ProfileFollowBar({
   initialFollowingCount,
   initialIsFollowing = false,
   isOwnProfile,
-  showFollowButton = true
+  showFollowButton = true,
+  className
 }: ProfileFollowBarProps) {
   const t = useTranslations("profiles.follow");
   const router = useRouter();
@@ -294,7 +296,7 @@ export function ProfileFollowBar({
 
   return (
     <>
-      <div className="mt-3 flex flex-wrap items-center gap-3">
+      <div className={cn("mt-3 flex flex-wrap items-center gap-3", className)}>
         {!isOwn && showFollowButton ? (
           <Button
             type="button"

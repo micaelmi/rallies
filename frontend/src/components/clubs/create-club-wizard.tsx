@@ -16,6 +16,10 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { dispatchWalletUpdated } from "@/components/wallet/wallet-balance-badge";
 import { getApiBaseUrl } from "@/lib/api/config";
+import {
+  buildInstagramUrlFromHandle,
+  normalizeInstagramHandleInput
+} from "@/lib/instagram";
 import { cn } from "@/lib/utils";
 import { ClubImageUpload } from "./club-image-upload";
 import { TrainingTimesEditor } from "./training-times-editor";
@@ -57,7 +61,7 @@ export const CreateClubWizard: React.FC<CreateClubWizardProps> = ({
   const [description, setDescription] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
-  const [instagramUrl, setInstagramUrl] = useState("");
+  const [instagramHandle, setInstagramHandle] = useState("");
   const [otherContacts, setOtherContacts] = useState("");
   const [pricesDescription, setPricesDescription] = useState("");
   const [trainingTimes, setTrainingTimes] = useState<TrainingTimeEntry[]>([]);
@@ -143,7 +147,9 @@ export const CreateClubWizard: React.FC<CreateClubWizardProps> = ({
             : {}),
           email: email.trim(),
           ...(phone.trim() ? { phone: phone.trim() } : {}),
-          ...(instagramUrl.trim() ? { instagramUrl: instagramUrl.trim() } : {}),
+          ...(buildInstagramUrlFromHandle(instagramHandle)
+            ? { instagramUrl: buildInstagramUrlFromHandle(instagramHandle) }
+            : {}),
           ...(otherContacts.trim()
             ? { otherContacts: otherContacts.trim() }
             : {}),
@@ -395,12 +401,25 @@ export const CreateClubWizard: React.FC<CreateClubWizardProps> = ({
             </div>
             <div className="space-y-1.5">
               <label className="font-medium text-sm">{t("instagramLabel")}</label>
-              <Input
-                type="url"
-                value={instagramUrl}
-                onChange={(e) => setInstagramUrl(e.target.value)}
-                placeholder={t("instagramPlaceholder")}
-              />
+              <div className="relative">
+                <span className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-sm font-medium text-muted-foreground">
+                  @
+                </span>
+                <Input
+                  type="text"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  value={instagramHandle}
+                  onChange={(e) =>
+                    setInstagramHandle(
+                      normalizeInstagramHandleInput(e.target.value)
+                    )
+                  }
+                  placeholder={t("instagramPlaceholder")}
+                  className="pl-8"
+                />
+              </div>
             </div>
             <div className="space-y-1.5">
               <label className="font-medium text-sm">{t("otherContactsLabel")}</label>

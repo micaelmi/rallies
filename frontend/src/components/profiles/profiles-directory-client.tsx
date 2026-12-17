@@ -238,7 +238,7 @@ export function ProfilesDirectoryClient({
               <Card
                 key={player.username}
                 data-testid={`profile-card-${player.username}`}
-                className="group relative flex cursor-pointer flex-col justify-between gap-4 overflow-hidden border border-border border-t-2 border-t-amber-400/75 bg-card p-5 shadow-md transition-all hover:-translate-y-0.5 hover:border-amber-400/90"
+                className="group relative flex cursor-pointer flex-col justify-between gap-4 overflow-hidden border border-border border-t-2 border-t-amber-400/75 bg-card p-5 shadow-md transition-all hover:-translate-y-0.5 hover:border-amber-400/90 focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 focus-within:ring-offset-background"
               >
                 {/* Gold Corner Category Badge */}
                 {player.category ? (
@@ -348,14 +348,18 @@ export function ProfilesDirectoryClient({
 
                 <Link
                   href={`/profiles/${encodeURIComponent(player.username)}`}
-                  className={tactileButtonClasses(
-                    "blue",
-                    "sm",
-                    "w-full gap-1.5 after:absolute after:inset-0 after:z-0"
-                  )}
+                  className="block w-full focus-visible:outline-none after:content-[''] after:absolute after:inset-0 after:z-20 after:rounded-2xl"
                 >
-                  <span>{t("viewProfile")}</span>
-                  <ArrowRight className="h-3.5 w-3.5" />
+                  <span
+                    className={tactileButtonClasses(
+                      "blue",
+                      "sm",
+                      "w-full gap-1.5 group-hover:bg-blue-500"
+                    )}
+                  >
+                    <span>{t("viewProfile")}</span>
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </span>
                 </Link>
               </Card>
             );
