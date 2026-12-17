@@ -1,10 +1,17 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { AppError } from "../../shared/errors/app-error.js";
 import type { WalletService } from "./wallet.service.js";
-import type { WalletHistoryQuery } from "./wallet.types.js";
+import type {
+  TransferCreditsInput,
+  WalletHistoryQuery
+} from "./wallet.types.js";
 
 type WalletHistoryRequest = FastifyRequest<{
   Querystring: WalletHistoryQuery;
+}>;
+
+type WalletTransferRequest = FastifyRequest<{
+  Body: TransferCreditsInput;
 }>;
 
 const getAuthenticatedUserId = (request: FastifyRequest): string => {
@@ -39,6 +46,18 @@ export class WalletController {
     const result = await this.walletService.getHistory(
       getAuthenticatedUserId(request),
       request.query
+    );
+
+    return reply.status(200).send(result);
+  };
+
+  public transferCredits = async (
+    request: WalletTransferRequest,
+    reply: FastifyReply
+  ) => {
+    const result = await this.walletService.transferCredits(
+      getAuthenticatedUserId(request),
+      request.body
     );
 
     return reply.status(200).send(result);

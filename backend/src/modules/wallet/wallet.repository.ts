@@ -8,6 +8,7 @@ import { AppError } from "../../shared/errors/app-error.js";
 import {
   IdempotencyCollisionError,
   InsufficientBalanceError,
+  SelfTransferNotAllowedError,
   type LedgerEntryRecord,
   type RecordLedgerTransactionInput,
   type WalletAccount,
@@ -270,6 +271,149 @@ export class PrismaWalletRepository implements WalletRepository {
 
         return {
           ...result,
+          alreadyProcessed: false
+        };
+      });
+    } catch (error) {
+      if (error instanceof AppError) {
+        throw error;
+      }
+      return mapPrismaError(error);
+    }
+  }
+
+  public async applyTransfer(params: {
+    senderUserId: string;
+    recipientUserId: string;
+    amount: number;
+    idempotencyKey: string;
+    debitDescription?: string | undefined;
+    creditDescription?: string | undefined;
+  }): Promise<{
+    senderWallet: WalletAccount;
+    recipientWallet: WalletAccount;
+    debitEntry: LedgerEntryRecord;
+    creditEntry: LedgerEntryRecord;
+    alreadyProcessed: boolean;
+  }> {
+    if (params.senderUserId === params.recipientUserId) {
+      throw new SelfTransferNotAllowedError();
+    }
+
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        // Lock wallets in deterministic userId order so opposite-direction
+        // concurrent transfers cannot deadlock.
+        const [firstUserId, secondUserId] =
+          params.senderUserId < params.recipientUserId
+            ? [params.senderUserId, params.recipientUserId]
+            : [params.recipientUserId, params.senderUserId];
+
+        const firstWallet = await this.ensureAndLockWallet(tx, firstUserId);
+        const secondWallet = await this.ensureAndLockWallet(tx, secondUserId);
+
+        const senderWallet =
+          firstWallet.userId === params.senderUserId
+            ? firstWallet
+            : secondWallet;
+        const recipientWallet =
+          firstWallet.userId === params.recipientUserId
+            ? firstWallet
+            : secondWallet;
+
+        const existingDebit = await this.checkIdempotencyKey(
+          tx,
+          senderWallet.id,
+          params.idempotencyKey
+        );
+
+        if (existingDebit) {
+          if (
+            existingDebit.type !== "DEBIT" ||
+            existingDebit.referenceType !== "TRANSFER_OUT" ||
+            existingDebit.amount !== params.amount
+          ) {
+            throw new IdempotencyCollisionError({
+              idempotencyKey: params.idempotencyKey
+            });
+          }
+
+          const existingCredit = await tx.ledgerEntry.findFirst({
+            where: {
+              walletId: recipientWallet.id,
+              type: PrismaLedgerEntryType.CREDIT,
+              referenceType: "TRANSFER_IN",
+              referenceId: params.idempotencyKey
+            },
+            select: ledgerEntrySelect
+          });
+
+          if (!existingCredit || existingCredit.amount !== params.amount) {
+            throw new IdempotencyCollisionError({
+              idempotencyKey: params.idempotencyKey
+            });
+          }
+
+          const [projectedSenderBalance, projectedRecipientBalance] =
+            await Promise.all([
+              this.computeProjectedBalance(tx, senderWallet.id),
+              this.computeProjectedBalance(tx, recipientWallet.id)
+            ]);
+
+          return {
+            senderWallet: {
+              ...senderWallet,
+              currentBalance: projectedSenderBalance
+            },
+            recipientWallet: {
+              ...recipientWallet,
+              currentBalance: projectedRecipientBalance
+            },
+            debitEntry: existingDebit,
+            creditEntry: toLedgerEntry(existingCredit),
+            alreadyProcessed: true
+          };
+        }
+
+        const senderBalance = await this.computeProjectedBalance(
+          tx,
+          senderWallet.id
+        );
+
+        if (senderBalance < params.amount) {
+          throw new InsufficientBalanceError(senderBalance, params.amount);
+        }
+
+        const recipientBalance = await this.computeProjectedBalance(
+          tx,
+          recipientWallet.id
+        );
+
+        const debitResult = await this.recordTransaction(tx, {
+          walletId: senderWallet.id,
+          type: "DEBIT",
+          amount: params.amount,
+          referenceType: "TRANSFER_OUT",
+          referenceId: params.idempotencyKey,
+          description: params.debitDescription ?? null,
+          nextBalance: senderBalance - params.amount
+        });
+
+        const creditResult = await this.recordTransaction(tx, {
+          walletId: recipientWallet.id,
+          type: "CREDIT",
+          amount: params.amount,
+          referenceType: "TRANSFER_IN",
+          referenceId: params.idempotencyKey,
+          description: params.creditDescription ?? null,
+          nextBalance: recipientBalance + params.amount
+        });
+
+        return {
+          senderWallet: debitResult.wallet,
+          recipientWallet: creditResult.wallet,
+          debitEntry: debitResult.entry,
+          creditEntry: creditResult.entry,
           alreadyProcessed: false
         };
       });

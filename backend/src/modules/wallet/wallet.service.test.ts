@@ -6,10 +6,13 @@ import { WalletService } from "./wallet.service.js";
 import {
   IdempotencyCollisionError,
   InsufficientBalanceError,
+  RecipientNotFoundError,
+  SelfTransferNotAllowedError,
   type LedgerEntryRecord,
   type LedgerEntryType,
   type WalletAccount,
-  type WalletRepository
+  type WalletRepository,
+  type WalletUserResolver
 } from "./wallet.types.js";
 
 const now = new Date("2026-11-26T17:00:00.000Z");
@@ -46,7 +49,8 @@ const createMockWalletRepository = (): {
   findLedgerEntryByIdempotencyKey: vi.fn(),
   listLedgerHistory: vi.fn(),
   applyCredit: vi.fn(),
-  applyDebit: vi.fn()
+  applyDebit: vi.fn(),
+  applyTransfer: vi.fn()
 });
 
 describe("WalletService", () => {
@@ -182,6 +186,115 @@ describe("WalletService", () => {
     expect(repo.listLedgerHistory).toHaveBeenCalledWith("wallet_1", {
       limit: 20
     });
+  });
+
+  it("transfers credits to a resolved recipient username and strips leading @", async () => {
+    const repo = createMockWalletRepository();
+    const resolver: WalletUserResolver = {
+      resolveProfileIdentityByUsername: vi.fn(async (username) =>
+        username === "bruna_tt"
+          ? { userId: "user_2", username: "bruna_tt", fullName: "Bruna Takahashi" }
+          : null
+      ),
+      resolveProfileIdentityByUserId: vi.fn(async () => ({
+        userId: "user_1",
+        username: "hugo_tt",
+        fullName: "Hugo Calderano"
+      }))
+    };
+
+    repo.applyTransfer.mockResolvedValue({
+      senderWallet: makeWallet({ userId: "user_1", currentBalance: 60 }),
+      recipientWallet: makeWallet({
+        id: "wallet_2",
+        userId: "user_2",
+        currentBalance: 40
+      }),
+      debitEntry: makeEntry({
+        type: "DEBIT",
+        amount: 40,
+        referenceType: "TRANSFER_OUT",
+        referenceId: validKey,
+        description: "@bruna_tt"
+      }),
+      creditEntry: makeEntry({
+        id: "entry_2",
+        walletId: "wallet_2",
+        type: "CREDIT",
+        amount: 40,
+        referenceType: "TRANSFER_IN",
+        referenceId: validKey,
+        description: "@hugo_tt"
+      }),
+      alreadyProcessed: false
+    });
+
+    const service = new WalletService(repo, resolver);
+    const result = await service.transferCredits("user_1", {
+      recipientUsername: " @bruna_tt ",
+      amount: 40,
+      idempotencyKey: validKey
+    });
+
+    expect(result).toMatchObject({
+      wallet: { userId: "user_1", balance: 60, currency: "COINS" },
+      recipient: { username: "bruna_tt", fullName: "Bruna Takahashi" },
+      alreadyProcessed: false
+    });
+    expect(repo.applyTransfer).toHaveBeenCalledWith({
+      senderUserId: "user_1",
+      recipientUserId: "user_2",
+      amount: 40,
+      idempotencyKey: validKey,
+      debitDescription: "@bruna_tt",
+      creditDescription: "@hugo_tt"
+    });
+  });
+
+  it("rejects transfer when recipient is missing, self-transfer, or input is invalid", async () => {
+    const repo = createMockWalletRepository();
+    const resolver: WalletUserResolver = {
+      resolveProfileIdentityByUsername: vi.fn(async (username) =>
+        username === "hugo_tt"
+          ? { userId: "user_1", username: "hugo_tt", fullName: "Hugo" }
+          : null
+      )
+    };
+    const service = new WalletService(repo, resolver);
+
+    await expect(
+      service.transferCredits("user_1", {
+        recipientUsername: "ghost_player",
+        amount: 10,
+        idempotencyKey: validKey
+      })
+    ).rejects.toBeInstanceOf(RecipientNotFoundError);
+
+    await expect(
+      service.transferCredits("user_1", {
+        recipientUsername: "@hugo_tt",
+        amount: 10,
+        idempotencyKey: validKey
+      })
+    ).rejects.toBeInstanceOf(SelfTransferNotAllowedError);
+
+    await expect(
+      service.transferCredits("user_1", {
+        recipientUsername: "hugo_tt",
+        amount: 0,
+        idempotencyKey: validKey
+      })
+    ).rejects.toMatchObject({ code: "INVALID_CREDIT_AMOUNT", statusCode: 400 });
+
+    await expect(
+      service.transferCredits("user_1", {
+        recipientUsername: "hugo_tt",
+        amount: 10,
+        idempotencyKey: "not-a-uuid"
+      })
+    ).rejects.toMatchObject({ code: "INVALID_IDEMPOTENCY_KEY", statusCode: 400 });
+
+    expect(repo.applyTransfer).not.toHaveBeenCalled();
   });
 });
 
@@ -493,5 +606,87 @@ describe("WalletService financial math and concurrency", () => {
     const finalBalance = await service.getBalance("user_1");
     expect(finalBalance.balance).toBe(30);
     expect(db.getEntries().filter((entry) => entry.type === "DEBIT")).toHaveLength(1);
+  });
+
+  it("allows exactly 1 of 5 simultaneous 20-coin transfers from a 30-coin balance and prevents deadlocks on bidirectional transfers", async () => {
+    const db = createLockingWalletPrisma();
+    const resolver: WalletUserResolver = {
+      resolveProfileIdentityByUsername: async (username) => {
+        if (username === "user_1") {
+          return { userId: "user_1", username: "user_1", fullName: "User 1" };
+        }
+        if (username === "user_2") {
+          return { userId: "user_2", username: "user_2", fullName: "User 2" };
+        }
+        return null;
+      },
+      resolveProfileIdentityByUserId: async (userId) => ({
+        userId,
+        username: userId,
+        fullName: userId
+      })
+    };
+    const service = new WalletService(
+      new PrismaWalletRepository(db.prisma),
+      resolver
+    );
+
+    await service.grantCredits("user_1", 30, "STRIPE_PURCHASE", "cs_xfer_1");
+
+    const keys = [
+      "550e8400-e29b-41d4-a716-446655440301",
+      "550e8400-e29b-41d4-a716-446655440302",
+      "550e8400-e29b-41d4-a716-446655440303",
+      "550e8400-e29b-41d4-a716-446655440304",
+      "550e8400-e29b-41d4-a716-446655440305"
+    ];
+
+    const outcomes = await Promise.allSettled(
+      keys.map((idempotencyKey) =>
+        service.transferCredits("user_1", {
+          recipientUsername: "user_2",
+          amount: 20,
+          idempotencyKey
+        })
+      )
+    );
+
+    const fulfilled = outcomes.filter((o) => o.status === "fulfilled");
+    const rejected = outcomes.filter(
+      (o): o is PromiseRejectedResult => o.status === "rejected"
+    );
+
+    expect(fulfilled).toHaveLength(1);
+    expect(rejected).toHaveLength(4);
+    for (const failure of rejected) {
+      expect(failure.reason).toBeInstanceOf(InsufficientBalanceError);
+    }
+
+    await expect(service.getBalance("user_1")).resolves.toMatchObject({
+      balance: 10
+    });
+    await expect(service.getBalance("user_2")).resolves.toMatchObject({
+      balance: 20
+    });
+
+    // Bidirectional simultaneous transfers complete cleanly and conserve 30 total coins
+    await Promise.all([
+      service.transferCredits("user_1", {
+        recipientUsername: "user_2",
+        amount: 5,
+        idempotencyKey: "550e8400-e29b-41d4-a716-446655440306"
+      }),
+      service.transferCredits("user_2", {
+        recipientUsername: "user_1",
+        amount: 8,
+        idempotencyKey: "550e8400-e29b-41d4-a716-446655440307"
+      })
+    ]);
+
+    const b1 = await service.getBalance("user_1");
+    const b2 = await service.getBalance("user_2");
+    expect(b1.balance).toBe(13);
+    expect(b2.balance).toBe(17);
+    expect(b1.balance + b2.balance).toBe(30);
   });
 });

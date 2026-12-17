@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   ConsumeCreditsRequestSchema,
   LedgerEntrySchema,
+  TransferCreditsRequestSchema,
   WalletBalanceResponseSchema,
   WalletHistoryQuerySchema
 } from "./wallet.schemas.js";
@@ -113,6 +114,71 @@ describe("wallet.schemas", () => {
         cursor: "entry_10"
       });
       expect(custom.success).toBe(true);
+    });
+  });
+
+  describe("TransferCreditsRequestSchema", () => {
+    it("accepts valid username (with or without @), positive integer amount, and UUIDv4 idempotencyKey", () => {
+      expect(
+        TransferCreditsRequestSchema.safeParse({
+          recipientUsername: "hugo_tt",
+          amount: 50,
+          idempotencyKey: validUuidV4
+        }).success
+      ).toBe(true);
+
+      expect(
+        TransferCreditsRequestSchema.safeParse({
+          recipientUsername: " @bruna_tt ",
+          amount: 1,
+          idempotencyKey: validUuidV4
+        }).success
+      ).toBe(true);
+    });
+
+    it("rejects invalid usernames, non-positive/float amounts, bad keys, and extra fields", () => {
+      expect(
+        TransferCreditsRequestSchema.safeParse({
+          recipientUsername: "ab",
+          amount: 10,
+          idempotencyKey: validUuidV4
+        }).success
+      ).toBe(false);
+
+      expect(
+        TransferCreditsRequestSchema.safeParse({
+          recipientUsername: "bad-user!",
+          amount: 10,
+          idempotencyKey: validUuidV4
+        }).success
+      ).toBe(false);
+
+      for (const badAmount of [0, -5, 10.5, 1_000_001]) {
+        expect(
+          TransferCreditsRequestSchema.safeParse({
+            recipientUsername: "hugo_tt",
+            amount: badAmount,
+            idempotencyKey: validUuidV4
+          }).success
+        ).toBe(false);
+      }
+
+      expect(
+        TransferCreditsRequestSchema.safeParse({
+          recipientUsername: "hugo_tt",
+          amount: 10,
+          idempotencyKey: "not-a-uuid"
+        }).success
+      ).toBe(false);
+
+      expect(
+        TransferCreditsRequestSchema.safeParse({
+          recipientUsername: "hugo_tt",
+          amount: 10,
+          idempotencyKey: validUuidV4,
+          extraField: true
+        }).success
+      ).toBe(false);
     });
   });
 });

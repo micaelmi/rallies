@@ -19,6 +19,12 @@ type StoredUser = {
   email: string;
 };
 
+type StoredProfile = {
+  userId: string;
+  username: string;
+  fullName: string | null;
+};
+
 type StoredWallet = {
   id: string;
   userId: string;
@@ -49,10 +55,44 @@ const testEnv: AppEnv = {
 
 const createInMemoryPrisma = () => {
   const users = new Map<string, StoredUser>();
+  const profiles = new Map<string, StoredProfile>();
   const wallets = new Map<string, StoredWallet>();
   const entries: StoredLedgerEntry[] = [];
 
-  const prismaMock = {
+  const buildProfilePayload = (profile: StoredProfile) => ({
+    userId: profile.userId,
+    username: profile.username,
+    avatarUrl: null,
+    city: null,
+    state: null,
+    country: "Brazil",
+    instagramUrl: null,
+    description: null,
+    preferredLocale: "en",
+    status: "ACTIVE",
+    visibility: "PUBLIC",
+    gripStyle: null,
+    dominantHand: null,
+    playStyle: null,
+    category: null,
+    hasNoRating: false,
+    autoImportTournamentResults: true,
+    showClubsOnProfile: true,
+    ratings: [],
+    bestResults: [],
+    completionRewardGrantedAt: null,
+    createdAt: new Date("2026-11-26T00:00:00.000Z"),
+    updatedAt: new Date("2026-11-26T00:00:00.000Z"),
+    user: {
+      fullName: profile.fullName,
+      firstName: null,
+      lastName: null,
+      avatarUrl: null,
+      _count: { followers: 0, following: 0 }
+    }
+  });
+
+  const makeClient = () => ({
     user: {
       findUnique: async ({
         where
@@ -65,6 +105,23 @@ const createInMemoryPrisma = () => {
             (where.clerkUserId && user.clerkUserId === where.clerkUserId)
           ) {
             return { ...user, profile: null };
+          }
+        }
+        return null;
+      }
+    },
+    profile: {
+      findUnique: async ({
+        where
+      }: {
+        where: { username?: string; userId?: string };
+      }) => {
+        for (const profile of profiles.values()) {
+          if (
+            (where.username && profile.username === where.username) ||
+            (where.userId && profile.userId === where.userId)
+          ) {
+            return buildProfilePayload(profile);
           }
         }
         return null;
@@ -92,9 +149,62 @@ const createInMemoryPrisma = () => {
         };
         wallets.set(where.userId, created);
         return created;
+      },
+      findUnique: async ({ where }: { where: { userId: string } }) =>
+        wallets.get(where.userId) ?? null,
+      update: async ({
+        where,
+        data
+      }: {
+        where: { id: string };
+        data: { currentBalance: number };
+      }) => {
+        for (const wallet of wallets.values()) {
+          if (wallet.id === where.id) {
+            wallet.currentBalance = data.currentBalance;
+            wallet.updatedAt = new Date();
+            return wallet;
+          }
+        }
+        throw new Error("Wallet not found");
       }
     },
     ledgerEntry: {
+      findFirst: async ({
+        where
+      }: {
+        where: {
+          walletId: string;
+          type?: LedgerEntryType;
+          referenceType?: string;
+          referenceId?: string;
+        };
+      }) => {
+        return (
+          entries.find(
+            (e) =>
+              e.walletId === where.walletId &&
+              (where.type === undefined || e.type === where.type) &&
+              (where.referenceType === undefined ||
+                e.referenceType === where.referenceType) &&
+              (where.referenceId === undefined ||
+                e.referenceId === where.referenceId)
+          ) ?? null
+        );
+      },
+      create: async ({
+        data
+      }: {
+        data: Omit<StoredLedgerEntry, "id" | "createdAt">;
+      }) => {
+        const created: StoredLedgerEntry = {
+          id: `entry_${entries.length + 1}`,
+          ...data,
+          createdAt: new Date(Date.now() + entries.length)
+        };
+        entries.push(created);
+        return created;
+      },
       groupBy: async ({ where }: { where: { walletId: string } }) => {
         const totals = new Map<LedgerEntryType, number>();
         for (const entry of entries) {
@@ -129,12 +239,22 @@ const createInMemoryPrisma = () => {
         }
         return ordered.slice(startIndex, startIndex + take);
       }
-    }
+    },
+    $queryRaw: async () => [{ id: "locked" }]
+  });
+
+  const client = makeClient();
+  const prismaMock = {
+    ...client,
+    $transaction: async <T>(fn: (tx: typeof client) => Promise<T>): Promise<T> =>
+      fn(client)
   };
 
   return {
     prisma: prismaMock as unknown as PrismaClient,
     seedUser: (user: StoredUser) => users.set(user.id, user),
+    seedProfile: (profile: StoredProfile) =>
+      profiles.set(profile.userId, profile),
     seedWallet: (wallet: StoredWallet) => wallets.set(wallet.userId, wallet),
     seedEntry: (entry: StoredLedgerEntry) => entries.push(entry)
   };
@@ -148,6 +268,8 @@ describe("Wallet routes integration", () => {
     db = createInMemoryPrisma();
     db.seedUser({ id: "user_1", clerkUserId: "clerk_1", email: "hugo@example.com" });
     db.seedUser({ id: "user_2", clerkUserId: "clerk_2", email: "bruna@example.com" });
+    db.seedProfile({ userId: "user_1", username: "hugo_tt", fullName: "Hugo Calderano" });
+    db.seedProfile({ userId: "user_2", username: "bruna_tt", fullName: "Bruna Takahashi" });
 
     app = Fastify({ logger: false }).withTypeProvider<ZodTypeProvider>();
     app.setValidatorCompiler(validatorCompiler);
@@ -305,6 +427,168 @@ describe("Wallet routes integration", () => {
 
       expect(res.statusCode).toBe(400);
       expect(res.json().error.code).toBe("VALIDATION_ERROR");
+    });
+  });
+
+  describe("POST /api/v1/wallet/transfer", () => {
+    const idempotencyKey = "550e8400-e29b-41d4-a716-446655440900";
+
+    it("rejects unauthenticated requests with 401", async () => {
+      const res = await app.inject({
+        method: "POST",
+        url: "/api/v1/wallet/transfer",
+        payload: {
+          recipientUsername: "bruna_tt",
+          amount: 20,
+          idempotencyKey
+        }
+      });
+
+      expect(res.statusCode).toBe(401);
+      expect(res.json().error.code).toBe("AUTHENTICATION_REQUIRED");
+    });
+
+    it("transfers coins atomically, updates both balances and history, and supports idempotent replay", async () => {
+      db.seedWallet({
+        id: "wallet_1",
+        userId: "user_1",
+        currentBalance: 100,
+        createdAt: new Date(),
+        updatedAt: new Date()
+      });
+      db.seedEntry({
+        id: "entry_seed",
+        walletId: "wallet_1",
+        type: "CREDIT",
+        amount: 100,
+        referenceType: "STRIPE_PURCHASE",
+        referenceId: "cs_seed",
+        description: null,
+        createdAt: new Date("2026-11-26T09:00:00.000Z")
+      });
+
+      const transferRes = await app.inject({
+        method: "POST",
+        url: "/api/v1/wallet/transfer",
+        headers: { authorization: "Bearer token_user_1" },
+        payload: {
+          recipientUsername: "@bruna_tt",
+          amount: 40,
+          idempotencyKey
+        }
+      });
+
+      expect(transferRes.statusCode).toBe(200);
+      expect(transferRes.json()).toMatchObject({
+        wallet: { userId: "user_1", balance: 60, currency: "COINS" },
+        entry: {
+          type: "DEBIT",
+          amount: 40,
+          referenceType: "TRANSFER_OUT",
+          description: "@bruna_tt"
+        },
+        recipient: { username: "bruna_tt", fullName: "Bruna Takahashi" },
+        alreadyProcessed: false
+      });
+
+      // Replay with same idempotencyKey returns alreadyProcessed: true without debiting again
+      const replayRes = await app.inject({
+        method: "POST",
+        url: "/api/v1/wallet/transfer",
+        headers: { authorization: "Bearer token_user_1" },
+        payload: {
+          recipientUsername: "bruna_tt",
+          amount: 40,
+          idempotencyKey
+        }
+      });
+
+      expect(replayRes.statusCode).toBe(200);
+      expect(replayRes.json()).toMatchObject({
+        wallet: { balance: 60 },
+        alreadyProcessed: true
+      });
+
+      // Verify recipient balance and history
+      const user2Balance = await app.inject({
+        method: "GET",
+        url: "/api/v1/wallet/balance",
+        headers: { authorization: "Bearer token_user_2" }
+      });
+      expect(user2Balance.statusCode).toBe(200);
+      expect(user2Balance.json().balance).toBe(40);
+
+      const user2History = await app.inject({
+        method: "GET",
+        url: "/api/v1/wallet/history",
+        headers: { authorization: "Bearer token_user_2" }
+      });
+      expect(user2History.statusCode).toBe(200);
+      expect(user2History.json().items[0]).toMatchObject({
+        type: "CREDIT",
+        amount: 40,
+        referenceType: "TRANSFER_IN",
+        description: "@hugo_tt"
+      });
+    });
+
+    it("returns 404 for unknown recipient, 400 for self-transfer, and 409 for insufficient balance", async () => {
+      db.seedWallet({
+        id: "wallet_1",
+        userId: "user_1",
+        currentBalance: 15,
+        createdAt: new Date(),
+        updatedAt: new Date()
+      });
+      db.seedEntry({
+        id: "entry_seed",
+        walletId: "wallet_1",
+        type: "CREDIT",
+        amount: 15,
+        referenceType: "STRIPE_PURCHASE",
+        referenceId: "cs_seed",
+        description: null,
+        createdAt: new Date()
+      });
+
+      const missingRes = await app.inject({
+        method: "POST",
+        url: "/api/v1/wallet/transfer",
+        headers: { authorization: "Bearer token_user_1" },
+        payload: {
+          recipientUsername: "unknown_player",
+          amount: 10,
+          idempotencyKey: "550e8400-e29b-41d4-a716-446655440901"
+        }
+      });
+      expect(missingRes.statusCode).toBe(404);
+      expect(missingRes.json().error.code).toBe("TRANSFER_RECIPIENT_NOT_FOUND");
+
+      const selfRes = await app.inject({
+        method: "POST",
+        url: "/api/v1/wallet/transfer",
+        headers: { authorization: "Bearer token_user_1" },
+        payload: {
+          recipientUsername: "hugo_tt",
+          amount: 10,
+          idempotencyKey: "550e8400-e29b-41d4-a716-446655440902"
+        }
+      });
+      expect(selfRes.statusCode).toBe(400);
+      expect(selfRes.json().error.code).toBe("SELF_TRANSFER_NOT_ALLOWED");
+
+      const lowBalanceRes = await app.inject({
+        method: "POST",
+        url: "/api/v1/wallet/transfer",
+        headers: { authorization: "Bearer token_user_1" },
+        payload: {
+          recipientUsername: "bruna_tt",
+          amount: 50,
+          idempotencyKey: "550e8400-e29b-41d4-a716-446655440903"
+        }
+      });
+      expect(lowBalanceRes.statusCode).toBe(409);
+      expect(lowBalanceRes.json().error.code).toBe("INSUFFICIENT_BALANCE");
     });
   });
 });

@@ -519,7 +519,12 @@ export class ProfilesService {
       return null;
     }
 
-    const profile = await this.profilesRepository.findProfileByUsername(clean);
+    let profile = await this.profilesRepository.findProfileByUsername(clean);
+    if (!profile && clean.toLowerCase() !== clean) {
+      profile = await this.profilesRepository.findProfileByUsername(
+        clean.toLowerCase()
+      );
+    }
     if (!profile) {
       return null;
     }
@@ -530,6 +535,23 @@ export class ProfilesService {
       fullName: profile.fullName,
       avatarUrl: profile.avatarUrl,
       autoImportTournamentResults: profile.autoImportTournamentResults ?? true
+    };
+  }
+
+  public async resolveProfileIdentityByUserId(userId: string): Promise<{
+    userId: string;
+    username: string;
+    fullName: string | null;
+  } | null> {
+    const profile = await this.profilesRepository.findOwnProfileByUserId(userId);
+    if (!profile) {
+      return null;
+    }
+
+    return {
+      userId: profile.userId,
+      username: profile.username,
+      fullName: profile.fullName
     };
   }
 

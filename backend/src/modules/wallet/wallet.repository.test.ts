@@ -2,7 +2,10 @@ import type { PrismaClient } from "@prisma/client";
 import { describe, expect, it, vi } from "vitest";
 import { AppError } from "../../shared/errors/app-error.js";
 import { PrismaWalletRepository } from "./wallet.repository.js";
-import type { LedgerEntryType } from "./wallet.types.js";
+import {
+  SelfTransferNotAllowedError,
+  type LedgerEntryType
+} from "./wallet.types.js";
 
 type StoredWallet = {
   id: string;
@@ -301,5 +304,102 @@ describe("PrismaWalletRepository", () => {
     });
     expect(page2.items).toHaveLength(1);
     expect(page2.nextCursor).toBeNull();
+  });
+
+  it("transfers coins atomically with deterministic row locks, idempotency, and collision/balance guards", async () => {
+    const db = createInMemoryWalletPrisma();
+    const repo = new PrismaWalletRepository(db.prisma);
+    const key = "550e8400-e29b-41d4-a716-446655440010";
+
+    await repo.applyCredit({
+      userId: "user_1",
+      amount: 100,
+      reason: "STRIPE_PURCHASE",
+      referenceId: "cs_transfer_seed"
+    });
+
+    const transfer = await repo.applyTransfer({
+      senderUserId: "user_1",
+      recipientUserId: "user_2",
+      amount: 40,
+      idempotencyKey: key,
+      debitDescription: "@bruna",
+      creditDescription: "@hugo"
+    });
+
+    expect(transfer.alreadyProcessed).toBe(false);
+    expect(transfer.senderWallet.currentBalance).toBe(60);
+    expect(transfer.recipientWallet.currentBalance).toBe(40);
+    expect(transfer.debitEntry).toMatchObject({
+      type: "DEBIT",
+      amount: 40,
+      referenceType: "TRANSFER_OUT",
+      referenceId: key,
+      description: "@bruna"
+    });
+    expect(transfer.creditEntry).toMatchObject({
+      type: "CREDIT",
+      amount: 40,
+      referenceType: "TRANSFER_IN",
+      referenceId: key,
+      description: "@hugo"
+    });
+
+    // Idempotent replay does not double-transfer
+    const replay = await repo.applyTransfer({
+      senderUserId: "user_1",
+      recipientUserId: "user_2",
+      amount: 40,
+      idempotencyKey: key
+    });
+    expect(replay.alreadyProcessed).toBe(true);
+    expect(replay.senderWallet.currentBalance).toBe(60);
+    expect(replay.recipientWallet.currentBalance).toBe(40);
+
+    // Collision on different amount or recipient
+    await expect(
+      repo.applyTransfer({
+        senderUserId: "user_1",
+        recipientUserId: "user_2",
+        amount: 25,
+        idempotencyKey: key
+      })
+    ).rejects.toMatchObject({ code: "IDEMPOTENCY_COLLISION", statusCode: 409 });
+
+    await expect(
+      repo.applyTransfer({
+        senderUserId: "user_1",
+        recipientUserId: "user_3",
+        amount: 40,
+        idempotencyKey: key
+      })
+    ).rejects.toMatchObject({ code: "IDEMPOTENCY_COLLISION", statusCode: 409 });
+
+    // Insufficient balance leaves both wallets untouched
+    await expect(
+      repo.applyTransfer({
+        senderUserId: "user_1",
+        recipientUserId: "user_2",
+        amount: 70,
+        idempotencyKey: "550e8400-e29b-41d4-a716-446655440011"
+      })
+    ).rejects.toMatchObject({ code: "INSUFFICIENT_BALANCE", statusCode: 409 });
+
+    await expect(repo.findWalletByUserId("user_1")).resolves.toMatchObject({
+      currentBalance: 60
+    });
+    await expect(repo.findWalletByUserId("user_2")).resolves.toMatchObject({
+      currentBalance: 40
+    });
+
+    // Self-transfer guard
+    await expect(
+      repo.applyTransfer({
+        senderUserId: "user_1",
+        recipientUserId: "user_1",
+        amount: 10,
+        idempotencyKey: "550e8400-e29b-41d4-a716-446655440012"
+      })
+    ).rejects.toBeInstanceOf(SelfTransferNotAllowedError);
   });
 });

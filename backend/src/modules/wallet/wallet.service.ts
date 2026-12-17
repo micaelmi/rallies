@@ -1,13 +1,18 @@
 import { z } from "zod";
 import { AppError } from "../../shared/errors/app-error.js";
 import {
+  RecipientNotFoundError,
+  SelfTransferNotAllowedError,
   WALLET_CURRENCY,
   type LedgerEntryRecord,
+  type TransferCreditsInput,
+  type TransferCreditsResponse,
   type WalletAccount,
   type WalletBalanceResponse,
   type WalletHistoryQuery,
   type WalletHistoryResponse,
-  type WalletRepository
+  type WalletRepository,
+  type WalletUserResolver
 } from "./wallet.types.js";
 
 const uuidV4Schema = z.uuid({ version: "v4" });
@@ -43,7 +48,10 @@ export type WalletMutationResult = {
 };
 
 export class WalletService {
-  public constructor(private readonly walletRepository: WalletRepository) {}
+  public constructor(
+    private readonly walletRepository: WalletRepository,
+    private readonly userResolver?: WalletUserResolver
+  ) {}
 
   public async getBalance(userId: string): Promise<WalletBalanceResponse> {
     const wallet = await this.walletRepository.getOrCreateWallet(userId);
@@ -124,6 +132,77 @@ export class WalletService {
         result.wallet.currentBalance
       ),
       entry: result.entry,
+      alreadyProcessed: result.alreadyProcessed
+    };
+  }
+
+  public async transferCredits(
+    senderUserId: string,
+    input: TransferCreditsInput
+  ): Promise<TransferCreditsResponse> {
+    assertPositiveIntegerAmount(input.amount);
+    const parsedKey = uuidV4Schema.safeParse(input.idempotencyKey);
+
+    if (!parsedKey.success) {
+      throw new AppError({
+        code: "INVALID_IDEMPOTENCY_KEY",
+        messageKey: "errors.wallet.invalid_idempotency_key",
+        statusCode: 400
+      });
+    }
+
+    const cleanUsername = normalizeNonEmpty(
+      input.recipientUsername,
+      "recipientUsername"
+    ).replace(/^@+/, "");
+
+    if (!cleanUsername) {
+      throw new RecipientNotFoundError(input.recipientUsername);
+    }
+
+    if (!this.userResolver) {
+      throw new AppError({
+        code: "INTERNAL_SERVER_ERROR",
+        messageKey: "errors.common.internal_server_error",
+        statusCode: 500
+      });
+    }
+
+    const recipient =
+      await this.userResolver.resolveProfileIdentityByUsername(cleanUsername);
+
+    if (!recipient) {
+      throw new RecipientNotFoundError(cleanUsername);
+    }
+
+    if (recipient.userId === senderUserId) {
+      throw new SelfTransferNotAllowedError();
+    }
+
+    const senderIdentity =
+      await this.userResolver.resolveProfileIdentityByUserId?.(senderUserId);
+
+    const result = await this.walletRepository.applyTransfer({
+      senderUserId,
+      recipientUserId: recipient.userId,
+      amount: input.amount,
+      idempotencyKey: parsedKey.data,
+      debitDescription: `@${recipient.username}`,
+      creditDescription: senderIdentity
+        ? `@${senderIdentity.username}`
+        : undefined
+    });
+
+    return {
+      wallet: this.toBalanceResponse(
+        result.senderWallet,
+        result.senderWallet.currentBalance
+      ),
+      entry: result.debitEntry,
+      recipient: {
+        username: recipient.username,
+        fullName: recipient.fullName
+      },
       alreadyProcessed: result.alreadyProcessed
     };
   }

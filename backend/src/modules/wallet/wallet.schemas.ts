@@ -46,6 +46,27 @@ export const WalletHistoryResponseSchema = z.object({
   nextCursor: z.string().nullable()
 });
 
+export const TransferCreditsRequestSchema = z
+  .object({
+    recipientUsername: z
+      .string()
+      .trim()
+      .regex(/^@?[a-zA-Z0-9_]{3,30}$/),
+    amount: z.number().int().positive().max(1_000_000),
+    idempotencyKey: z.uuid({ version: "v4" })
+  })
+  .strict();
+
+export const TransferCreditsResponseSchema = z.object({
+  wallet: WalletBalanceResponseSchema,
+  entry: LedgerEntrySchema,
+  recipient: z.object({
+    username: z.string(),
+    fullName: z.string().nullable()
+  }),
+  alreadyProcessed: z.boolean()
+});
+
 const protectedWalletRouteBaseSchema = {
   tags: ["wallet"],
   headers: walletAuthenticatedHeadersSchema,
@@ -74,6 +95,22 @@ export const getWalletHistoryRouteSchema = {
     200: WalletHistoryResponseSchema,
     400: errorResponseSchema,
     401: errorResponseSchema,
+    500: errorResponseSchema
+  }
+};
+
+export const transferCreditsRouteSchema = {
+  ...protectedWalletRouteBaseSchema,
+  summary: "Transfer coins from the authenticated user to another player",
+  description:
+    "Atomically debits the sender wallet (TRANSFER_OUT) and credits the recipient wallet (TRANSFER_IN) with idempotency protection.",
+  body: TransferCreditsRequestSchema,
+  response: {
+    200: TransferCreditsResponseSchema,
+    400: errorResponseSchema,
+    401: errorResponseSchema,
+    404: errorResponseSchema,
+    409: errorResponseSchema,
     500: errorResponseSchema
   }
 };
