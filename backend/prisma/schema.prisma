@@ -145,6 +145,19 @@ enum LedgerEntryType {
   DEBIT
 }
 
+enum BillingPaymentKind {
+  ONE_TIME
+  SUBSCRIPTION
+}
+
+enum BillingPaymentStatus {
+  PENDING
+  PAID
+  REFUND_REQUESTED
+  REFUNDED
+  FAILED
+}
+
 enum AnnouncementStatus {
   PUBLISHED
   ARCHIVED
@@ -282,6 +295,8 @@ model User {
   scoreboardSessions     ScoreboardSession[]
   matchParticipants      MatchParticipant[]
   wallet                 Wallet?
+  billingAccount         BillingAccount?
+  billingPayments        BillingPayment[]
   createdSupportTickets  SupportTicket[]     @relation("SupportTicketCreatedBy")
   answeredSupportTickets SupportTicket[]     @relation("SupportTicketAnsweredBy")
   adminAuditLogs         AdminAuditLog[]     @relation("AdminAuditActor")
@@ -682,6 +697,46 @@ model LedgerEntry {
   wallet Wallet @relation(fields: [walletId], references: [id], onDelete: Cascade)
 
   @@index([walletId, createdAt])
+}
+
+model BillingAccount {
+  id                   String    @id @default(cuid()) @db.VarChar(191)
+  userId               String    @unique @db.VarChar(191)
+  stripeCustomerId     String?   @unique @db.VarChar(191)
+  stripeSubscriptionId String?   @unique @db.VarChar(191)
+  subscriptionStatus   String?   @db.VarChar(40)
+  subscriptionPriceId  String?   @db.VarChar(191)
+  currentPeriodEnd     DateTime? @db.Timestamp(3)
+  cancelAtPeriodEnd    Boolean   @default(false)
+  createdAt            DateTime  @default(now()) @db.Timestamp(3)
+  updatedAt            DateTime  @updatedAt @db.Timestamp(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model BillingPayment {
+  id                      String               @id @default(cuid()) @db.VarChar(191)
+  userId                  String               @db.VarChar(191)
+  kind                    BillingPaymentKind
+  status                  BillingPaymentStatus @default(PENDING)
+  packageId               String?              @db.VarChar(80)
+  coinsAmount             Int                  @default(0)
+  amountCents             Int
+  currency                String               @db.VarChar(10)
+  stripeCheckoutSessionId String?              @unique @db.VarChar(191)
+  stripePaymentIntentId   String?              @unique @db.VarChar(191)
+  stripeInvoiceId         String?              @unique @db.VarChar(191)
+  stripeChargeId          String?              @unique @db.VarChar(191)
+  receiptUrl              String?              @db.VarChar(2048)
+  refundRequestedAt       DateTime?            @db.Timestamp(3)
+  refundReason            String?              @db.VarChar(500)
+  refundedAt              DateTime?            @db.Timestamp(3)
+  createdAt               DateTime             @default(now()) @db.Timestamp(3)
+  updatedAt               DateTime             @updatedAt @db.Timestamp(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
 }
 
 model SupportTicket {

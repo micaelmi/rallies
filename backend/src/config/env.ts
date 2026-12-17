@@ -10,6 +10,7 @@ export const envSchema = z.object({
   DB_POOL_TIMEOUT_MS: z.coerce.number().int().min(1000).max(60000).optional(),
   REDIS_URL: z.string().min(1).optional(),
   SWAGGER_BASE_URL: z.url().optional(),
+  FRONTEND_URL: z.url().optional(),
   CORS_ORIGIN: z.string().min(1).optional(),
   CLERK_SECRET_KEY: z.string().min(1).optional(),
   CLERK_JWT_KEY: z.string().min(1).optional(),
@@ -18,6 +19,7 @@ export const envSchema = z.object({
   STRIPE_WEBHOOK_SECRET: z.string().min(1).optional(),
   STRIPE_PRICE_ID_STARTER: z.string().min(1).optional(),
   STRIPE_PRICE_ID_PRO: z.string().min(1).optional(),
+  STRIPE_PRICE_ID_ORGANIZER: z.string().min(1).optional(),
   STRIPE_PRICE_ID_CLUB_PASS: z.string().min(1).optional(),
   UPLOADTHING_TOKEN: z.string().min(1).optional()
 });

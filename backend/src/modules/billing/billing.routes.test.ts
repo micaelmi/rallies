@@ -18,12 +18,19 @@ import {
   registerBillingRoutes,
   registerStripeWebhookRoutes
 } from "./billing.routes.js";
+import type {
+  BillingAccountRecord,
+  BillingPaymentRecord
+} from "./billing.repository.js";
 import type { StripeClientAdapter } from "./billing.types.js";
 
 type StoredUser = {
   id: string;
   clerkUserId: string;
   email: string;
+  fullName?: string | null;
+  firstName?: string | null;
+  lastName?: string | null;
 };
 
 type StoredWallet = {
@@ -56,12 +63,16 @@ const testEnv: AppEnv = {
   STRIPE_WEBHOOK_SECRET: "whsec_test_billing_routes_secret",
   STRIPE_PRICE_ID_STARTER: "price_starter_test",
   STRIPE_PRICE_ID_PRO: "price_pro_test",
+  STRIPE_PRICE_ID_ORGANIZER: "price_organizer_test",
   STRIPE_PRICE_ID_CLUB_PASS: "price_club_pass_test"
 };
 
 const createInMemoryBillingPrisma = () => {
   const users = new Map<string, StoredUser>();
   const wallets = new Map<string, StoredWallet>();
+  const billingAccounts = new Map<string, BillingAccountRecord>();
+  const billingPayments: BillingPaymentRecord[] = [];
+  const supportTickets: Array<Record<string, unknown>> = [];
   const entries: StoredLedgerEntry[] = [];
 
   const client = {
@@ -80,6 +91,154 @@ const createInMemoryBillingPrisma = () => {
           }
         }
         return null;
+      }
+    },
+    billingAccount: {
+      findUnique: async ({
+        where
+      }: {
+        where: {
+          userId?: string;
+          stripeCustomerId?: string;
+          stripeSubscriptionId?: string;
+        };
+      }) => {
+        for (const acc of billingAccounts.values()) {
+          if (
+            (where.userId && acc.userId === where.userId) ||
+            (where.stripeCustomerId &&
+              acc.stripeCustomerId === where.stripeCustomerId) ||
+            (where.stripeSubscriptionId &&
+              acc.stripeSubscriptionId === where.stripeSubscriptionId)
+          ) {
+            return { ...acc };
+          }
+        }
+        return null;
+      },
+      upsert: async ({
+        where,
+        create,
+        update
+      }: {
+        where: { userId: string };
+        create: Partial<BillingAccountRecord> & { userId: string };
+        update: Partial<BillingAccountRecord>;
+      }) => {
+        const existing = billingAccounts.get(where.userId);
+        const now = new Date();
+        if (existing) {
+          const next: BillingAccountRecord = {
+            ...existing,
+            ...update,
+            updatedAt: now
+          };
+          billingAccounts.set(where.userId, next);
+          return { ...next };
+        }
+        const created: BillingAccountRecord = {
+          id: `ba_${billingAccounts.size + 1}`,
+          userId: create.userId,
+          stripeCustomerId: create.stripeCustomerId ?? null,
+          stripeSubscriptionId: create.stripeSubscriptionId ?? null,
+          subscriptionStatus: create.subscriptionStatus ?? null,
+          subscriptionPriceId: create.subscriptionPriceId ?? null,
+          currentPeriodEnd: create.currentPeriodEnd ?? null,
+          cancelAtPeriodEnd: create.cancelAtPeriodEnd ?? false,
+          createdAt: now,
+          updatedAt: now
+        };
+        billingAccounts.set(where.userId, created);
+        return { ...created };
+      }
+    },
+    billingPayment: {
+      findFirst: async ({
+        where
+      }: {
+        where: { OR?: Array<Record<string, string>> };
+      }) => {
+        const clauses = where.OR ?? [];
+        const found = billingPayments.find((p) =>
+          clauses.some((clause) =>
+            Object.entries(clause).every(
+              ([k, v]) => (p as Record<string, unknown>)[k] === v
+            )
+          )
+        );
+        return found ? { ...found } : null;
+      },
+      findUnique: async ({ where }: { where: { id: string } }) => {
+        const found = billingPayments.find((p) => p.id === where.id);
+        return found ? { ...found } : null;
+      },
+      findMany: async ({
+        where,
+        take
+      }: {
+        where: { userId: string };
+        take?: number;
+      }) =>
+        [...billingPayments]
+          .filter((p) => p.userId === where.userId)
+          .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+          .slice(0, take ?? 50),
+      create: async ({
+        data
+      }: {
+        data: Partial<BillingPaymentRecord> & {
+          userId: string;
+          kind: BillingPaymentRecord["kind"];
+          status: BillingPaymentRecord["status"];
+          amountCents: number;
+          currency: string;
+        };
+      }) => {
+        const now = new Date(Date.now() + billingPayments.length + 1);
+        const created: BillingPaymentRecord = {
+          id: `pay_route_${billingPayments.length + 1}`,
+          userId: data.userId,
+          kind: data.kind,
+          status: data.status,
+          packageId: data.packageId ?? null,
+          coinsAmount: data.coinsAmount ?? 0,
+          amountCents: data.amountCents,
+          currency: data.currency,
+          stripeCheckoutSessionId: data.stripeCheckoutSessionId ?? null,
+          stripePaymentIntentId: data.stripePaymentIntentId ?? null,
+          stripeInvoiceId: data.stripeInvoiceId ?? null,
+          stripeChargeId: data.stripeChargeId ?? null,
+          receiptUrl: data.receiptUrl ?? null,
+          refundRequestedAt: data.refundRequestedAt ?? null,
+          refundReason: data.refundReason ?? null,
+          refundedAt: data.refundedAt ?? null,
+          createdAt: now,
+          updatedAt: now
+        };
+        billingPayments.push(created);
+        return { ...created };
+      },
+      update: async ({
+        where,
+        data
+      }: {
+        where: { id: string };
+        data: Partial<BillingPaymentRecord>;
+      }) => {
+        const idx = billingPayments.findIndex((p) => p.id === where.id);
+        const updated: BillingPaymentRecord = {
+          ...billingPayments[idx]!,
+          ...data,
+          updatedAt: new Date()
+        };
+        billingPayments[idx] = updated;
+        return { ...updated };
+      }
+    },
+    supportTicket: {
+      create: async ({ data }: { data: Record<string, unknown> }) => {
+        supportTickets.push(data);
+        return { id: `st_${supportTickets.length}`, ...data };
       }
     },
     wallet: {
@@ -208,7 +367,8 @@ const createInMemoryBillingPrisma = () => {
   return {
     prisma: prisma as unknown as PrismaClient,
     seedUser: (user: StoredUser) => users.set(user.id, user),
-    getEntries: () => entries
+    getEntries: () => entries,
+    getSupportTickets: () => supportTickets
   };
 };
 
@@ -220,12 +380,24 @@ describe("Billing & Stripe webhook routes integration", () => {
 
   beforeEach(async () => {
     db = createInMemoryBillingPrisma();
-    db.seedUser({ id: "user_1", clerkUserId: "clerk_1", email: "hugo@example.com" });
+    db.seedUser({
+      id: "user_1",
+      clerkUserId: "clerk_1",
+      email: "hugo@example.com",
+      fullName: "Hugo Calderano"
+    });
 
     stripeHelper = new Stripe(testEnv.STRIPE_SECRET_KEY!);
     mockSyncStripeAdapter = {
+      createCustomer: vi.fn(async () => ({ id: "cus_route_created_1" })),
+      updateCustomer: vi.fn(async () => {}),
       createCheckoutSession: vi.fn(),
       retrieveCheckoutSession: vi.fn(),
+      retrieveCharge: vi.fn(async () => ({
+        id: "ch_route_1",
+        receipt_url: "https://pay.stripe.com/receipts/ch_route_1"
+      })),
+      createPortalSession: vi.fn(),
       constructWebhookEvent: vi.fn()
     };
 
@@ -536,5 +708,228 @@ describe("Billing & Stripe webhook routes integration", () => {
       balance: 100
     });
     expect(db.getEntries()).toHaveLength(1);
+  });
+
+  it("supports billing status, localized checkout sessions, duplicate subscription guard (409), and Customer Portal", async () => {
+    const initialStatus = await app.inject({
+      method: "GET",
+      url: "/api/v1/billing/status",
+      headers: { authorization: "Bearer token_user_1" }
+    });
+    expect(initialStatus.statusCode).toBe(200);
+    expect(initialStatus.json()).toEqual({
+      hasCustomer: false,
+      hasActiveSubscription: false,
+      subscriptionStatus: null,
+      currentPeriodEnd: null,
+      cancelAtPeriodEnd: false,
+      customerEmail: "hugo@example.com",
+      customerName: "Hugo Calderano"
+    });
+
+    const missingPortal = await app.inject({
+      method: "POST",
+      url: "/api/v1/billing/portal-session",
+      headers: { authorization: "Bearer token_user_1" },
+      payload: { locale: "pt-BR" }
+    });
+    expect(missingPortal.statusCode).toBe(404);
+    expect(missingPortal.json().error.code).toBe("BILLING_CUSTOMER_NOT_FOUND");
+
+    vi.mocked(mockSyncStripeAdapter.createCheckoutSession).mockResolvedValueOnce({
+      id: "cs_loc_1",
+      client_secret: "cs_loc_1_secret"
+    });
+    const checkoutRes = await app.inject({
+      method: "POST",
+      url: "/api/v1/billing/checkout-sessions",
+      headers: { authorization: "Bearer token_user_1" },
+      payload: { priceId: "price_starter_test", locale: "pt-BR" }
+    });
+    expect(checkoutRes.statusCode).toBe(201);
+    expect(mockSyncStripeAdapter.createCheckoutSession).toHaveBeenCalledWith(
+      expect.objectContaining({
+        priceId: "price_starter_test",
+        locale: "pt-BR",
+        stripeCustomerId: "cus_route_created_1",
+        customerEmail: "hugo@example.com"
+      })
+    );
+
+    const periodUnix = 1805000000;
+    const subPayload = JSON.stringify({
+      id: "evt_sub_active",
+      type: "customer.subscription.created",
+      data: {
+        object: {
+          id: "sub_route_1",
+          customer: "cus_route_1",
+          status: "active",
+          cancel_at_period_end: false,
+          current_period_end: periodUnix,
+          metadata: { userId: "user_1" }
+        }
+      }
+    });
+    const whRes = await app.inject({
+      method: "POST",
+      url: "/api/v1/webhooks/stripe",
+      headers: {
+        "content-type": "application/json",
+        "stripe-signature": signPayload(subPayload)
+      },
+      payload: subPayload
+    });
+    expect(whRes.statusCode).toBe(200);
+    expect(whRes.json().action).toBe("subscription_synced");
+
+    const activeStatus = await app.inject({
+      method: "GET",
+      url: "/api/v1/billing/status",
+      headers: { authorization: "Bearer token_user_1" }
+    });
+    expect(activeStatus.statusCode).toBe(200);
+    expect(activeStatus.json()).toEqual({
+      hasCustomer: true,
+      hasActiveSubscription: true,
+      subscriptionStatus: "active",
+      currentPeriodEnd: new Date(periodUnix * 1000).toISOString(),
+      cancelAtPeriodEnd: false,
+      customerEmail: "hugo@example.com",
+      customerName: "Hugo Calderano"
+    });
+
+    const duplicateSub = await app.inject({
+      method: "POST",
+      url: "/api/v1/billing/checkout-sessions",
+      headers: { authorization: "Bearer token_user_1" },
+      payload: { priceId: "price_club_pass_test", locale: "pt-BR" }
+    });
+    expect(duplicateSub.statusCode).toBe(409);
+    expect(duplicateSub.json().error.code).toBe("SUBSCRIPTION_ALREADY_ACTIVE");
+
+    vi.mocked(mockSyncStripeAdapter.createPortalSession).mockResolvedValueOnce({
+      url: "https://billing.stripe.com/p/session/route_portal_1"
+    });
+    const portalRes = await app.inject({
+      method: "POST",
+      url: "/api/v1/billing/portal-session",
+      headers: { authorization: "Bearer token_user_1" },
+      payload: { locale: "pt-BR" }
+    });
+    expect(portalRes.statusCode).toBe(201);
+    expect(portalRes.json()).toEqual({
+      url: "https://billing.stripe.com/p/session/route_portal_1"
+    });
+    expect(mockSyncStripeAdapter.createPortalSession).toHaveBeenCalledWith({
+      customerId: "cus_route_1",
+      returnUrl: "http://localhost:3000/pt-BR/wallet",
+      locale: "pt-BR"
+    });
+  });
+
+  it("lists unified payments and handles refund requests and charge.refunded webhook", async () => {
+    const oneTimePayload = JSON.stringify({
+      id: "evt_pay_hist_1",
+      type: "checkout.session.completed",
+      data: {
+        object: {
+          id: "cs_hist_1",
+          mode: "payment",
+          payment_status: "paid",
+          amount_total: 4200,
+          currency: "brl",
+          customer: "cus_hist_1",
+          client_reference_id: "user_1",
+          payment_intent: {
+            id: "pi_hist_1",
+            latest_charge: {
+              id: "ch_hist_1",
+              receipt_url: "https://pay.stripe.com/receipts/ch_hist_1"
+            }
+          },
+          metadata: {
+            userId: "user_1",
+            packageId: "pro_pack",
+            coinsAmount: "350"
+          }
+        }
+      }
+    });
+
+    await app.inject({
+      method: "POST",
+      url: "/api/v1/webhooks/stripe",
+      headers: {
+        "content-type": "application/json",
+        "stripe-signature": signPayload(oneTimePayload)
+      },
+      payload: oneTimePayload
+    });
+
+    const listRes = await app.inject({
+      method: "GET",
+      url: "/api/v1/billing/payments",
+      headers: { authorization: "Bearer token_user_1" }
+    });
+    expect(listRes.statusCode).toBe(200);
+    const listBody = listRes.json();
+    expect(listBody.items).toHaveLength(1);
+    expect(listBody.items[0]).toMatchObject({
+      kind: "ONE_TIME",
+      status: "PAID",
+      packageId: "pro_pack",
+      coinsAmount: 350,
+      amountCents: 4200,
+      currency: "BRL",
+      receiptUrl: "https://pay.stripe.com/receipts/ch_hist_1",
+      canRequestRefund: true
+    });
+
+    const paymentId = listBody.items[0].id as string;
+    const refundRes = await app.inject({
+      method: "POST",
+      url: `/api/v1/billing/payments/${paymentId}/refund-request`,
+      headers: { authorization: "Bearer token_user_1" },
+      payload: { reason: "Duplicate purchase" }
+    });
+    expect(refundRes.statusCode).toBe(200);
+    expect(refundRes.json().payment).toMatchObject({
+      id: paymentId,
+      status: "REFUND_REQUESTED",
+      refundReason: "Duplicate purchase",
+      canRequestRefund: false
+    });
+    expect(db.getSupportTickets()).toHaveLength(1);
+
+    const chargeRefundPayload = JSON.stringify({
+      id: "evt_charge_refunded_1",
+      type: "charge.refunded",
+      data: {
+        object: {
+          id: "ch_hist_1",
+          payment_intent: "pi_hist_1",
+          receipt_url: "https://pay.stripe.com/receipts/ch_hist_1"
+        }
+      }
+    });
+    const chargeRes = await app.inject({
+      method: "POST",
+      url: "/api/v1/webhooks/stripe",
+      headers: {
+        "content-type": "application/json",
+        "stripe-signature": signPayload(chargeRefundPayload)
+      },
+      payload: chargeRefundPayload
+    });
+    expect(chargeRes.statusCode).toBe(200);
+    expect(chargeRes.json().action).toBe("refund_recorded");
+
+    const finalList = await app.inject({
+      method: "GET",
+      url: "/api/v1/billing/payments",
+      headers: { authorization: "Bearer token_user_1" }
+    });
+    expect(finalList.json().items[0].status).toBe("REFUNDED");
   });
 });

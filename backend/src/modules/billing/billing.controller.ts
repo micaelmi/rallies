@@ -3,6 +3,9 @@ import { AppError } from "../../shared/errors/app-error.js";
 import type { BillingService } from "./billing.service.js";
 import type {
   CreateCheckoutSessionInput,
+  CreatePortalSessionInput,
+  RequestRefundInput,
+  RequestRefundParams,
   SyncCheckoutSessionParams
 } from "./billing.types.js";
 
@@ -10,8 +13,17 @@ type CreateCheckoutSessionRequest = FastifyRequest<{
   Body: CreateCheckoutSessionInput;
 }>;
 
+type CreatePortalSessionRequest = FastifyRequest<{
+  Body: CreatePortalSessionInput;
+}>;
+
 type SyncCheckoutSessionRequest = FastifyRequest<{
   Params: SyncCheckoutSessionParams;
+}>;
+
+type RequestRefundRequest = FastifyRequest<{
+  Params: RequestRefundParams;
+  Body: RequestRefundInput;
 }>;
 
 const getAuthenticatedUserId = (request: FastifyRequest): string => {
@@ -37,13 +49,70 @@ export class BillingController {
     });
   };
 
+  public getBillingStatus = async (
+    request: FastifyRequest,
+    reply: FastifyReply
+  ) => {
+    const status = await this.billingService.getBillingStatus(
+      getAuthenticatedUserId(request)
+    );
+
+    return reply.status(200).send(status);
+  };
+
+  public listPayments = async (
+    request: FastifyRequest,
+    reply: FastifyReply
+  ) => {
+    const items = await this.billingService.listPayments(
+      getAuthenticatedUserId(request)
+    );
+
+    return reply.status(200).send({ items });
+  };
+
+  public requestRefund = async (
+    request: RequestRefundRequest,
+    reply: FastifyReply
+  ) => {
+    const userId = getAuthenticatedUserId(request);
+    const result = await this.billingService.requestRefund(
+      userId,
+      request.params.paymentId,
+      request.body.reason
+    );
+
+    request.log.info(
+      {
+        userId,
+        paymentId: request.params.paymentId
+      },
+      "billing_refund_requested"
+    );
+
+    return reply.status(200).send(result);
+  };
+
   public createCheckoutSession = async (
     request: CreateCheckoutSessionRequest,
     reply: FastifyReply
   ) => {
     const result = await this.billingService.createCheckoutSession(
       getAuthenticatedUserId(request),
-      request.body.priceId
+      request.body.priceId,
+      request.body.locale
+    );
+
+    return reply.status(201).send(result);
+  };
+
+  public createPortalSession = async (
+    request: CreatePortalSessionRequest,
+    reply: FastifyReply
+  ) => {
+    const result = await this.billingService.createPortalSession(
+      getAuthenticatedUserId(request),
+      request.body.locale
     );
 
     return reply.status(201).send(result);
