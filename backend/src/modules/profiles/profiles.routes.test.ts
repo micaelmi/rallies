@@ -926,7 +926,29 @@ describe("Profiles routes integration", () => {
       expect(response.json().error.code).toBe("VALIDATION_ERROR");
     });
 
-    it("rejects unsafe or non-Instagram URLs and blank country", async () => {
+    it("accepts an @handle for instagramUrl and normalizes it to a canonical Instagram URL", async () => {
+      const response = await app.inject({
+        method: "POST",
+        url: "/api/v1/profiles",
+        headers: {
+          authorization: "Bearer token_user_1",
+          "x-locale": "en"
+        },
+        payload: {
+          username: "hugo_tt",
+          country: "Brazil",
+          instagramUrl: "@hugo.tt_official"
+        }
+      });
+
+      expect(response.statusCode).toBe(201);
+      expect(response.json()).toMatchObject({
+        username: "hugo_tt",
+        instagramUrl: "https://www.instagram.com/hugo.tt_official"
+      });
+    });
+
+    it("rejects unsafe or non-Instagram URLs, malformed handles, and blank country", async () => {
       const xssUrlResponse = await app.inject({
         method: "POST",
         url: "/api/v1/profiles",
@@ -950,6 +972,18 @@ describe("Profiles routes integration", () => {
         }
       });
       expect(nonIgUrlResponse.statusCode).toBe(400);
+
+      const badHandleResponse = await app.inject({
+        method: "POST",
+        url: "/api/v1/profiles",
+        headers: { authorization: "Bearer token_user_1" },
+        payload: {
+          username: "hugo_tt",
+          country: "Brazil",
+          instagramUrl: "@bad..handle"
+        }
+      });
+      expect(badHandleResponse.statusCode).toBe(400);
 
       const blankCountryResponse = await app.inject({
         method: "POST",

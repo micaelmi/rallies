@@ -25,6 +25,20 @@ const trimOptional = (value?: string | null): string | null | undefined => {
   return trimmed ? trimmed : null;
 };
 
+const normalizeInstagramUrl = (
+  value?: string | null
+): string | null | undefined => {
+  if (value === undefined) return undefined;
+  if (value === null) return null;
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  if (/^https?:\/\//i.test(trimmed)) {
+    return trimmed;
+  }
+  const handle = trimmed.replace(/^@+/, "");
+  return handle ? `https://www.instagram.com/${handle}` : null;
+};
+
 type RequesterActor = {
   userId?: string | undefined;
   role?: "USER" | "PLATFORM_ADMIN" | undefined;
@@ -178,7 +192,7 @@ export class ProfilesService {
       city: input.city ? input.city.trim() : undefined,
       state: input.state ? input.state.trim() : undefined,
       country: input.country.trim(),
-      instagramUrl: input.instagramUrl ? input.instagramUrl.trim() : undefined,
+      instagramUrl: normalizeInstagramUrl(input.instagramUrl) ?? undefined,
       description: input.description ? input.description.trim() : undefined,
       preferredLocale: input.preferredLocale ?? fallbackLocale,
       status: "ACTIVE",
@@ -231,7 +245,7 @@ export class ProfilesService {
         city: trimOptional(input.city),
         state: trimOptional(input.state),
         country: input.country !== undefined ? input.country.trim() : undefined,
-        instagramUrl: trimOptional(input.instagramUrl),
+        instagramUrl: normalizeInstagramUrl(input.instagramUrl),
         description: trimOptional(input.description),
         category: trimOptional(input.category),
         ratings: input.hasNoRating === true ? [] : input.ratings,

@@ -193,6 +193,35 @@ describe("ProfilesService", () => {
       );
     });
 
+    it("normalizes @handle instagram inputs to canonical https://www.instagram.com URLs", async () => {
+      const repo = createMockRepository();
+      const expected = makeOwnProfile({
+        instagramUrl: "https://www.instagram.com/hugo_tt"
+      });
+
+      repo.findUserById.mockResolvedValue({ userId: "user_1", hasProfile: false });
+      repo.findProfileByUsername.mockResolvedValue(null);
+      repo.createProfile.mockResolvedValue(expected);
+
+      const service = new ProfilesService(repo);
+      await service.createProfile(
+        "user_1",
+        {
+          username: "hugo_tt",
+          country: "Brazil",
+          instagramUrl: " @hugo_tt "
+        },
+        "en"
+      );
+
+      expect(repo.createProfile).toHaveBeenCalledWith(
+        "user_1",
+        expect.objectContaining({
+          instagramUrl: "https://www.instagram.com/hugo_tt"
+        })
+      );
+    });
+
     it("throws 404 PROFILE_OWNER_NOT_FOUND when user does not exist", async () => {
       const repo = createMockRepository();
       repo.findUserById.mockResolvedValue(null);

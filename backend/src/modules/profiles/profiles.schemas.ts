@@ -12,6 +12,14 @@ import {
   RESULT_PLACEMENTS
 } from "./profiles.types.js";
 
+const instagramHandleSchema = z
+  .string()
+  .trim()
+  .regex(/^@?[a-zA-Z0-9](?:[a-zA-Z0-9._]{0,28}[a-zA-Z0-9])?$/)
+  .refine((value) => !value.includes(".."), {
+    message: "Invalid Instagram handle."
+  });
+
 const profileFields = {
   username: z
     .string()
@@ -23,12 +31,15 @@ const profileFields = {
   city: z.string().trim().min(1).max(120),
   state: z.string().trim().min(1).max(120),
   country: z.string().trim().min(1).max(120),
-  instagramUrl: z
-    .url({
-      protocol: /^https?$/,
-      hostname: /^(www\.)?(instagram\.com|instagr\.am)$/i
-    })
-    .max(2048),
+  instagramUrl: z.union([
+    z
+      .url({
+        protocol: /^https?$/,
+        hostname: /^(www\.)?(instagram\.com|instagr\.am)$/i
+      })
+      .max(2048),
+    instagramHandleSchema
+  ]),
   description: z.string().trim().max(2000),
   preferredLocale: z.enum(supportedLocales),
   visibility: z.enum(PROFILE_VISIBILITIES),
