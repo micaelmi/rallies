@@ -18,7 +18,8 @@ test.describe("Clubs & Events Community E2E journey", () => {
       page.getByRole("heading", { name: "Discover Table Tennis Clubs" })
     ).toBeVisible();
 
-    await page.getByRole("button", { name: "Create Club" }).click();
+    await page.getByRole("link", { name: "Create Club" }).click();
+    await page.waitForURL("**/en/clubs/create");
     await expect(
       page.getByText("Creating a club costs 50 Coins from your wallet.")
     ).toBeVisible();
@@ -89,7 +90,7 @@ test.describe("Clubs & Events Community E2E journey", () => {
     await expect(
       page.getByRole("heading", { name: "Create & Publish Event" })
     ).toBeVisible();
-    await expect(page.getByText("Publish cost: 100 Coins")).toBeVisible();
+    await expect(page.getByText("Publish cost: 80 Coins")).toBeVisible();
 
     await page
       .getByPlaceholder("e.g. Sao Paulo Open 2026")
@@ -112,12 +113,12 @@ test.describe("Clubs & Events Community E2E journey", () => {
       )
     ).toBeVisible({ timeout: 10_000 });
 
-    await page.getByRole("button", { name: "Publish Event (100 Coins)" }).click();
+    await page.getByRole("button", { name: "Publish Event (80 Coins)" }).click();
     await expect(
       page.getByText("Event published! It is now visible in the marketplace.")
     ).toBeVisible({ timeout: 10_000 });
 
-    await page.getByRole("button", { name: "Boost Event (200 Coins)" }).click();
+    await page.getByRole("button", { name: "Boost Event (150 Coins)" }).click();
     await expect(
       page.getByText(
         "Event boosted! It now appears with Promoted priority."
@@ -160,7 +161,8 @@ test.describe("Clubs & Events Community E2E journey", () => {
 
     // Create club as user_e2e_1
     await page.goto("/en/clubs", { waitUntil: "networkidle" });
-    await page.getByRole("button", { name: "Create Club" }).click();
+    await page.getByRole("link", { name: "Create Club" }).click();
+    await page.waitForURL("**/en/clubs/create");
     await page.getByPlaceholder("e.g. Pinheiros Table Tennis").fill("Paulista Spin Club");
     await page.getByPlaceholder("club@example.com").fill("contact@paulista.example.com");
     await page.getByPlaceholder("SP").fill("SP");
@@ -184,8 +186,9 @@ test.describe("Clubs & Events Community E2E journey", () => {
     await page.reload({ waitUntil: "networkidle" });
     await expect(page.getByTestId("club-edit-toggle")).toHaveCount(0);
     await expect(page.getByTestId("club-archive-btn")).toHaveCount(0);
+    await expect(page.getByTestId("club-tab-plan")).toHaveCount(0);
 
-    // Switch back to owner -> Edit & Archive club
+    // Switch back to owner -> Edit, test Plan tab, & Deactivate club
     await request.post(`${MOCK_API_BASE}/e2e/auth/switch-user`, {
       data: { userId: "user_e2e_1" }
     });
@@ -196,10 +199,13 @@ test.describe("Clubs & Events Community E2E journey", () => {
     await expect(page.getByTestId("club-update-success")).toBeVisible();
     await expect(page.getByRole("heading", { name: "Paulista Spin Club Updated" })).toBeVisible();
 
-    await page.getByTestId("club-archive-btn").click();
-    await page.getByTestId("club-archive-confirm-btn").click();
-    await page.waitForURL("**/en/clubs");
-    await expect(page.getByRole("heading", { name: "Paulista Spin Club Updated" })).toHaveCount(0);
+    await expect(page.getByTestId("club-tab-plan")).toBeVisible();
+    await page.getByTestId("club-tab-plan").click();
+    await expect(page.getByTestId("club-plan-panel")).toBeVisible();
+
+    await page.getByTestId("club-deactivate-btn").click();
+    await page.getByTestId("club-deactivate-confirm-btn").click();
+    await expect(page.getByText("Inactive", { exact: true }).first()).toBeVisible();
 
     // Create & publish event as user_e2e_1, then edit and archive it
     await page.goto("/en/events/create", { waitUntil: "networkidle" });
@@ -211,8 +217,8 @@ test.describe("Clubs & Events Community E2E journey", () => {
       .getByPlaceholder("Categories, format, rules, and prize details (up to 2000 characters)...")
       .fill("Singles A and B.");
     await page.getByRole("button", { name: "Save Draft & Continue" }).click();
-    await expect(page.getByRole("button", { name: "Publish Event (100 Coins)" })).toBeVisible();
-    await page.getByRole("button", { name: "Publish Event (100 Coins)" }).click();
+    await expect(page.getByRole("button", { name: "Publish Event (80 Coins)" })).toBeVisible();
+    await page.getByRole("button", { name: "Publish Event (80 Coins)" }).click();
     await expect(
       page.getByText("Event published! It is now visible in the marketplace.")
     ).toBeVisible();

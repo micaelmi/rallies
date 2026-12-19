@@ -30,7 +30,7 @@ test.describe.serial("Leagues & Tournaments Part 1", () => {
       page.getByTestId("league-insufficient-coins-banner")
     ).toBeVisible();
 
-    // Reset with 1000 coins -> creates league and deducts 200 coins
+    // Reset with 1000 coins -> creates league and deducts 300 coins
     await request.post(`${MOCK_API_BASE}/e2e/leagues/reset`, {
       data: { walletBalance: 1000 }
     });
@@ -49,7 +49,7 @@ test.describe.serial("Leagues & Tournaments Part 1", () => {
     ).toBeVisible();
 
     const balRes = await request.get(`${MOCK_API_BASE}/wallet/balance`);
-    expect((await balRes.json()).balance).toBe(800);
+    expect((await balRes.json()).balance).toBe(700);
   });
 
   test("renders animated podium (shared 3rd, doubles, cancelled no quorum), debounced search, and mobile row expansion", async ({
@@ -149,7 +149,7 @@ test.describe.serial("Leagues & Tournaments Part 1", () => {
     await page.goto("/en/leagues/liga-nipo-brasileira");
     await page.getByTestId("league-tab-organizer").click();
 
-    // 1. Create a new stage (deducts 100 coins -> 900 remaining)
+    // 1. Create a new stage (deducts 150 coins -> 850 remaining)
     await page.getByTestId("toggle-organizer-card-stages").click();
     await page.getByTestId("create-stage-number-input").fill("3");
     await page
@@ -159,7 +159,7 @@ test.describe.serial("Leagues & Tournaments Part 1", () => {
     await expect(page.getByTestId("stage-created-banner")).toBeVisible();
 
     const balRes = await request.get(`${MOCK_API_BASE}/wallet/balance`);
-    expect((await balRes.json()).balance).toBe(900);
+    expect((await balRes.json()).balance).toBe(850);
 
     // 2. Publish manual results on Stage 3 for ELITE_M + verify duplicate player guard
     await page.getByTestId("toggle-organizer-results-editor").click();

@@ -51,6 +51,7 @@ test.describe.serial("Club Announcements V1", () => {
     await page.goto(`/en/clubs/${club.slug}`);
     await page.getByTestId("club-tab-announcements").click();
     await expect(page.getByTestId("club-announcement-composer")).toBeVisible();
+    await page.getByTestId("announcement-composer-toggle").click();
 
     await page.getByTestId("announcement-title-input").fill("Friday Practice Moved");
     await page
@@ -60,6 +61,7 @@ test.describe.serial("Club Announcements V1", () => {
     await page.getByTestId("announcement-submit-btn").click();
 
     await expect(page.getByTestId("announcement-success")).toBeVisible();
+    await expect(page.getByTestId("announcement-title-input")).toHaveCount(0);
     const firstCard = page.getByTestId("announcement-card-cann_1");
     await expect(firstCard).toBeVisible();
     await expect(firstCard).toContainText("Friday Practice Moved");
@@ -67,6 +69,7 @@ test.describe.serial("Club Announcements V1", () => {
     await expect(firstCard.getByText("Pinned", { exact: true })).toBeVisible();
 
     // 4. Owner also posts a PUBLIC announcement
+    await page.getByTestId("announcement-composer-toggle").click();
     await page.getByTestId("announcement-title-input").fill("Open Saturday Friendly");
     await page
       .getByTestId("announcement-content-input")

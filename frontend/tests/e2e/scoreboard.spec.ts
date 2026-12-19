@@ -86,6 +86,9 @@ test.describe.serial("Scoreboard touch controls & real-time spectator sync", () 
       const spectatorPage = await spectatorContext.newPage();
 
       await creatorPage.goto("/en/scoreboard");
+      await expect(creatorPage.getByTestId("private-session-checkbox")).toBeChecked();
+      await creatorPage.getByTestId("private-session-checkbox").uncheck();
+      await expect(creatorPage.getByTestId("public-broadcast-cost-notice")).toBeVisible();
       await creatorPage.getByTestId("input-player-a").fill("Bruna Takahashi");
       await creatorPage.getByTestId("input-player-b").fill("Mima Ito");
       await creatorPage.getByTestId("start-match-btn").click();

@@ -224,7 +224,7 @@ function createDefaultLeaguesState() {
         logoUrl: null,
         ownerId: "user_e2e_1",
         visibility: "PUBLIC",
-        monthlyCoinCost: 200,
+        monthlyCoinCost: 300,
         billingStatus: "ACTIVE",
         lastBilledAt: iso,
         billingExpiresAt: "2026-08-20T12:00:00.000Z",
@@ -1827,6 +1827,7 @@ const server = http.createServer(async (req, res) => {
         city: club.city ?? null,
         address: club.address,
         tier: club.tier ?? "FREE",
+        pendingTier: club.pendingTier ?? null,
         maxMembers: club.maxMembers ?? 5,
         monthlyCoinCost: club.monthlyCoinCost ?? 0,
         ownerId: club.ownerId,
@@ -2109,6 +2110,96 @@ const server = http.createServer(async (req, res) => {
       sendJson(res, 200, { deleted: true, announcementId: existing.id });
       return;
     }
+  }
+
+  if (
+    req.method === "POST" &&
+    url.pathname.startsWith("/api/v1/clubs/") &&
+    url.pathname.endsWith("/plan")
+  ) {
+    const clubId = decodeURIComponent(
+      url.pathname.replace("/api/v1/clubs/", "").replace(/\/plan$/, "")
+    );
+    const club = clubsList.find((c) => c.id === clubId || c.slug === clubId);
+    if (!club) {
+      sendJson(res, 404, { error: { code: "CLUB_NOT_FOUND" } });
+      return;
+    }
+    if (club.ownerId !== activeE2eUserId && activeE2eRole !== "PLATFORM_ADMIN") {
+      sendJson(res, 403, { error: { code: "UNAUTHORIZED_CLUB_ACTION" } });
+      return;
+    }
+    const body = await readBody(req);
+    const targetTier = body.targetTier;
+    const tierMeta = {
+      FREE: { rank: 0, maxMembers: 5, cost: 0 },
+      STANDARD: { rank: 1, maxMembers: 35, cost: 250 },
+      SUPER: { rank: 2, maxMembers: 150, cost: 600 }
+    };
+    const currentTier = club.tier ?? "FREE";
+    if (!tierMeta[targetTier]) {
+      sendJson(res, 400, { error: { code: "VALIDATION_ERROR" } });
+      return;
+    }
+    if (targetTier === currentTier) {
+      club.pendingTier = null;
+    } else if (tierMeta[targetTier].rank < tierMeta[currentTier].rank) {
+      club.pendingTier = targetTier;
+    } else {
+      const charge =
+        currentTier === "FREE"
+          ? tierMeta[targetTier].cost
+          : Math.max(0, tierMeta[targetTier].cost - tierMeta[currentTier].cost);
+      if (walletBalance < charge) {
+        sendJson(res, 409, { error: { code: "INSUFFICIENT_BALANCE" } });
+        return;
+      }
+      walletBalance -= charge;
+      const now = new Date();
+      club.tier = targetTier;
+      club.pendingTier = null;
+      club.maxMembers = tierMeta[targetTier].maxMembers;
+      club.monthlyCoinCost = tierMeta[targetTier].cost;
+      club.lastBilledAt = now.toISOString();
+      club.nextBillingAt = new Date(now.getTime() + 30 * 86400_000).toISOString();
+    }
+    club.updatedAt = new Date().toISOString();
+    sendJson(res, 200, {
+      ...club,
+      pendingTier: club.pendingTier ?? null,
+      memberCount: club.members.filter((m) => m.status === "ACTIVE").length
+    });
+    return;
+  }
+
+  if (
+    req.method === "POST" &&
+    url.pathname.startsWith("/api/v1/clubs/") &&
+    url.pathname.endsWith("/deactivate")
+  ) {
+    const clubId = decodeURIComponent(
+      url.pathname.replace("/api/v1/clubs/", "").replace(/\/deactivate$/, "")
+    );
+    const club = clubsList.find((c) => c.id === clubId || c.slug === clubId);
+    if (!club) {
+      sendJson(res, 404, { error: { code: "CLUB_NOT_FOUND" } });
+      return;
+    }
+    if (club.ownerId !== activeE2eUserId && activeE2eRole !== "PLATFORM_ADMIN") {
+      sendJson(res, 403, { error: { code: "UNAUTHORIZED_CLUB_ACTION" } });
+      return;
+    }
+    club.status = "INACTIVE";
+    club.pendingTier = null;
+    club.nextBillingAt = null;
+    club.members = club.members.filter((m) => m.role === "OWNER");
+    club.updatedAt = new Date().toISOString();
+    sendJson(res, 200, {
+      ...club,
+      pendingTier: null,
+      memberCount: club.members.filter((m) => m.status === "ACTIVE").length
+    });
+    return;
   }
 
   if (
@@ -2442,11 +2533,11 @@ const server = http.createServer(async (req, res) => {
       sendJson(res, 404, { error: { code: "EVENT_NOT_FOUND" } });
       return;
     }
-    if (walletBalance < 100) {
+    if (walletBalance < 80) {
       sendJson(res, 409, { error: { code: "INSUFFICIENT_BALANCE" } });
       return;
     }
-    walletBalance -= 100;
+    walletBalance -= 80;
     event.status = "PUBLISHED";
     event.updatedAt = new Date().toISOString();
     sendJson(res, 200, event);
@@ -2466,11 +2557,11 @@ const server = http.createServer(async (req, res) => {
       sendJson(res, 404, { error: { code: "EVENT_NOT_FOUND" } });
       return;
     }
-    if (walletBalance < 200) {
+    if (walletBalance < 150) {
       sendJson(res, 409, { error: { code: "INSUFFICIENT_BALANCE" } });
       return;
     }
-    walletBalance -= 200;
+    walletBalance -= 150;
     event.isBoosted = true;
     event.boostedUntil = new Date(Date.now() + 7 * 86400_000).toISOString();
     event.updatedAt = new Date().toISOString();
@@ -2992,6 +3083,13 @@ const server = http.createServer(async (req, res) => {
     const sessionId = `room_e2e_${scoreboardRooms.size + 1}_${Date.now()}`;
     const timestamp = new Date().toISOString();
     const isPrivate = Boolean(body.isPrivate);
+    if (!isPrivate && !body.tournamentMatchId) {
+      if (walletBalance < 20) {
+        sendJson(res, 409, { error: { code: "INSUFFICIENT_BALANCE" } });
+        return;
+      }
+      walletBalance -= 20;
+    }
     const room = {
       sessionId,
       ownerId: activeE2eUserId,
@@ -4527,11 +4625,11 @@ function hydrateMockBracketResponse(league, stage, category, entry) {
         return;
       }
       const body = await readBody(req);
-      if (walletBalance < 200) {
-        sendJson(res, 409, { error: { code: "INSUFFICIENT_BALANCE", messageKey: "errors.wallet.insufficient_balance", details: { balance: walletBalance, required: 200 } } });
+      if (walletBalance < 300) {
+        sendJson(res, 409, { error: { code: "INSUFFICIENT_BALANCE", messageKey: "errors.wallet.insufficient_balance", details: { balance: walletBalance, required: 300 } } });
         return;
       }
-      walletBalance -= 200;
+      walletBalance -= 300;
       state.seq += 1;
       const now = new Date().toISOString();
       const id = `league_${state.seq}`;
@@ -4545,7 +4643,7 @@ function hydrateMockBracketResponse(league, stage, category, entry) {
         logoUrl: body.logoUrl ?? null,
         ownerId: activeE2eUserId,
         visibility: body.visibility ?? "PUBLIC",
-        monthlyCoinCost: 200,
+        monthlyCoinCost: 300,
         billingStatus: "ACTIVE",
         lastBilledAt: now,
         billingExpiresAt: new Date(Date.now() + 30 * 86400_000).toISOString(),
@@ -4614,11 +4712,11 @@ function hydrateMockBracketResponse(league, stage, category, entry) {
     }
 
     if (req.method === "POST" && parts.length === 2 && parts[1] === "renew") {
-      if (walletBalance < 200) {
+      if (walletBalance < 300) {
         sendJson(res, 409, { error: { code: "INSUFFICIENT_BALANCE" } });
         return;
       }
-      walletBalance -= 200;
+      walletBalance -= 300;
       league.billingStatus = "ACTIVE";
       league.lastBilledAt = new Date().toISOString();
       league.billingExpiresAt = new Date(Date.now() + 30 * 86400_000).toISOString();
@@ -5093,12 +5191,12 @@ function hydrateMockBracketResponse(league, stage, category, entry) {
     }
 
     if (req.method === "POST" && parts.length === 2 && parts[1] === "stages") {
-      if (walletBalance < 100) {
+      if (walletBalance < 150) {
         sendJson(res, 409, { error: { code: "INSUFFICIENT_BALANCE" } });
         return;
       }
       const body = await readBody(req);
-      walletBalance -= 100;
+      walletBalance -= 150;
       state.seq += 1;
       const stage = {
         id: `stage_${state.seq}`,
@@ -5901,17 +5999,17 @@ function hydrateMockBracketResponse(league, stage, category, entry) {
         return;
       }
       const body = await readBody(req);
-      if (walletBalance < 100) {
+      if (walletBalance < 150) {
         sendJson(res, 402, {
           error: {
             code: "INSUFFICIENT_BALANCE",
             messageKey: "errors.wallet.insufficient_balance",
-            details: { balance: walletBalance, required: 100 }
+            details: { balance: walletBalance, required: 150 }
           }
         });
         return;
       }
-      walletBalance -= 100;
+      walletBalance -= 150;
       stState.seq += 1;
       const now = new Date().toISOString();
       const tid = `st_${stState.seq}`;

@@ -19,7 +19,7 @@ test.describe.serial("Leagues & Tournaments Part 3: Automated Tournament Engine"
     await page.goto("/en/leagues/liga-nipo-brasileira");
     await expect(page.getByTestId("league-detail-header")).toBeVisible();
 
-    // 1. Create Managed Bracket Stage (costs 100 coins -> 900 remaining)
+    // 1. Create Managed Bracket Stage (costs 150 coins -> 850 remaining)
     await page.getByTestId("league-tab-organizer").click();
     await page.getByTestId("toggle-organizer-card-stages").click();
     await page.getByTestId("create-stage-number-input").fill("3");
@@ -33,7 +33,7 @@ test.describe.serial("Leagues & Tournaments Part 3: Automated Tournament Engine"
     await expect(page.getByTestId("stage-created-banner")).toBeVisible();
 
     const balRes = await request.get(`${MOCK_API_BASE}/wallet/balance`);
-    expect((await balRes.json()).balance).toBe(900);
+    expect((await balRes.json()).balance).toBe(850);
 
     // 2. Switch to Brackets & Groups tab and select the managed stage + ELITE_M
     await page.getByTestId("league-tab-brackets").click();

@@ -22,7 +22,7 @@ test.describe.serial("Standalone Tournaments Explorer, Full CRUD & Bracket Engin
       page.getByTestId("tournament-card-st_copa_sp")
     ).toBeVisible();
 
-    // 2. Create standalone tournament (100 coins -> 900 remaining)
+    // 2. Create standalone tournament (150 coins -> 850 remaining)
     await page.getByTestId("toggle-create-tournament-btn").click();
     await page
       .getByTestId("create-tournament-name-input")
@@ -40,7 +40,7 @@ test.describe.serial("Standalone Tournaments Explorer, Full CRUD & Bracket Engin
 
     await expect(page.getByTestId("tournament-created-banner")).toBeVisible();
     const balRes = await request.get(`${MOCK_API_BASE}/wallet/balance`);
-    expect((await balRes.json()).balance).toBe(900);
+    expect((await balRes.json()).balance).toBe(850);
 
     await page.getByTestId("open-created-tournament-link").click();
     await expect(page.getByTestId("tournament-detail-title")).toContainText(
@@ -81,9 +81,9 @@ test.describe.serial("Standalone Tournaments Explorer, Full CRUD & Bracket Engin
     await expect(page.getByTestId("categories-quota-banner")).toContainText("3/3 included");
     await expect(page.getByTestId("extra-category-cost-badge")).toBeVisible();
 
-    // Balance still 900 after 3 included categories; 4th category charges 25 coins -> 875
+    // Balance still 850 after 3 included categories; 4th category charges 25 coins -> 825
     const balBeforeExtra = await request.get(`${MOCK_API_BASE}/wallet/balance`);
-    expect((await balBeforeExtra.json()).balance).toBe(900);
+    expect((await balBeforeExtra.json()).balance).toBe(850);
 
     await page.getByTestId("new-category-name-input").fill("Duplas Extra");
     await page.getByTestId("new-category-code-input").fill("DUP_EX");
@@ -92,7 +92,7 @@ test.describe.serial("Standalone Tournaments Explorer, Full CRUD & Bracket Engin
     await expect(catsPanel).toContainText("Duplas Extra");
 
     const balAfterExtra = await request.get(`${MOCK_API_BASE}/wallet/balance`);
-    expect((await balAfterExtra.json()).balance).toBe(875);
+    expect((await balAfterExtra.json()).balance).toBe(825);
 
     // Edit Feminino and remove temporary extra categories so primary category remains clean
     const femRow = catsPanel
