@@ -29,6 +29,12 @@ export const metadata: Metadata = {
   title: "Rallies",
   description: "Multilingual table tennis platform.",
   manifest: "/manifest.json",
+  icons: {
+    icon: [
+      { url: "/favicon.ico", sizes: "any" }
+    ],
+    shortcut: ["/favicon.ico"]
+  },
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",

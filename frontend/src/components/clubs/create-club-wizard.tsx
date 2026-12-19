@@ -13,6 +13,7 @@ import { useTranslations } from "next-intl";
 import { useOptionalAuthToken } from "@/components/shared/client-auth-token";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { StandaloneColorPicker } from "@/components/ui/color-picker";
 import { Input } from "@/components/ui/input";
 import { dispatchWalletUpdated } from "@/components/wallet/wallet-balance-badge";
 import { getApiBaseUrl } from "@/lib/api/config";
@@ -331,35 +332,12 @@ export const CreateClubWizard: React.FC<CreateClubWizardProps> = ({
                 previewVariant="banner"
               />
             ) : (
-              <div className="flex flex-wrap items-center gap-3 rounded-lg border border-input bg-background px-3.5 py-2.5">
-                <input
-                  type="color"
-                  value={backgroundColorHex}
-                  onChange={(e) => setBackgroundColorHex(e.target.value)}
-                  className="h-8 w-10 cursor-pointer rounded border-0 bg-transparent p-0"
-                  aria-label={t("coverColorLabel")}
-                />
-                <div className="flex flex-wrap gap-1.5">
-                  {COVER_COLOR_PRESETS.map((preset) => (
-                    <button
-                      key={preset}
-                      type="button"
-                      onClick={() => setBackgroundColorHex(preset)}
-                      className={cn(
-                        "h-6 w-6 rounded-full border-2 transition-transform",
-                        backgroundColorHex.toLowerCase() === preset
-                          ? "border-white scale-110"
-                          : "border-transparent"
-                      )}
-                      style={{ backgroundColor: preset }}
-                      aria-label={preset}
-                    />
-                  ))}
-                </div>
-                <span className="ml-auto font-mono text-xs text-muted-foreground">
-                  {backgroundColorHex.toUpperCase()}
-                </span>
-              </div>
+              <StandaloneColorPicker
+                value={backgroundColorHex}
+                onChange={setBackgroundColorHex}
+                presets={COVER_COLOR_PRESETS}
+                ariaLabel={t("coverColorLabel")}
+              />
             )}
             <p className="text-muted-foreground text-xs">{t("coverHint")}</p>
           </div>

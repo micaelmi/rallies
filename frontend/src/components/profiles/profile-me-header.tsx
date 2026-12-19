@@ -36,6 +36,7 @@ type ProfileMeHeaderProps = {
 type HeaderInnerProps = ProfileMeHeaderProps & {
   clerkAvatarUrl: string | null;
   onOpenManageAccount?: () => void;
+  onOpenAccountSecurity?: () => void;
 };
 
 function ProfileMeHeaderInner({
@@ -43,7 +44,8 @@ function ProfileMeHeaderInner({
   initialClerkAvatarUrl,
   coinsAwardedJustNow = 0,
   clerkAvatarUrl,
-  onOpenManageAccount
+  onOpenManageAccount,
+  onOpenAccountSecurity
 }: HeaderInnerProps) {
   const t = useTranslations("profiles.me");
   const tPub = useTranslations("profiles.public");
@@ -239,14 +241,15 @@ function ProfileMeHeaderInner({
               {tApp("viewPublicProfile")}
             </Link>
 
-            {onOpenManageAccount ? (
+            {onOpenAccountSecurity ? (
               <button
                 type="button"
-                onClick={onOpenManageAccount}
+                onClick={onOpenAccountSecurity}
+                data-testid="profile-me-security-trigger"
                 className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-border/70 bg-muted/40 px-3.5 py-2 text-xs font-medium text-muted-foreground transition-colors hover:border-primary/40 hover:bg-accent hover:text-foreground sm:w-auto sm:border-0 sm:bg-transparent sm:px-0 sm:py-1 sm:text-primary sm:hover:bg-transparent sm:hover:underline"
               >
                 <UserCog className="h-3.5 w-3.5 shrink-0" />
-                <span>{t("manageAccountHint")}</span>
+                <span>{t("manageAccountSecurity")}</span>
               </button>
             ) : null}
           </div>
@@ -312,6 +315,9 @@ function ClerkProfileMeHeader(props: ProfileMeHeaderProps) {
       {...props}
       clerkAvatarUrl={user?.imageUrl ?? null}
       onOpenManageAccount={() => clerk.openUserProfile()}
+      onOpenAccountSecurity={() =>
+        clerk.openUserProfile({ __experimental_startPath: "/security" })
+      }
     />
   );
 }

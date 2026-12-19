@@ -275,7 +275,7 @@ export function AppShell({ locale, hasClerk, authSlot, children }: AppShellProps
         { href: "/clubs", key: "clubs", icon: Users },
         { href: "/events", key: "events", icon: Calendar },
         { href: "/scoreboard", key: "scoreboard", icon: Trophy },
-        { href: "/profiles/me", key: "myProfile", icon: User }
+        { href: "/tournaments", key: "tournaments", icon: GitMerge }
       ]
     : [
         { href: "/", key: "home", icon: Home },
@@ -288,7 +288,7 @@ export function AppShell({ locale, hasClerk, authSlot, children }: AppShellProps
     ...(isSignedIn
       ? ([
           { href: "/leagues", key: "leagues", icon: Medal },
-          { href: "/tournaments", key: "tournaments", icon: GitMerge },
+          { href: "/profiles/me", key: "myProfile", icon: User },
           { href: "/profiles", key: "profiles", icon: Users },
           { href: "/profiles/history", key: "matchHistory", icon: History },
           { href: "/wallet", key: "wallet", icon: Coins }
@@ -318,10 +318,14 @@ export function AppShell({ locale, hasClerk, authSlot, children }: AppShellProps
             <div className="hidden items-center gap-3 md:flex">
               <Link
                 href={logoHref}
-                className="inline-flex items-center rounded-lg border border-primary/20 bg-primary/10 px-3.5 py-1.5 text-sm font-bold tracking-wider text-primary transition-colors hover:bg-primary/15"
+                className="inline-flex items-center rounded-lg border border-[#1E3354] bg-[#0F1E36] px-2.5 py-1.5 transition-opacity hover:opacity-90 dark:border-transparent dark:bg-transparent dark:px-1"
                 data-testid="navbar-logo-desktop"
               >
-                RALLIES
+                <img
+                  src="/logo.svg"
+                  alt="Rallies"
+                  className="h-7 w-auto"
+                />
               </Link>
               <Button
                 type="button"
@@ -345,10 +349,14 @@ export function AppShell({ locale, hasClerk, authSlot, children }: AppShellProps
             <div className="flex items-center md:hidden">
               <Link
                 href={logoHref}
-                className="inline-flex items-center rounded-lg border border-primary/20 bg-primary/10 px-3 py-1 text-sm font-bold tracking-wider text-primary transition-colors hover:bg-primary/15"
+                className="inline-flex items-center rounded-lg border border-[#1E3354] bg-[#0F1E36] px-2 py-1 transition-opacity hover:opacity-90 dark:border-transparent dark:bg-transparent dark:px-0.5"
                 data-testid="navbar-logo-mobile"
               >
-                RALLIES
+                <img
+                  src="/logo.svg"
+                  alt="Rallies"
+                  className="h-6 w-auto"
+                />
               </Link>
             </div>
 
@@ -375,10 +383,14 @@ export function AppShell({ locale, hasClerk, authSlot, children }: AppShellProps
           <div className="mx-auto flex h-14 max-w-content items-center justify-between gap-3 px-4 sm:px-6 lg:px-8 md:h-16">
             <Link
               href="/"
-              className="inline-flex items-center rounded-lg border border-primary/20 bg-primary/10 px-3.5 py-1.5 text-sm font-bold tracking-wider text-primary transition-colors hover:bg-primary/15"
+              className="inline-flex items-center rounded-lg border border-[#1E3354] bg-[#0F1E36] px-2.5 py-1.5 transition-opacity hover:opacity-90 dark:border-transparent dark:bg-transparent dark:px-1"
               data-testid="navbar-logo-signed-out"
             >
-              RALLIES
+              <img
+                src="/logo.svg"
+                alt="Rallies"
+                className="h-7 w-auto"
+              />
             </Link>
 
             <div className="flex items-center gap-2 sm:gap-3" data-testid="signed-out-nav-actions">

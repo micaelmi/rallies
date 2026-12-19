@@ -21,6 +21,7 @@ import { tactileButtonClasses } from "@/components/shared/tactile-button-styles"
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { DateTimePickerInput } from "@/components/ui/date-picker";
 import { Input } from "@/components/ui/input";
 import { dispatchWalletUpdated } from "@/components/wallet/wallet-balance-badge";
 import type {
@@ -356,18 +357,17 @@ export function TournamentsExplorerClient({
               />
             </label>
 
-            <label className="space-y-1">
+            <div className="space-y-1">
               <span className="text-xs font-medium text-muted-foreground">
                 {t("startsAtLabel")}
               </span>
-              <Input
-                type="datetime-local"
+              <DateTimePickerInput
                 required
                 value={startsAt}
-                onChange={(e) => setStartsAt(e.target.value)}
-                data-testid="create-tournament-starts-input"
+                onChange={setStartsAt}
+                testId="create-tournament-starts-input"
               />
-            </label>
+            </div>
 
             <label className="space-y-1">
               <span className="text-xs font-medium text-muted-foreground">

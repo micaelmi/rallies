@@ -28,9 +28,9 @@ export const SiteHeader = async ({ locale }: SiteHeaderProps) => {
         <div className="flex justify-between items-center gap-4">
           <Link
             href="/"
-            className="inline-flex items-center bg-primary/10 hover:bg-primary/15 px-3.5 py-1.5 border border-primary/20 rounded-lg font-bold text-primary text-sm tracking-wider transition-colors"
+            className="inline-flex items-center rounded-lg border border-[#1E3354] bg-[#0F1E36] px-2.5 py-1.5 transition-opacity hover:opacity-90 dark:border-transparent dark:bg-transparent dark:px-1"
           >
-            RALLIES
+            <img src="/logo.svg" alt="Rallies" className="h-7 w-auto" />
           </Link>
           <div className="flex items-center gap-2">
             <LocaleSwitcher locale={locale} />

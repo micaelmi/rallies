@@ -117,11 +117,23 @@ export const CLUB_TIER_META: Record<
 
 export const COVER_COLOR_PRESETS = [
   "#0f172a",
+  "#1e293b",
+  "#0b3b60",
   "#1d4ed8",
+  "#0284c7",
+  "#0d9488",
   "#047857",
+  "#15803d",
+  "#65a30d",
+  "#ca8a04",
+  "#d97706",
+  "#ea580c",
   "#7c2d12",
+  "#dc2626",
+  "#be123c",
+  "#db2777",
   "#6d28d9",
-  "#be123c"
+  "#4338ca"
 ] as const;
 
 export function isBrazilCountry(country: string): boolean {

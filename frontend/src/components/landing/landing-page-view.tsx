@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
+import { isEventActivelyBoosted } from "@/components/events/event-types";
 import { FreeScoreboardDemo } from "./free-scoreboard-demo";
 
 export type LandingEventItem = {
@@ -16,6 +17,7 @@ export type LandingEventItem = {
   country: string | null;
   startAt: string;
   isBoosted: boolean;
+  boostedUntil?: string | null;
 };
 
 export type LandingClubItem = {
@@ -184,7 +186,7 @@ export async function LandingPageView({ locale, events, clubs }: LandingPageView
                         <Calendar className="h-3.5 w-3.5 text-primary" />
                         {dateFormatter.format(new Date(event.startAt))}
                       </span>
-                      {event.isBoosted ? (
+                      {isEventActivelyBoosted(event) ? (
                         <Badge className="gap-1 bg-amber-500/20 text-amber-300">
                           <Sparkles className="h-3 w-3" />
                           {t("eventsPreview.boosted")}

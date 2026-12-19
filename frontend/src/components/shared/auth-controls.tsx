@@ -1,6 +1,7 @@
 import { Suspense } from "react";
-import { Show, UserButton } from "@clerk/nextjs";
+import { Show } from "@clerk/nextjs";
 import { WalletBalanceBadge } from "@/components/wallet/wallet-balance-badge";
+import { NavbarProfileLink } from "./navbar-profile-link";
 
 export const AuthControls = async () => {
   if (!process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY) {
@@ -12,7 +13,7 @@ export const AuthControls = async () => {
       <Show when="signed-in">
         <div className="flex items-center gap-2.5">
           <WalletBalanceBadge />
-          <UserButton />
+          <NavbarProfileLink />
         </div>
       </Show>
     </Suspense>

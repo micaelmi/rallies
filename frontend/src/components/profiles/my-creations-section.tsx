@@ -2,15 +2,17 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import {
-  Archive,
   Calendar,
   CheckCircle2,
   ExternalLink,
   MapPin,
   Pencil,
   Save,
+  Sparkles,
+  Trash2,
   Users,
-  X
+  X,
+  Archive
 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
@@ -26,6 +28,11 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { getApiBaseUrl } from "@/lib/api/config";
+import {
+  EventArchiveConfirmModal,
+  EventDeleteDraftConfirmModal
+} from "@/components/events/event-confirm-modals";
+import { isEventActivelyBoosted } from "@/components/events/event-types";
 import {
   buildInstagramUrlFromHandle,
   extractInstagramHandle,
@@ -89,16 +96,10 @@ type OwnedEventItem = {
   endAt: string;
   status: "DRAFT" | "PUBLISHED" | "CANCELLED" | "ARCHIVED";
   isBoosted: boolean;
+  boostedUntil?: string | null;
 };
 
 type StatusFilter = "all" | "active" | "inactive";
-
-function toDatetimeLocalValue(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return "";
-  const pad = (value: number) => String(value).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
-}
 
 export function MyCreationsSection() {
   const t = useTranslations("profiles.me");
@@ -114,7 +115,11 @@ export function MyCreationsSection() {
   const [isLoading, setIsLoading] = useState(true);
 
   const [editingClub, setEditingClub] = useState<OwnedClubItem | null>(null);
-  const [editingEvent, setEditingEvent] = useState<OwnedEventItem | null>(null);
+  const [archivingEventTarget, setArchivingEventTarget] =
+    useState<OwnedEventItem | null>(null);
+  const [deletingDraftTarget, setDeletingDraftTarget] =
+    useState<OwnedEventItem | null>(null);
+  const [eventActionError, setEventActionError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [bannerMessage, setBannerMessage] = useState<{
     type: "success" | "error";
@@ -138,19 +143,6 @@ export function MyCreationsSection() {
   const [clubMapsUrl, setClubMapsUrl] = useState("");
   const [clubDescription, setClubDescription] = useState("");
   const [clubStatus, setClubStatus] = useState<"ACTIVE" | "INACTIVE" | "ARCHIVED">("ACTIVE");
-
-  // Event editor fields
-  const [eventTitle, setEventTitle] = useState("");
-  const [eventCountry, setEventCountry] = useState("");
-  const [eventState, setEventState] = useState("");
-  const [eventCity, setEventCity] = useState("");
-  const [eventAddress, setEventAddress] = useState("");
-  const [eventDescription, setEventDescription] = useState("");
-  const [eventStartDate, setEventStartDate] = useState("");
-  const [eventEndDate, setEventEndDate] = useState("");
-  const [eventStatus, setEventStatus] = useState<
-    "DRAFT" | "PUBLISHED" | "CANCELLED" | "ARCHIVED"
-  >("DRAFT");
 
   useEffect(() => {
     let active = true;
@@ -199,7 +191,6 @@ export function MyCreationsSection() {
   }, [getToken]);
 
   function openClubEditor(club: OwnedClubItem) {
-    setEditingEvent(null);
     setEditingClub(club);
     setClubName(club.name);
     setClubEmail(club.email);
@@ -217,21 +208,6 @@ export function MyCreationsSection() {
     setClubMapsUrl(club.mapsUrl ?? "");
     setClubDescription(club.description);
     setClubStatus(club.status);
-    setBannerMessage(null);
-  }
-
-  function openEventEditor(item: OwnedEventItem) {
-    setEditingClub(null);
-    setEditingEvent(item);
-    setEventTitle(item.title);
-    setEventCountry(item.country ?? "");
-    setEventState(item.state ?? "");
-    setEventCity(item.city ?? "");
-    setEventAddress(item.address);
-    setEventDescription(item.description);
-    setEventStartDate(toDatetimeLocalValue(item.startAt));
-    setEventEndDate(toDatetimeLocalValue(item.endAt));
-    setEventStatus(item.status);
     setBannerMessage(null);
   }
 
@@ -324,70 +300,48 @@ export function MyCreationsSection() {
     }
   }
 
-  async function handleSaveEvent(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    if (!editingEvent) return;
-
+  async function handleConfirmArchiveEvent() {
+    if (!archivingEventTarget) return;
     setIsSaving(true);
+    setEventActionError(null);
     setBannerMessage(null);
     try {
       const token = await getToken();
-      const payload: Record<string, unknown> = {
-        title: eventTitle.trim(),
-        description: eventDescription.trim(),
-        country: eventCountry.trim() ? eventCountry.trim() : null,
-        state: eventState.trim() ? eventState.trim() : null,
-        city: eventCity.trim() ? eventCity.trim() : null,
-        address: eventAddress.trim(),
-        startDate: new Date(eventStartDate).toISOString(),
-        endDate: new Date(eventEndDate).toISOString()
-      };
-
-      if (
-        eventStatus !== editingEvent.status &&
-        (eventStatus === "DRAFT" ||
-          eventStatus === "CANCELLED" ||
-          eventStatus === "ARCHIVED")
-      ) {
-        payload.status = eventStatus;
-      }
-
       const res = await fetch(
-        `${getApiBaseUrl()}/events/${encodeURIComponent(editingEvent.id)}`,
+        `${getApiBaseUrl()}/events/${encodeURIComponent(archivingEventTarget.id)}/archive`,
         {
-          method: "PATCH",
+          method: "POST",
           headers: {
-            "Content-Type": "application/json",
             ...(token ? { Authorization: `Bearer ${token}` } : {})
-          },
-          body: JSON.stringify(payload)
+          }
         }
       );
-
       if (!res.ok) {
-        setBannerMessage({ type: "error", text: t("updateFailedBanner") });
+        setEventActionError(tEvents("archiveError"));
         return;
       }
-
       const updated = (await res.json()) as OwnedEventItem;
       setEvents((prev) =>
         prev.map((item) => (item.id === updated.id ? updated : item))
       );
-      setEditingEvent(null);
-      setBannerMessage({ type: "success", text: t("updatedBanner") });
+      setArchivingEventTarget(null);
+      setBannerMessage({ type: "success", text: tEvents("archivedSuccess") });
     } catch {
-      setBannerMessage({ type: "error", text: t("updateFailedBanner") });
+      setEventActionError(tEvents("archiveError"));
     } finally {
       setIsSaving(false);
     }
   }
 
-  async function handleArchiveEvent(eventId: string) {
+  async function handleConfirmDeleteDraft() {
+    if (!deletingDraftTarget) return;
+    setIsSaving(true);
+    setEventActionError(null);
     setBannerMessage(null);
     try {
       const token = await getToken();
       const res = await fetch(
-        `${getApiBaseUrl()}/events/${encodeURIComponent(eventId)}`,
+        `${getApiBaseUrl()}/events/${encodeURIComponent(deletingDraftTarget.id)}`,
         {
           method: "DELETE",
           headers: {
@@ -396,19 +350,18 @@ export function MyCreationsSection() {
         }
       );
       if (!res.ok) {
-        setBannerMessage({ type: "error", text: t("updateFailedBanner") });
+        setEventActionError(tEvents("deleteDraftError"));
         return;
       }
-      const updated = (await res.json()) as OwnedEventItem;
       setEvents((prev) =>
-        prev.map((item) => (item.id === updated.id ? updated : item))
+        prev.filter((item) => item.id !== deletingDraftTarget.id)
       );
-      if (editingEvent?.id === eventId) {
-        setEditingEvent(null);
-      }
-      setBannerMessage({ type: "success", text: t("updatedBanner") });
+      setDeletingDraftTarget(null);
+      setBannerMessage({ type: "success", text: tEvents("deleteDraftSuccess") });
     } catch {
-      setBannerMessage({ type: "error", text: t("updateFailedBanner") });
+      setEventActionError(tEvents("deleteDraftError"));
+    } finally {
+      setIsSaving(false);
     }
   }
 
@@ -481,7 +434,6 @@ export function MyCreationsSection() {
               variant={activeTab === "clubs" ? "default" : "outline"}
               onClick={() => {
                 setActiveTab("clubs");
-                setEditingEvent(null);
               }}
               className="w-full justify-center gap-1.5 sm:w-auto"
               data-testid="creations-tab-clubs"
@@ -882,224 +834,129 @@ export function MyCreationsSection() {
           </>
         ) : (
           <>
-            {editingEvent ? (
-              <form
-                onSubmit={handleSaveEvent}
-                className="space-y-4 rounded-xl border border-primary/30 bg-muted p-4"
-                data-testid="creations-event-edit-form"
-              >
-                <div className="flex items-center justify-between">
-                  <p className="font-semibold text-foreground text-sm">
-                    {t("editItem")}: {editingEvent.title}
-                  </p>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setEditingEvent(null)}
-                  >
-                    <X className="h-4 w-4" />
-                  </Button>
-                </div>
-
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <label className="space-y-1">
-                    <span className="font-medium text-xs">{tEvents("titleLabel")}</span>
-                    <Input
-                      required
-                      minLength={3}
-                      value={eventTitle}
-                      onChange={(e) => setEventTitle(e.target.value)}
-                    />
-                  </label>
-                  <label className="space-y-1">
-                    <span className="font-medium text-xs">{t("eventStatusLabel")}</span>
-                    <select
-                      value={eventStatus}
-                      onChange={(e) =>
-                        setEventStatus(
-                          e.target.value as
-                            | "DRAFT"
-                            | "PUBLISHED"
-                            | "CANCELLED"
-                            | "ARCHIVED"
-                        )
-                      }
-                      className="flex h-10 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm"
-                    >
-                      {editingEvent.status === "PUBLISHED" && (
-                        <option value="PUBLISHED">PUBLISHED</option>
-                      )}
-                      <option value="DRAFT">DRAFT</option>
-                      <option value="CANCELLED">CANCELLED</option>
-                      <option value="ARCHIVED">ARCHIVED</option>
-                    </select>
-                  </label>
-                  <label className="space-y-1">
-                    <span className="font-medium text-xs">{tEvents("countryLabel")}</span>
-                    <Input
-                      value={eventCountry}
-                      onChange={(e) => setEventCountry(e.target.value)}
-                    />
-                  </label>
-                  <label className="space-y-1">
-                    <span className="font-medium text-xs">{tEvents("stateLabel")}</span>
-                    <Input
-                      value={eventState}
-                      onChange={(e) => setEventState(e.target.value)}
-                    />
-                  </label>
-                  <label className="space-y-1">
-                    <span className="font-medium text-xs">{tEvents("cityLabel")}</span>
-                    <Input
-                      value={eventCity}
-                      onChange={(e) => setEventCity(e.target.value)}
-                    />
-                  </label>
-                  <label className="space-y-1">
-                    <span className="font-medium text-xs">{tEvents("addressLabel")}</span>
-                    <Input
-                      required
-                      value={eventAddress}
-                      onChange={(e) => setEventAddress(e.target.value)}
-                    />
-                  </label>
-                  <label className="space-y-1">
-                    <span className="font-medium text-xs">{tEvents("startDateLabel")}</span>
-                    <Input
-                      type="datetime-local"
-                      required
-                      value={eventStartDate}
-                      onChange={(e) => setEventStartDate(e.target.value)}
-                    />
-                  </label>
-                  <label className="space-y-1">
-                    <span className="font-medium text-xs">{tEvents("endDateLabel")}</span>
-                    <Input
-                      type="datetime-local"
-                      required
-                      value={eventEndDate}
-                      onChange={(e) => setEventEndDate(e.target.value)}
-                    />
-                  </label>
-                </div>
-
-                <label className="block space-y-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-medium text-xs">{tEvents("descriptionLabel")}</span>
-                    <span className="text-muted-foreground text-xs">
-                      {tEvents("descriptionCounter", { count: eventDescription.length })}
-                    </span>
-                  </div>
-                  <textarea
-                    required
-                    rows={3}
-                    maxLength={2000}
-                    value={eventDescription}
-                    onChange={(e) => setEventDescription(e.target.value)}
-                    className="flex w-full rounded-lg border border-input bg-background px-3 py-2 text-sm"
-                  />
-                </label>
-
-                <div className="flex gap-2">
-                  <Button type="submit" size="sm" disabled={isSaving} className="gap-1.5">
-                    <Save className="h-3.5 w-3.5" />
-                    <span>{isSaving ? t("savingChanges") : t("saveChanges")}</span>
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={() => setEditingEvent(null)}
-                  >
-                    {t("closeEditor")}
-                  </Button>
-                </div>
-              </form>
-            ) : null}
-
             {filteredEvents.length === 0 ? (
               <p className="py-6 text-center text-muted-foreground text-sm">
                 {t("noOwnedEvents")}
               </p>
             ) : (
               <div className="grid gap-3 sm:grid-cols-2">
-                {filteredEvents.map((event) => (
-                  <div
-                    key={event.id}
-                    data-testid={`owned-event-${event.id}`}
-                    className="flex flex-col justify-between gap-3 rounded-xl border border-border bg-card p-4"
-                  >
-                    <div>
-                      <div className="flex items-start justify-between gap-2">
-                        <h4 className="font-semibold text-foreground text-base">
-                          {event.title}
-                        </h4>
-                        <Badge
-                          variant={
-                            event.status === "PUBLISHED"
-                              ? "success"
-                              : "secondary"
-                          }
-                        >
-                          {getEventStatusLabel(event.status)}
-                        </Badge>
+                {filteredEvents.map((event) => {
+                  const activelyBoosted = isEventActivelyBoosted(event);
+                  return (
+                    <div
+                      key={event.id}
+                      data-testid={`owned-event-${event.id}`}
+                      className="flex flex-col justify-between gap-3 rounded-xl border border-border bg-card p-4"
+                    >
+                      <div>
+                        <div className="flex items-start justify-between gap-2">
+                          <h4 className="font-semibold text-foreground text-base">
+                            {event.title}
+                          </h4>
+                          <div className="flex shrink-0 items-center gap-1.5">
+                            {activelyBoosted ? (
+                              <Badge className="gap-1 bg-amber-500/20 text-amber-300">
+                                <Sparkles className="h-3 w-3" />
+                                <span>{tEvents("promotedBadge")}</span>
+                              </Badge>
+                            ) : null}
+                            <Badge
+                              variant={
+                                event.status === "PUBLISHED"
+                                  ? "success"
+                                  : "secondary"
+                              }
+                            >
+                              {getEventStatusLabel(event.status)}
+                            </Badge>
+                          </div>
+                        </div>
+                        <p className="mt-1 text-muted-foreground text-xs">
+                          {dateFormatter.format(new Date(event.startAt))}
+                        </p>
+                        <p className="mt-1 flex items-center gap-1.5 text-muted-foreground text-xs">
+                          <MapPin className="h-3.5 w-3.5 shrink-0" />
+                          <span>
+                            {[event.city, event.state, event.country]
+                              .filter(Boolean)
+                              .join(", ")}
+                          </span>
+                        </p>
                       </div>
-                      <p className="mt-1 text-muted-foreground text-xs">
-                        {dateFormatter.format(new Date(event.startAt))}
-                      </p>
-                      <p className="mt-1 flex items-center gap-1.5 text-muted-foreground text-xs">
-                        <MapPin className="h-3.5 w-3.5 shrink-0" />
-                        <span>
-                          {[event.city, event.state, event.country]
-                            .filter(Boolean)
-                            .join(", ")}
-                        </span>
-                      </p>
-                    </div>
 
-                    <div className="flex flex-wrap gap-2 pt-2">
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        onClick={() => openEventEditor(event)}
-                        className="gap-1.5"
-                      >
-                        <Pencil className="h-3.5 w-3.5" />
-                        <span>{t("editItem")}</span>
-                      </Button>
-                      {event.status !== "ARCHIVED" && (
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => handleArchiveEvent(event.id)}
-                          className="gap-1.5 text-muted-foreground hover:text-destructive"
+                      <div className="flex flex-wrap gap-2 pt-2">
+                        <Link
+                          href={`/events/${encodeURIComponent(event.id)}/manage`}
+                          data-testid={`owned-event-edit-${event.id}`}
+                          className={cn(
+                            buttonVariants({ variant: "outline", size: "sm" }),
+                            "gap-1.5"
+                          )}
                         >
-                          <Archive className="h-3.5 w-3.5" />
-                          <span>{t("archiveItem")}</span>
-                        </Button>
-                      )}
-                      <Link
-                        href={`/events/${encodeURIComponent(event.id)}`}
-                        className={cn(
-                          buttonVariants({ variant: "ghost", size: "sm" }),
-                          "gap-1.5"
-                        )}
-                      >
-                        <span>
-                          {event.status === "DRAFT"
-                            ? t("publishDraft")
-                            : t("viewItem")}
-                        </span>
-                        <ExternalLink className="h-3.5 w-3.5" />
-                      </Link>
+                          <Pencil className="h-3.5 w-3.5" />
+                          <span>{t("editItem")}</span>
+                        </Link>
+                        {event.status === "DRAFT" ? (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            data-testid={`owned-event-delete-${event.id}`}
+                            onClick={() => {
+                              setEventActionError(null);
+                              setDeletingDraftTarget(event);
+                            }}
+                            className="gap-1.5 text-muted-foreground hover:text-destructive"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                            <span>{tEvents("deleteDraftButton")}</span>
+                          </Button>
+                        ) : event.status === "PUBLISHED" ? (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            data-testid={`owned-event-archive-${event.id}`}
+                            onClick={() => {
+                              setEventActionError(null);
+                              setArchivingEventTarget(event);
+                            }}
+                            className="gap-1.5 text-muted-foreground hover:text-destructive"
+                          >
+                            <Archive className="h-3.5 w-3.5" />
+                            <span>{t("archiveItem")}</span>
+                          </Button>
+                        ) : null}
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
+
+            <EventArchiveConfirmModal
+              open={Boolean(archivingEventTarget)}
+              eventTitle={archivingEventTarget?.title ?? ""}
+              isSubmitting={isSaving}
+              errorMessage={eventActionError}
+              onConfirm={() => void handleConfirmArchiveEvent()}
+              onCancel={() => {
+                setArchivingEventTarget(null);
+                setEventActionError(null);
+              }}
+            />
+
+            <EventDeleteDraftConfirmModal
+              open={Boolean(deletingDraftTarget)}
+              eventTitle={deletingDraftTarget?.title ?? ""}
+              isSubmitting={isSaving}
+              errorMessage={eventActionError}
+              onConfirm={() => void handleConfirmDeleteDraft()}
+              onCancel={() => {
+                setDeletingDraftTarget(null);
+                setEventActionError(null);
+              }}
+            />
           </>
         )}
       </CardContent>

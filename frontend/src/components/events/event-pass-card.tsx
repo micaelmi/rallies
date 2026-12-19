@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import {
   getEventTagLabel,
+  isEventActivelyBoosted,
   type EventRecordView,
   type EventTagItem
 } from "@/components/events/event-types";
@@ -21,7 +22,7 @@ export type EventPassCardItem = Pick<
   Partial<
     Pick<
       EventRecordView,
-      "endAt" | "imageUrl" | "description" | "tags" | "status"
+      "endAt" | "imageUrl" | "description" | "tags" | "status" | "boostedUntil"
     >
   >;
 
@@ -106,13 +107,14 @@ export function EventPassCard({
   const locationParts = [event.city, event.state, event.country].filter(Boolean);
   const visibleTags = (event.tags ?? []).slice(0, 3);
   const extraTagCount = Math.max(0, (event.tags ?? []).length - 3);
+  const activelyBoosted = isEventActivelyBoosted(event);
 
   return (
     <Card
       data-testid={testId}
       className={cn(
         "group relative flex h-full cursor-pointer flex-col justify-between overflow-visible rounded-2xl border bg-card shadow-md transition-all hover:-translate-y-0.5 focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 focus-within:ring-offset-background",
-        event.isBoosted
+        activelyBoosted
           ? "border-amber-500/60 hover:border-amber-400"
           : "border-border hover:border-primary/60",
         className
@@ -138,7 +140,7 @@ export function EventPassCard({
           <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-black/20" />
 
           <div className="absolute left-3 top-3 flex flex-wrap items-center gap-1.5 pr-16">
-            {event.isBoosted ? (
+            {activelyBoosted ? (
               <Badge className="gap-1 border-amber-300/60 bg-gradient-to-r from-amber-400 to-amber-500 text-[11px] font-bold text-slate-950 shadow-md">
                 <Sparkles className="h-3 w-3" />
                 <span>{tLanding("eventsPreview.boosted")}</span>

@@ -260,6 +260,7 @@
     },
     "me": {
       "manageAccountHint": "Clique na foto para gerenciar imagem e conta no Clerk",
+      "manageAccountSecurity": "Gerenciar segurança da conta",
       "syncingAccount": "Sincronizando conta...",
       "rewardPendingTitle": "Complete sua ficha de atleta para ganhar +50 Moedas!",
       "rewardPendingDescription": "Preencha país, empunhadura, mão dominante, estilo de jogo, categoria e rating (ou marque Casual / Iniciante) para desbloquear 50 moedas.",
@@ -992,6 +993,37 @@
     "archiving": "Arquivando...",
     "cancelAction": "Cancelar",
     "archiveError": "Não foi possível arquivar o evento.",
+    "archiveConfirmCoinWarning": "As moedas já gastas para publicar ou impulsionar este evento deixarão de ter efeito. Para reativá-lo depois, será necessário pagar novamente a taxa de 80 Moedas.",
+    "archivedSuccess": "Evento arquivado. Qualquer impulsionamento ativo foi encerrado.",
+    "deleteDraftButton": "Excluir Rascunho",
+    "deleteDraftConfirmTitle": "Excluir este rascunho?",
+    "deleteDraftConfirmDescription": "Esta ação exclui o rascunho permanentemente e não pode ser desfeita.",
+    "deleteDraftConfirmAction": "Excluir permanentemente",
+    "deletingDraft": "Excluindo...",
+    "deleteDraftError": "Não foi possível excluir o rascunho.",
+    "deleteDraftSuccess": "Rascunho excluído.",
+    "manageInProfileNotice": "Você pode gerenciar este rascunho — e qualquer evento publicado — a qualquer momento no final da página Meu Perfil.",
+    "goToMyProfile": "Ir para Meu Perfil",
+    "backToMyProfile": "Voltar para Meu Perfil",
+    "viewPublicEvent": "Ver Página Pública",
+    "manageStatusLabel": "Status do Evento",
+    "manageStatusBoosted": "Publicado e Impulsionado",
+    "manageStatusBoostedHint": "Seu evento está em destaque na seção Impulsionados.",
+    "manageStatusPublishedHint": "Seu evento está ativo no marketplace. Impulsione para ganhar mais destaque.",
+    "manageStatusArchivedHint": "Seu evento está oculto do marketplace. Edite os dados e pague 80 Moedas para republicar.",
+    "manageStatusDraftHint": "Seu rascunho ainda não está público. Revise abaixo e pague 80 Moedas para publicar.",
+    "boostExpiresAt": "Impulsionamento ativo até {date}",
+    "backToEditForm": "Voltar",
+    "editInfoButton": "Editar Informações",
+    "republishButton": "Republicar Evento (80 Moedas)",
+    "republishedSuccess": "Evento republicado! Ele voltou a aparecer no marketplace.",
+    "managePublishButton": "Gerenciar / Publicar",
+    "insufficientCoinsError": "Saldo de moedas insuficiente para concluir esta ação.",
+    "alreadyBoostedError": "Este evento já possui um impulsionamento ativo.",
+    "editLockedEnded": "Este evento já terminou e não pode mais ser editado. Arquive e republique para criar uma nova edição.",
+    "editLockedTitleStarted": "O título do evento fica bloqueado após o início.",
+    "editLockedDateShift": "As datas de um evento publicado só podem ser alteradas em até ±{days} dias da data publicada originalmente. Arquive e republique para agendar um novo evento.",
+    "dateShiftPolicyHint": "As datas podem ser ajustadas em até ±{days} dias da data publicada originalmente.",
     "statuses": {
       "DRAFT": "Rascunho",
       "PUBLISHED": "Publicado",
@@ -1795,6 +1827,86 @@
           "body": "Podemos atualizar estes Termos periodicamente conforme o Rallies evolui. O uso contínuo após alterações indica concordância com os Termos revisados. Dúvidas? Fale conosco na página de Suporte ou pelo e-mail micaelmiranda124@gmail.com."
         }
       }
+    }
+  },
+  "preview": {
+    "metaTitle": "Prévia de Componentes UI | Rallies",
+    "metaDescription": "Página de visualização para testar color-picker, date-picker e os dois inputs de imagem antes de usá-los nos formulários.",
+    "badge": "Prévia de UI",
+    "title": "Laboratório de Componentes",
+    "subtitle": "Analise visualmente e teste a interação de color-picker, date-picker, input-image e input-image-with-preview antes de adotá-los nos formulários do Rallies.",
+    "modeForm": "Controlado por formulário",
+    "modeState": "Controlado por state",
+    "colorPicker": {
+      "title": "ColorPicker",
+      "description": "Seletor hexadecimal com popup interativo (react-colorful). Clique na faixa colorida para abrir ou fechar o picker.",
+      "formLabel": "Cor principal (valueControlBy=\"form\")",
+      "stateLabel": "Cor secundária (valueControlBy=\"state\")"
+    },
+    "datePicker": {
+      "title": "DatePicker",
+      "description": "Seletor de data e horário com Popover e calendário localizado em pt-BR (react-day-picker + date-fns).",
+      "fieldLabel": "Data e horário de exemplo"
+    },
+    "inputImage": {
+      "title": "InputImage",
+      "description": "Input compacto de upload de imagem com botão de remover. Exibido nos modos form e state.",
+      "formLabel": "Imagem (valueControlBy=\"form\")",
+      "stateLabel": "Imagem (valueControlBy=\"state\")"
+    },
+    "inputImageWithPreview": {
+      "title": "InputImageWithPreview",
+      "description": "Input de upload com miniatura de pré-visualização ao lado e botão de remoção.",
+      "fieldLabel": "Banner ou avatar com preview"
+    },
+    "actions": {
+      "submit": "Enviar prévia",
+      "reset": "Resetar"
+    },
+    "inspector": {
+      "liveStateTitle": "Estado ao vivo",
+      "submittedStateTitle": "Último envio",
+      "primaryColor": "Cor (form)",
+      "stateColor": "Cor (state)",
+      "eventDate": "Data selecionada",
+      "formImage": "InputImage (form)",
+      "stateFile": "InputImage (state)",
+      "previewImage": "InputImageWithPreview",
+      "noFileSelected": "Nenhum arquivo",
+      "noDateSelected": "Nenhuma data",
+      "notSubmittedYet": "Clique em \"Enviar prévia\" para capturar o snapshot atual."
+    }
+  },
+  "notFound": {
+    "badge": "Fora da mesa",
+    "title": "Ponto perdido — página não encontrada",
+    "description": "Essa bola passou longe da mesa. A página que você procura não existe ou pode ter sido movida.",
+    "primaryCta": "Voltar para o Início",
+    "secondaryCta": "Ir para o Painel",
+    "errorLabel": "Código do erro",
+    "mascotAlt": "Mascote do Rallies triste"
+  },
+  "ui": {
+    "datePicker": {
+      "placeholderDate": "Selecione uma data",
+      "placeholderDateTime": "Selecione uma data e horário",
+      "timeLabel": "Horário"
+    },
+    "imageInput": {
+      "noImage": "Sem imagem",
+      "selectImage": "Selecione uma imagem",
+      "selectedImage": "Imagem selecionada",
+      "emptyClickToAdd": "Sem imagem. Clique para adicionar.",
+      "uploading": "Enviando imagem...",
+      "removeImage": "Remover imagem",
+      "previewAlt": "Pré-visualização da imagem"
+    },
+    "colorPicker": {
+      "hexLabel": "Hex:",
+      "hexPlaceholder": "#000000",
+      "changeColor": "Alterar cor",
+      "close": "Fechar",
+      "presetsLabel": "Cores predefinidas"
     }
   }
 }

@@ -7,14 +7,17 @@ import {
   Calendar,
   CheckCircle2,
   ExternalLink,
+  Lock,
   Mail,
   MapPin,
   MessageCircle,
   Pencil,
   Phone,
+  Rocket,
   Save,
   Sparkles,
   Tag,
+  Trash2,
   User,
   X
 } from "lucide-react";
@@ -22,18 +25,33 @@ import { useLocale, useTranslations } from "next-intl";
 import { Link, useRouter } from "@/i18n/navigation";
 import { EventBannerUpload } from "@/components/events/event-banner-upload";
 import {
+  EventArchiveConfirmModal,
+  EventDeleteDraftConfirmModal
+} from "@/components/events/event-confirm-modals";
+import {
   buildWhatsAppUrl,
+  EVENT_BOOST_DURATION_DAYS,
+  EVENT_DATE_SHIFT_WINDOW_DAYS,
   EVENT_DESCRIPTION_MAX_LENGTH,
+  getDefaultEventCountry,
+  getEventDateShiftBounds,
   getEventTagLabel,
+  hasEventStarted,
+  isEventActivelyBoosted,
+  isEventFinished,
   phoneHasValidDigits,
+  toDatetimeLocalValue,
   type EventRecordView,
   type EventTagItem
 } from "@/components/events/event-types";
 import { useOptionalAuthToken } from "@/components/shared/client-auth-token";
+import { tactileButtonClasses } from "@/components/shared/tactile-button";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { DateTimePickerInput } from "@/components/ui/date-picker";
 import { Input } from "@/components/ui/input";
+import { dispatchWalletUpdated } from "@/components/wallet/wallet-balance-badge";
 import { getApiBaseUrl } from "@/lib/api/config";
 import { cn } from "@/lib/utils";
 
@@ -47,14 +65,15 @@ type IdentitySummary = {
   role?: "USER" | "PLATFORM_ADMIN";
 };
 
-function toDatetimeLocalValue(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) {
-    return "";
-  }
-  const pad = (value: number) => String(value).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
-}
+type ApiErrorBody = {
+  error?: {
+    code?: string;
+    message?: string;
+    details?: {
+      reason?: string;
+    };
+  };
+};
 
 export function EventDetailClient({
   initialEvent,
@@ -78,12 +97,22 @@ export function EventDetailClient({
   const [isArchiving, setIsArchiving] = useState(false);
   const [archiveError, setArchiveError] = useState<string | null>(null);
 
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  const [isBoosting, setIsBoosting] = useState(false);
+  const [boostSuccess, setBoostSuccess] = useState(false);
+  const [boostError, setBoostError] = useState<string | null>(null);
+
   const [imageUrl, setImageUrl] = useState(initialEvent.imageUrl ?? "");
   const [title, setTitle] = useState(initialEvent.title);
   const [description, setDescription] = useState(initialEvent.description);
   const [city, setCity] = useState(initialEvent.city ?? "");
   const [stateRegion, setStateRegion] = useState(initialEvent.state ?? "");
-  const [country, setCountry] = useState(initialEvent.country ?? "Brazil");
+  const [country, setCountry] = useState(
+    initialEvent.country ?? getDefaultEventCountry(locale)
+  );
   const [address, setAddress] = useState(initialEvent.address);
   const [startDate, setStartDate] = useState(toDatetimeLocalValue(initialEvent.startAt));
   const [endDate, setEndDate] = useState(toDatetimeLocalValue(initialEvent.endAt));
@@ -139,6 +168,47 @@ export function EventDetailClient({
     currentUserId &&
       (event.createdById === currentUserId || currentUserRole === "PLATFORM_ADMIN")
   );
+  const isAdmin = currentUserRole === "PLATFORM_ADMIN";
+  const activelyBoosted = isEventActivelyBoosted(event);
+  const finished = isEventFinished(event);
+  const started = hasEventStarted(event);
+  const editLockedForFinished = event.status === "PUBLISHED" && finished && !isAdmin;
+  const titleLocked = event.status === "PUBLISHED" && started && !isAdmin;
+  const enforceDateShiftWindow = event.status === "PUBLISHED" && !isAdmin;
+  const startBounds = enforceDateShiftWindow
+    ? getEventDateShiftBounds(event.publishedStartAt ?? event.startAt)
+    : null;
+  const endBounds = enforceDateShiftWindow
+    ? getEventDateShiftBounds(event.publishedEndAt ?? event.endAt)
+    : null;
+
+  const formattedBoostExpiry =
+    canEditOrArchive && activelyBoosted && event.boostedUntil
+      ? new Intl.DateTimeFormat(locale === "pt-BR" ? "pt-BR" : "en-US", {
+          dateStyle: "medium",
+          timeStyle: "short"
+        }).format(new Date(event.boostedUntil))
+      : null;
+
+  const mapApiError = (payload: ApiErrorBody | null, fallback: string): string => {
+    const code = payload?.error?.code;
+    const reason = payload?.error?.details?.reason;
+    if (code === "INSUFFICIENT_CREDITS" || code === "INSUFFICIENT_BALANCE") {
+      return t("insufficientCoinsError");
+    }
+    if (code === "EVENT_ALREADY_BOOSTED") {
+      return t("alreadyBoostedError");
+    }
+    if (code === "EVENT_EDIT_LOCKED") {
+      if (reason === "EVENT_ENDED") return t("editLockedEnded");
+      if (reason === "TITLE_LOCKED_AFTER_START") return t("editLockedTitleStarted");
+      if (reason === "DATE_SHIFT_LIMIT_EXCEEDED") {
+        return t("editLockedDateShift", { days: EVENT_DATE_SHIFT_WINDOW_DAYS });
+      }
+      return t("editLockedEnded");
+    }
+    return payload?.error?.message || fallback;
+  };
 
   const toggleEditTag = (slug: string) => {
     setSelectedTagSlugs((prev) =>
@@ -169,7 +239,7 @@ export function EventDetailClient({
           ...(token ? { Authorization: `Bearer ${token}` } : {})
         },
         body: JSON.stringify({
-          title: title.trim(),
+          ...(titleLocked ? {} : { title: title.trim() }),
           description: description.trim(),
           imageUrl: imageUrl.trim() ? imageUrl.trim() : null,
           city: city.trim() ? city.trim() : null,
@@ -192,7 +262,8 @@ export function EventDetailClient({
       });
 
       if (!res.ok) {
-        setUpdateError(t("updateError"));
+        const errPayload = (await res.json().catch(() => null)) as ApiErrorBody | null;
+        setUpdateError(mapApiError(errPayload, t("updateError")));
         return;
       }
 
@@ -207,21 +278,74 @@ export function EventDetailClient({
     }
   }
 
+  async function handleBoostEvent() {
+    setIsBoosting(true);
+    setBoostError(null);
+    setBoostSuccess(false);
+
+    try {
+      const token = await getToken();
+      const res = await fetch(
+        `${getApiBaseUrl()}/events/${encodeURIComponent(event.id)}/boost`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            ...(token ? { Authorization: `Bearer ${token}` } : {})
+          },
+          body: JSON.stringify({
+            durationDays: EVENT_BOOST_DURATION_DAYS,
+            idempotencyKey: crypto.randomUUID()
+          })
+        }
+      );
+
+      if (!res.ok) {
+        const errPayload = (await res.json().catch(() => null)) as ApiErrorBody | null;
+        setBoostError(mapApiError(errPayload, t("wizardError")));
+        return;
+      }
+
+      const updated = (await res.json()) as EventRecordView;
+      setEvent(updated);
+      setBoostSuccess(true);
+
+      const balanceRes = await fetch(`${getApiBaseUrl()}/wallet/balance`, {
+        headers: {
+          ...(token ? { Authorization: `Bearer ${token}` } : {})
+        },
+        cache: "no-store"
+      }).catch(() => null);
+      if (balanceRes?.ok) {
+        const data = (await balanceRes.json()) as { balance: number };
+        dispatchWalletUpdated(data.balance);
+      }
+    } catch {
+      setBoostError(t("wizardError"));
+    } finally {
+      setIsBoosting(false);
+    }
+  }
+
   async function handleArchiveEvent() {
     setIsArchiving(true);
     setArchiveError(null);
 
     try {
       const token = await getToken();
-      const res = await fetch(`${getApiBaseUrl()}/events/${encodeURIComponent(event.id)}`, {
-        method: "DELETE",
-        headers: {
-          ...(token ? { Authorization: `Bearer ${token}` } : {})
+      const res = await fetch(
+        `${getApiBaseUrl()}/events/${encodeURIComponent(event.id)}/archive`,
+        {
+          method: "POST",
+          headers: {
+            ...(token ? { Authorization: `Bearer ${token}` } : {})
+          }
         }
-      });
+      );
 
       if (!res.ok) {
-        setArchiveError(t("archiveError"));
+        const errPayload = (await res.json().catch(() => null)) as ApiErrorBody | null;
+        setArchiveError(mapApiError(errPayload, t("archiveError")));
         return;
       }
 
@@ -230,6 +354,36 @@ export function EventDetailClient({
       setArchiveError(t("archiveError"));
     } finally {
       setIsArchiving(false);
+    }
+  }
+
+  async function handleDeleteDraftEvent() {
+    setIsDeleting(true);
+    setDeleteError(null);
+
+    try {
+      const token = await getToken();
+      const res = await fetch(
+        `${getApiBaseUrl()}/events/${encodeURIComponent(event.id)}`,
+        {
+          method: "DELETE",
+          headers: {
+            ...(token ? { Authorization: `Bearer ${token}` } : {})
+          }
+        }
+      );
+
+      if (!res.ok) {
+        const errPayload = (await res.json().catch(() => null)) as ApiErrorBody | null;
+        setDeleteError(mapApiError(errPayload, t("deleteDraftError")));
+        return;
+      }
+
+      router.push("/profiles/me");
+    } catch {
+      setDeleteError(t("deleteDraftError"));
+    } finally {
+      setIsDeleting(false);
     }
   }
 
@@ -258,10 +412,39 @@ export function EventDetailClient({
 
         {canEditOrArchive ? (
           <div className="flex flex-wrap items-center gap-2">
+            {event.status === "DRAFT" ? (
+              <Link
+                href={`/events/${encodeURIComponent(event.id)}/manage`}
+                className={tactileButtonClasses("blue", "sm", "gap-1.5")}
+                data-testid="event-detail-manage-link"
+              >
+                <Rocket className="h-4 w-4" />
+                <span>{t("managePublishButton")}</span>
+              </Link>
+            ) : null}
+
+            {event.status === "PUBLISHED" && !activelyBoosted && !finished ? (
+              <button
+                type="button"
+                disabled={isBoosting}
+                onClick={() => void handleBoostEvent()}
+                data-testid="event-detail-boost-btn"
+                className={tactileButtonClasses(
+                  "amber",
+                  "sm",
+                  "gap-1.5 disabled:opacity-50"
+                )}
+              >
+                <Sparkles className="h-4 w-4" />
+                <span>{isBoosting ? t("boosting") : t("boostButton")}</span>
+              </button>
+            ) : null}
+
             <Button
               type="button"
               variant={showEditForm ? "outline" : "default"}
               size="sm"
+              disabled={editLockedForFinished}
               onClick={() => {
                 setShowEditForm((prev) => !prev);
                 setUpdateError(null);
@@ -273,12 +456,30 @@ export function EventDetailClient({
               <span>{showEditForm ? t("cancelAction") : t("editToggle")}</span>
             </Button>
 
-            {event.status !== "ARCHIVED" ? (
+            {event.status === "DRAFT" ? (
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={() => setShowArchiveConfirm(true)}
+                onClick={() => {
+                  setDeleteError(null);
+                  setShowDeleteConfirm(true);
+                }}
+                data-testid="event-delete-btn"
+                className="gap-1.5 border-destructive/40 text-destructive hover:bg-destructive/10"
+              >
+                <Trash2 className="h-4 w-4" />
+                <span>{t("deleteDraftButton")}</span>
+              </Button>
+            ) : event.status === "PUBLISHED" ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setArchiveError(null);
+                  setShowArchiveConfirm(true);
+                }}
                 data-testid="event-archive-btn"
                 className="gap-1.5 border-destructive/40 text-destructive hover:bg-destructive/10"
               >
@@ -290,6 +491,29 @@ export function EventDetailClient({
         ) : null}
       </div>
 
+      {boostSuccess ? (
+        <p
+          className="flex items-center gap-2 rounded-lg border border-amber-400/40 bg-amber-500/10 px-4 py-2 text-sm text-amber-200"
+          data-testid="event-boost-success"
+        >
+          <Sparkles className="h-4 w-4 shrink-0" />
+          {t("boostedSuccess")}
+        </p>
+      ) : null}
+
+      {boostError ? (
+        <p className="rounded-lg border border-destructive/40 bg-destructive/10 px-4 py-2 text-sm text-destructive">
+          {boostError}
+        </p>
+      ) : null}
+
+      {editLockedForFinished && canEditOrArchive ? (
+        <p className="flex items-center gap-2 rounded-lg border border-amber-400/35 bg-amber-500/10 px-4 py-2 text-xs text-amber-200">
+          <Lock className="h-3.5 w-3.5 shrink-0" />
+          <span>{t("editLockedEnded")}</span>
+        </p>
+      ) : null}
+
       {updateSuccess ? (
         <p
           className="flex items-center gap-2 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-4 py-2 text-sm text-emerald-700 dark:text-emerald-300"
@@ -300,42 +524,23 @@ export function EventDetailClient({
         </p>
       ) : null}
 
-      {archiveError ? (
-        <p className="rounded-lg border border-destructive/40 bg-destructive/10 px-4 py-2 text-sm text-destructive">
-          {archiveError}
-        </p>
-      ) : null}
+      <EventArchiveConfirmModal
+        open={showArchiveConfirm}
+        eventTitle={event.title}
+        isSubmitting={isArchiving}
+        errorMessage={archiveError}
+        onConfirm={() => void handleArchiveEvent()}
+        onCancel={() => setShowArchiveConfirm(false)}
+      />
 
-      {showArchiveConfirm ? (
-        <Card
-          className="border-destructive/40 bg-destructive/5 p-5"
-          data-testid="event-archive-confirm-box"
-        >
-          <h2 className="font-semibold text-foreground">{t("archiveConfirmTitle")}</h2>
-          <p className="mt-1 text-sm text-muted-foreground">{t("archiveConfirmDescription")}</p>
-          <div className="mt-4 flex flex-wrap gap-2">
-            <Button
-              type="button"
-              variant="destructive"
-              size="sm"
-              disabled={isArchiving}
-              onClick={() => void handleArchiveEvent()}
-              data-testid="event-archive-confirm-btn"
-            >
-              {isArchiving ? t("archiving") : t("archiveConfirmAction")}
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={isArchiving}
-              onClick={() => setShowArchiveConfirm(false)}
-            >
-              {t("cancelAction")}
-            </Button>
-          </div>
-        </Card>
-      ) : null}
+      <EventDeleteDraftConfirmModal
+        open={showDeleteConfirm}
+        eventTitle={event.title}
+        isSubmitting={isDeleting}
+        errorMessage={deleteError}
+        onConfirm={() => void handleDeleteDraftEvent()}
+        onCancel={() => setShowDeleteConfirm(false)}
+      />
 
       {showEditForm ? (
         <Card className="p-6 sm:p-8">
@@ -356,15 +561,24 @@ export function EventDetailClient({
 
             <div className="grid gap-4 sm:grid-cols-2">
               <label className="space-y-1.5 sm:col-span-2">
-                <span className="text-sm font-medium">{t("titleLabel")}</span>
+                <span className="flex items-center gap-1.5 text-sm font-medium">
+                  <span>{t("titleLabel")}</span>
+                  {titleLocked ? <Lock className="h-3.5 w-3.5 text-amber-400" /> : null}
+                </span>
                 <Input
                   required
                   minLength={3}
                   maxLength={160}
+                  disabled={titleLocked}
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                   data-testid="event-edit-title"
                 />
+                {titleLocked ? (
+                  <p className="text-xs text-amber-300">
+                    {t("editLockedTitleStarted")}
+                  </p>
+                ) : null}
               </label>
 
               <label className="space-y-1.5">
@@ -404,27 +618,35 @@ export function EventDetailClient({
                 />
               </label>
 
-              <label className="space-y-1.5">
+              <div className="space-y-1.5">
                 <span className="text-sm font-medium">{t("startDateLabel")}</span>
-                <Input
+                <DateTimePickerInput
                   required
-                  type="datetime-local"
                   value={startDate}
-                  onChange={(e) => setStartDate(e.target.value)}
-                  data-testid="event-edit-start"
+                  min={startBounds?.min}
+                  max={startBounds?.max}
+                  onChange={setStartDate}
+                  testId="event-edit-start"
                 />
-              </label>
+              </div>
 
-              <label className="space-y-1.5">
+              <div className="space-y-1.5">
                 <span className="text-sm font-medium">{t("endDateLabel")}</span>
-                <Input
+                <DateTimePickerInput
                   required
-                  type="datetime-local"
                   value={endDate}
-                  onChange={(e) => setEndDate(e.target.value)}
-                  data-testid="event-edit-end"
+                  min={endBounds?.min}
+                  max={endBounds?.max}
+                  onChange={setEndDate}
+                  testId="event-edit-end"
                 />
-              </label>
+              </div>
+
+              {enforceDateShiftWindow ? (
+                <p className="text-xs text-muted-foreground sm:col-span-2">
+                  {t("dateShiftPolicyHint", { days: EVENT_DATE_SHIFT_WINDOW_DAYS })}
+                </p>
+              ) : null}
 
               <label className="space-y-1.5">
                 <span className="text-sm font-medium">{t("mapsUrlLabel")}</span>
@@ -598,11 +820,19 @@ export function EventDetailClient({
         <div className="space-y-5 p-6 sm:p-8">
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant="secondary">{t(`statuses.${event.status}`)}</Badge>
-            {event.isBoosted ? (
+            {activelyBoosted ? (
               <Badge variant="default" className="gap-1">
                 <Sparkles className="h-3 w-3" />
                 <span>{t("promotedBadge")}</span>
               </Badge>
+            ) : null}
+            {formattedBoostExpiry ? (
+              <span
+                className="text-xs font-medium text-amber-300"
+                data-testid="event-boost-expiry"
+              >
+                {t("boostExpiresAt", { date: formattedBoostExpiry })}
+              </span>
             ) : null}
           </div>
 

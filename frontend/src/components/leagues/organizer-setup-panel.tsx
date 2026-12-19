@@ -24,6 +24,7 @@ import { useOptionalAuthToken } from "@/components/shared/client-auth-token";
 import { ConfirmDeleteModal } from "@/components/shared/confirm-delete-modal";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { DateTimePickerInput } from "@/components/ui/date-picker";
 import { Input } from "@/components/ui/input";
 import { dispatchWalletUpdated } from "@/components/wallet/wallet-balance-badge";
 import { getApiBaseUrl } from "@/lib/api/config";
@@ -1536,11 +1537,10 @@ export function OrganizerSetupPanel({
                 onChange={(e) => setStageLocation(e.target.value)}
                 placeholder={t("stageLocationPlaceholder")}
               />
-              <Input
-                type="datetime-local"
+              <DateTimePickerInput
                 required
                 value={stageStartsAt}
-                onChange={(e) => setStageStartsAt(e.target.value)}
+                onChange={setStageStartsAt}
               />
             </div>
 
@@ -1614,11 +1614,10 @@ export function OrganizerSetupPanel({
                             placeholder={t("stageLocationPlaceholder")}
                             className="h-8 text-xs"
                           />
-                          <Input
-                            type="datetime-local"
+                          <DateTimePickerInput
                             value={stageStartsEdit}
-                            onChange={(e) => setStageStartsEdit(e.target.value)}
-                            className="h-8 text-xs"
+                            onChange={setStageStartsEdit}
+                            className="text-xs"
                           />
                         </div>
                         <div className="flex flex-wrap items-center justify-between gap-2">

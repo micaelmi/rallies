@@ -260,6 +260,7 @@
     },
     "me": {
       "manageAccountHint": "Click avatar to manage picture & account in Clerk",
+      "manageAccountSecurity": "Manage account security",
       "syncingAccount": "Syncing account...",
       "rewardPendingTitle": "Complete your player card to earn +50 Coins!",
       "rewardPendingDescription": "Fill in your country, grip style, dominant hand, play style, category, and rating (or select Casual / Beginner) to unlock 50 coins.",
@@ -992,6 +993,37 @@
     "archiving": "Archiving...",
     "cancelAction": "Cancel",
     "archiveError": "Could not archive event.",
+    "archiveConfirmCoinWarning": "Coins already spent to publish or boost this event will no longer have effect. Reactivating it later will require paying the 80 Coins publish fee again.",
+    "archivedSuccess": "Event archived. Any active boost has been cleared.",
+    "deleteDraftButton": "Delete Draft",
+    "deleteDraftConfirmTitle": "Delete this draft?",
+    "deleteDraftConfirmDescription": "This permanently deletes the draft event. This action cannot be undone.",
+    "deleteDraftConfirmAction": "Delete permanently",
+    "deletingDraft": "Deleting...",
+    "deleteDraftError": "Could not delete draft event.",
+    "deleteDraftSuccess": "Draft event deleted.",
+    "manageInProfileNotice": "You can manage this draft — and any published event — anytime at the bottom of your My Profile page.",
+    "goToMyProfile": "Go to My Profile",
+    "backToMyProfile": "Back to My Profile",
+    "viewPublicEvent": "View Public Page",
+    "manageStatusLabel": "Event Status",
+    "manageStatusBoosted": "Published & Boosted",
+    "manageStatusBoostedHint": "Your event is currently featured in Promoted discovery.",
+    "manageStatusPublishedHint": "Your event is live in the marketplace. Boost it for extra visibility.",
+    "manageStatusArchivedHint": "Your event is hidden from discovery. Edit details and pay 80 Coins to republish.",
+    "manageStatusDraftHint": "Your draft is not public yet. Review it below and pay 80 Coins to publish.",
+    "boostExpiresAt": "Boost active until {date}",
+    "backToEditForm": "Back",
+    "editInfoButton": "Edit Info",
+    "republishButton": "Republish Event (80 Coins)",
+    "republishedSuccess": "Event republished! It is live in the marketplace again.",
+    "managePublishButton": "Manage / Publish",
+    "insufficientCoinsError": "Insufficient coins in your wallet for this action.",
+    "alreadyBoostedError": "This event already has an active boost.",
+    "editLockedEnded": "This event has already ended and can no longer be edited. Archive and republish it to create a new run.",
+    "editLockedTitleStarted": "The event title is locked once the event has started.",
+    "editLockedDateShift": "Published event dates can only shift within ±{days} days of the originally published date. Archive and republish to schedule a new event.",
+    "dateShiftPolicyHint": "Published event dates can be adjusted within ±{days} days of the original published date.",
     "statuses": {
       "DRAFT": "Draft",
       "PUBLISHED": "Published",
@@ -1795,6 +1827,86 @@
           "body": "We may update these Terms from time to time as Rallies evolves. Continued use after updates means you accept the revised Terms. Questions? Contact us via the Support page or at micaelmiranda124@gmail.com."
         }
       }
+    }
+  },
+  "preview": {
+    "metaTitle": "UI Components Preview | Rallies",
+    "metaDescription": "Preview page to inspect color-picker, date-picker, and both image input components before adopting them in forms.",
+    "badge": "UI Preview",
+    "title": "Component Sandbox",
+    "subtitle": "Visually review and interact with color-picker, date-picker, input-image, and input-image-with-preview before integrating them into Rallies forms.",
+    "modeForm": "Form controlled",
+    "modeState": "State controlled",
+    "colorPicker": {
+      "title": "ColorPicker",
+      "description": "Hex color picker with interactive popup (react-colorful). Click the colored bar to toggle the picker.",
+      "formLabel": "Primary color (valueControlBy=\"form\")",
+      "stateLabel": "Secondary color (valueControlBy=\"state\")"
+    },
+    "datePicker": {
+      "title": "DatePicker",
+      "description": "Date and time selector with Popover and pt-BR localized calendar (react-day-picker + date-fns).",
+      "fieldLabel": "Sample date & time"
+    },
+    "inputImage": {
+      "title": "InputImage",
+      "description": "Compact image upload input with clear button. Shown in both form and state modes.",
+      "formLabel": "Image (valueControlBy=\"form\")",
+      "stateLabel": "Image (valueControlBy=\"state\")"
+    },
+    "inputImageWithPreview": {
+      "title": "InputImageWithPreview",
+      "description": "Image upload input with side thumbnail preview and remove button.",
+      "fieldLabel": "Banner or avatar with preview"
+    },
+    "actions": {
+      "submit": "Submit preview",
+      "reset": "Reset"
+    },
+    "inspector": {
+      "liveStateTitle": "Live state",
+      "submittedStateTitle": "Last submission",
+      "primaryColor": "Color (form)",
+      "stateColor": "Color (state)",
+      "eventDate": "Selected date",
+      "formImage": "InputImage (form)",
+      "stateFile": "InputImage (state)",
+      "previewImage": "InputImageWithPreview",
+      "noFileSelected": "No file",
+      "noDateSelected": "No date",
+      "notSubmittedYet": "Click \"Submit preview\" to capture the current snapshot."
+    }
+  },
+  "notFound": {
+    "badge": "Out of bounds",
+    "title": "Point lost — page not found",
+    "description": "That shot sailed right off the table. The page you're looking for doesn't exist or may have been moved.",
+    "primaryCta": "Back to Home",
+    "secondaryCta": "Go to Dashboard",
+    "errorLabel": "Error code",
+    "mascotAlt": "Sad Rallies mascot"
+  },
+  "ui": {
+    "datePicker": {
+      "placeholderDate": "Select a date",
+      "placeholderDateTime": "Select a date and time",
+      "timeLabel": "Time"
+    },
+    "imageInput": {
+      "noImage": "No image",
+      "selectImage": "Select an image",
+      "selectedImage": "Image selected",
+      "emptyClickToAdd": "No image. Click to add.",
+      "uploading": "Uploading image...",
+      "removeImage": "Remove image",
+      "previewAlt": "Image preview"
+    },
+    "colorPicker": {
+      "hexLabel": "Hex:",
+      "hexPlaceholder": "#000000",
+      "changeColor": "Change color",
+      "close": "Close",
+      "presetsLabel": "Preset colors"
     }
   }
 }
