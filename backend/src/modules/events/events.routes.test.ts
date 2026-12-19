@@ -77,6 +77,9 @@ type StoredEvent = {
   tagIds: string[];
   createdById: string;
   status: EventStatus;
+  publishedAt: Date | null;
+  publishedStartAt: Date | null;
+  publishedEndAt: Date | null;
   isBoosted: boolean;
   boostedUntil: Date | null;
   createdAt: Date;
@@ -181,8 +184,9 @@ const createInMemoryEventsPrisma = () => {
     endAt?: { gte?: Date; lt?: Date };
     OR?: Array<
       | Record<string, { contains: string }>
-      | { boostedUntil?: null | { gt: Date } }
+      | { boostedUntil?: null | { gt?: Date; lte?: Date } }
     >;
+    boostedUntil?: null | { gt?: Date; lte?: Date };
     AND?: EventWhereClause[];
     tags?: { some: { tag: { slug: string; isActive: boolean } } };
   };
@@ -192,6 +196,16 @@ const createInMemoryEventsPrisma = () => {
     if (where.createdById && event.createdById !== where.createdById) return false;
     if (where.isBoosted !== undefined && event.isBoosted !== where.isBoosted)
       return false;
+    if (where.boostedUntil === null && event.boostedUntil !== null) return false;
+    if (
+      where.boostedUntil &&
+      typeof where.boostedUntil === "object" &&
+      "lte" in where.boostedUntil &&
+      where.boostedUntil.lte &&
+      !(event.boostedUntil !== null && event.boostedUntil.getTime() <= where.boostedUntil.lte.getTime())
+    ) {
+      return false;
+    }
     if (
       where.title?.contains &&
       !event.title.toLowerCase().includes(where.title.contains.toLowerCase())
@@ -228,7 +242,7 @@ const createInMemoryEventsPrisma = () => {
         }
         if ("boostedUntil" in branch) {
           if (branch.boostedUntil === null) return event.boostedUntil === null;
-          if (branch.boostedUntil && "gt" in branch.boostedUntil) {
+          if (branch.boostedUntil && "gt" in branch.boostedUntil && branch.boostedUntil.gt) {
             return (
               event.boostedUntil !== null &&
               event.boostedUntil.getTime() > branch.boostedUntil.gt.getTime()
@@ -383,7 +397,17 @@ const createInMemoryEventsPrisma = () => {
       create: async ({
         data
       }: {
-        data: Omit<StoredEvent, "id" | "boostedUntil" | "createdAt" | "updatedAt" | "tagIds"> & {
+        data: Omit<
+          StoredEvent,
+          | "id"
+          | "publishedAt"
+          | "publishedStartAt"
+          | "publishedEndAt"
+          | "boostedUntil"
+          | "createdAt"
+          | "updatedAt"
+          | "tagIds"
+        > & {
           tags?: { create?: Array<{ tagId: string }> };
         };
       }) => {
@@ -393,6 +417,9 @@ const createInMemoryEventsPrisma = () => {
           id: `event_${events.length + 1}`,
           ...rest,
           tagIds: (nestedTags?.create ?? []).map((entry) => entry.tagId),
+          publishedAt: null,
+          publishedStartAt: null,
+          publishedEndAt: null,
           boostedUntil: null,
           createdAt: now,
           updatedAt: now
@@ -442,6 +469,28 @@ const createInMemoryEventsPrisma = () => {
           found.tagIds = (nestedTags.create ?? []).map((entry) => entry.tagId);
         }
         return toHydratedEvent(found);
+      },
+      updateMany: async ({
+        where = {},
+        data
+      }: {
+        where?: EventWhereClause;
+        data: Partial<StoredEvent>;
+      }) => {
+        let count = 0;
+        for (const event of events) {
+          if (matchesWhere(event, where)) {
+            Object.assign(event, data, { updatedAt: new Date() });
+            count += 1;
+          }
+        }
+        return { count };
+      },
+      delete: async ({ where }: { where: { id: string } }) => {
+        const idx = events.findIndex((e) => e.id === where.id);
+        if (idx === -1) throw new Error("Event not found");
+        const [removed] = events.splice(idx, 1);
+        return toHydratedEvent(removed!);
       }
     },
     $queryRaw: vi.fn(async () => [{ id: "locked" }])
@@ -479,7 +528,8 @@ const createInMemoryEventsPrisma = () => {
         });
       }
     },
-    getEntries: () => entries
+    getEntries: () => entries,
+    getEvents: () => events
   };
 };
 
@@ -531,8 +581,8 @@ describe("Events discovery & credit spending integration", () => {
     state: "SP",
     country: "Brazil",
     address: "Av. Paulista, 1000",
-    startDate: "2026-12-10T09:00:00.000Z",
-    endDate: "2026-12-11T18:00:00.000Z",
+    startDate: "2027-01-10T09:00:00.000Z",
+    endDate: "2027-01-11T18:00:00.000Z",
     ...overrides
   });
 
@@ -651,8 +701,8 @@ describe("Events discovery & credit spending integration", () => {
         headers: { authorization: "Bearer token_user_1" },
         payload: sampleDraft({
           title: "Sao Paulo Earlier",
-          startDate: "2026-12-05T09:00:00.000Z",
-          endDate: "2026-12-05T18:00:00.000Z"
+          startDate: "2027-01-05T09:00:00.000Z",
+          endDate: "2027-01-05T18:00:00.000Z"
         })
       })
     ).json();
@@ -664,8 +714,8 @@ describe("Events discovery & credit spending integration", () => {
         headers: { authorization: "Bearer token_user_1" },
         payload: sampleDraft({
           title: "Sao Paulo Boosted Later",
-          startDate: "2026-12-20T09:00:00.000Z",
-          endDate: "2026-12-20T18:00:00.000Z"
+          startDate: "2027-01-20T09:00:00.000Z",
+          endDate: "2027-01-20T18:00:00.000Z"
         })
       })
     ).json();
@@ -794,9 +844,18 @@ describe("Events discovery & credit spending integration", () => {
     });
     expect(forbiddenDelete.statusCode).toBe(403);
 
-    const archiveRes = await app.inject({
+    // Published events cannot be deleted directly (must archive)
+    const deletePublished = await app.inject({
       method: "DELETE",
       url: `/api/v1/events/${created.id}`,
+      headers: { authorization: "Bearer token_user_1" }
+    });
+    expect(deletePublished.statusCode).toBe(409);
+    expect(deletePublished.json().error.code).toBe("INVALID_EVENT_STATE");
+
+    const archiveRes = await app.inject({
+      method: "POST",
+      url: `/api/v1/events/${created.id}/archive`,
       headers: { authorization: "Bearer token_user_1" }
     });
     expect(archiveRes.statusCode).toBe(200);
@@ -852,11 +911,8 @@ describe("Events discovery & credit spending integration", () => {
     });
     expect(mineRes.statusCode).toBe(200);
     const mineBody = mineRes.json();
-    expect(mineBody.items).toHaveLength(2);
-    expect(mineBody.items.map((item: { status: string }) => item.status).sort()).toEqual([
-      "ARCHIVED",
-      "PUBLISHED"
-    ]);
+    expect(mineBody.items).toHaveLength(1);
+    expect(mineBody.items[0].status).toBe("PUBLISHED");
   });
 
   it("enforces 2000-char descriptions, WhatsApp phone requirement, and validates dynamic tags", async () => {
@@ -1052,5 +1108,274 @@ describe("Events discovery & credit spending integration", () => {
     ]);
     expect(filteredByName.promoted).toHaveLength(0);
     expect(filteredByName.finished).toHaveLength(0);
+  });
+
+  it("redacts boostedUntil for public/non-manager viewers while exposing it to creator and admin", async () => {
+    db.seedWalletBalance("user_1", 500);
+    const now = Date.now();
+    const draft = (
+      await app.inject({
+        method: "POST",
+        url: "/api/v1/events",
+        headers: { authorization: "Bearer token_user_1" },
+        payload: sampleDraft({
+          startDate: new Date(now + 3 * 86400_000).toISOString(),
+          endDate: new Date(now + 4 * 86400_000).toISOString()
+        })
+      })
+    ).json();
+
+    await app.inject({
+      method: "POST",
+      url: `/api/v1/events/${draft.id}/publish`,
+      headers: { authorization: "Bearer token_user_1" },
+      payload: { idempotencyKey: "550e8400-e29b-41d4-a716-446655440901" }
+    });
+    const boostRes = await app.inject({
+      method: "POST",
+      url: `/api/v1/events/${draft.id}/boost`,
+      headers: { authorization: "Bearer token_user_1" },
+      payload: {
+        durationDays: 7,
+        idempotencyKey: "550e8400-e29b-41d4-a716-446655440902"
+      }
+    });
+    expect(boostRes.statusCode).toBe(200);
+    expect(boostRes.json().boostedUntil).not.toBeNull();
+
+    // Anonymous detail view hides boostedUntil
+    const anonDetail = (
+      await app.inject({ method: "GET", url: `/api/v1/events/${draft.id}` })
+    ).json();
+    expect(anonDetail.isBoosted).toBe(true);
+    expect(anonDetail.boostedUntil).toBeNull();
+
+    // Other authenticated user hides boostedUntil
+    const otherDetail = (
+      await app.inject({
+        method: "GET",
+        url: `/api/v1/events/${draft.id}`,
+        headers: { authorization: "Bearer token_user_2" }
+      })
+    ).json();
+    expect(otherDetail.isBoosted).toBe(true);
+    expect(otherDetail.boostedUntil).toBeNull();
+
+    // Search & marketplace hide boostedUntil for public viewers
+    const publicSearch = (
+      await app.inject({ method: "GET", url: "/api/v1/events" })
+    ).json();
+    expect(publicSearch.items[0].isBoosted).toBe(true);
+    expect(publicSearch.items[0].boostedUntil).toBeNull();
+
+    const publicMarketplace = (
+      await app.inject({ method: "GET", url: "/api/v1/events/marketplace" })
+    ).json();
+    expect(publicMarketplace.promoted[0].isBoosted).toBe(true);
+    expect(publicMarketplace.promoted[0].boostedUntil).toBeNull();
+
+    // Creator & platform admin see boostedUntil
+    const ownerDetail = (
+      await app.inject({
+        method: "GET",
+        url: `/api/v1/events/${draft.id}`,
+        headers: { authorization: "Bearer token_user_1" }
+      })
+    ).json();
+    expect(ownerDetail.boostedUntil).not.toBeNull();
+
+    const adminDetail = (
+      await app.inject({
+        method: "GET",
+        url: `/api/v1/events/${draft.id}`,
+        headers: { authorization: "Bearer token_admin" }
+      })
+    ).json();
+    expect(adminDetail.boostedUntil).not.toBeNull();
+  });
+
+  it("expires stale boosts, blocks double boosting, clears boost on archive, and allows republishing archived events", async () => {
+    db.seedWalletBalance("user_1", 1000);
+    const now = Date.now();
+    const draft = (
+      await app.inject({
+        method: "POST",
+        url: "/api/v1/events",
+        headers: { authorization: "Bearer token_user_1" },
+        payload: sampleDraft({
+          startDate: new Date(now + 5 * 86400_000).toISOString(),
+          endDate: new Date(now + 6 * 86400_000).toISOString()
+        })
+      })
+    ).json();
+
+    await app.inject({
+      method: "POST",
+      url: `/api/v1/events/${draft.id}/publish`,
+      headers: { authorization: "Bearer token_user_1" },
+      payload: { idempotencyKey: "550e8400-e29b-41d4-a716-446655440911" }
+    });
+    await app.inject({
+      method: "POST",
+      url: `/api/v1/events/${draft.id}/boost`,
+      headers: { authorization: "Bearer token_user_1" },
+      payload: {
+        durationDays: 7,
+        idempotencyKey: "550e8400-e29b-41d4-a716-446655440912"
+      }
+    });
+
+    // Double boost rejected while active
+    const doubleBoost = await app.inject({
+      method: "POST",
+      url: `/api/v1/events/${draft.id}/boost`,
+      headers: { authorization: "Bearer token_user_1" },
+      payload: {
+        durationDays: 7,
+        idempotencyKey: "550e8400-e29b-41d4-a716-446655440913"
+      }
+    });
+    expect(doubleBoost.statusCode).toBe(409);
+    expect(doubleBoost.json().error.code).toBe("EVENT_ALREADY_BOOSTED");
+
+    // Simulate boost expiry
+    const stored = db.getEvents().find((e) => e.id === draft.id)!;
+    stored.boostedUntil = new Date(now - 1000);
+
+    const afterExpiry = (
+      await app.inject({ method: "GET", url: "/api/v1/events" })
+    ).json();
+    expect(afterExpiry.items[0].isBoosted).toBe(false);
+    expect(stored.isBoosted).toBe(false);
+
+    // Owner can boost again once expired
+    const reboost = await app.inject({
+      method: "POST",
+      url: `/api/v1/events/${draft.id}/boost`,
+      headers: { authorization: "Bearer token_user_1" },
+      payload: {
+        durationDays: 7,
+        idempotencyKey: "550e8400-e29b-41d4-a716-446655440914"
+      }
+    });
+    expect(reboost.statusCode).toBe(200);
+    expect(reboost.json().isBoosted).toBe(true);
+
+    // Archiving clears active boost
+    const archived = (
+      await app.inject({
+        method: "POST",
+        url: `/api/v1/events/${draft.id}/archive`,
+        headers: { authorization: "Bearer token_user_1" }
+      })
+    ).json();
+    expect(archived.status).toBe("ARCHIVED");
+    expect(archived.isBoosted).toBe(false);
+    expect(archived.boostedUntil).toBeNull();
+
+    // Archived event can be republished for EVENT_PUBLISH_COST
+    const republish = await app.inject({
+      method: "POST",
+      url: `/api/v1/events/${draft.id}/publish`,
+      headers: { authorization: "Bearer token_user_1" },
+      payload: { idempotencyKey: "550e8400-e29b-41d4-a716-446655440915" }
+    });
+    expect(republish.statusCode).toBe(200);
+    expect(republish.json().status).toBe("PUBLISHED");
+    expect(republish.json().isBoosted).toBe(false);
+  });
+
+  it("enforces Option A anti-abuse edit locks on published events (date shift ±7d, title lock after start, read-only after end)", async () => {
+    db.seedWalletBalance("user_1", 500);
+    const now = Date.now();
+    const startMs = now + 10 * 86400_000;
+    const endMs = now + 11 * 86400_000;
+
+    const draft = (
+      await app.inject({
+        method: "POST",
+        url: "/api/v1/events",
+        headers: { authorization: "Bearer token_user_1" },
+        payload: sampleDraft({
+          startDate: new Date(startMs).toISOString(),
+          endDate: new Date(endMs).toISOString()
+        })
+      })
+    ).json();
+
+    await app.inject({
+      method: "POST",
+      url: `/api/v1/events/${draft.id}/publish`,
+      headers: { authorization: "Bearer token_user_1" },
+      payload: { idempotencyKey: "550e8400-e29b-41d4-a716-446655440921" }
+    });
+
+    // Shift within ±7 days succeeds
+    const validShift = await app.inject({
+      method: "PATCH",
+      url: `/api/v1/events/${draft.id}`,
+      headers: { authorization: "Bearer token_user_1" },
+      payload: {
+        startDate: new Date(startMs + 3 * 86400_000).toISOString(),
+        endDate: new Date(endMs + 3 * 86400_000).toISOString()
+      }
+    });
+    expect(validShift.statusCode).toBe(200);
+
+    // Shift > ±7 days from publishedStartAt rejected
+    const invalidShift = await app.inject({
+      method: "PATCH",
+      url: `/api/v1/events/${draft.id}`,
+      headers: { authorization: "Bearer token_user_1" },
+      payload: {
+        startDate: new Date(startMs + 10 * 86400_000).toISOString(),
+        endDate: new Date(endMs + 10 * 86400_000).toISOString()
+      }
+    });
+    expect(invalidShift.statusCode).toBe(409);
+    expect(invalidShift.json().error.code).toBe("EVENT_EDIT_LOCKED");
+    expect(invalidShift.json().error.details.reason).toBe("DATE_SHIFT_LIMIT_EXCEEDED");
+
+    // Once event starts, title is locked (description still editable)
+    const stored = db.getEvents().find((e) => e.id === draft.id)!;
+    stored.startAt = new Date(now - 3600_000);
+    stored.endAt = new Date(now + 3600_000);
+
+    const titleEdit = await app.inject({
+      method: "PATCH",
+      url: `/api/v1/events/${draft.id}`,
+      headers: { authorization: "Bearer token_user_1" },
+      payload: { title: "Swapped Event Name" }
+    });
+    expect(titleEdit.statusCode).toBe(409);
+    expect(titleEdit.json().error.details.reason).toBe("TITLE_LOCKED_AFTER_START");
+
+    const descEdit = await app.inject({
+      method: "PATCH",
+      url: `/api/v1/events/${draft.id}`,
+      headers: { authorization: "Bearer token_user_1" },
+      payload: { description: "Updated live schedule." }
+    });
+    expect(descEdit.statusCode).toBe(200);
+
+    // Once event ends, non-admin edits are blocked (admin can still override)
+    stored.endAt = new Date(now - 1000);
+
+    const endedEdit = await app.inject({
+      method: "PATCH",
+      url: `/api/v1/events/${draft.id}`,
+      headers: { authorization: "Bearer token_user_1" },
+      payload: { description: "Trying to recycle finished event." }
+    });
+    expect(endedEdit.statusCode).toBe(409);
+    expect(endedEdit.json().error.details.reason).toBe("EVENT_ENDED");
+
+    const adminOverride = await app.inject({
+      method: "PATCH",
+      url: `/api/v1/events/${draft.id}`,
+      headers: { authorization: "Bearer token_admin" },
+      payload: { description: "Admin correction." }
+    });
+    expect(adminOverride.statusCode).toBe(200);
   });
 });

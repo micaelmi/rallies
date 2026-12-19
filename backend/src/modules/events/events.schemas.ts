@@ -192,10 +192,18 @@ export const eventRecordSchema = z.object({
   tags: z.array(eventTagSchema),
   createdById: z.string(),
   status: EventStatusEnum,
+  publishedAt: z.date().nullable(),
+  publishedStartAt: z.date().nullable(),
+  publishedEndAt: z.date().nullable(),
   isBoosted: z.boolean(),
   boostedUntil: z.date().nullable(),
   createdAt: z.date(),
   updatedAt: z.date()
+});
+
+export const deleteEventResponseSchema = z.object({
+  id: z.string(),
+  deleted: z.literal(true)
 });
 
 export const searchEventsResponseSchema = z.object({
@@ -239,7 +247,7 @@ export const listEventTagsRouteSchema = {
 
 export const marketplaceEventsRouteSchema = {
   tags: ["events"],
-  headers: localeHeaderSchema,
+  headers: eventAuthenticatedHeadersSchema,
   summary: "Get marketplace event carousels",
   description:
     "Returns published events grouped into promoted, upcoming, ongoing, and finished sections with shared name, location, and tag filters.",
@@ -353,14 +361,16 @@ export const updateEventRouteSchema = {
     401: errorResponseSchema,
     403: errorResponseSchema,
     404: errorResponseSchema,
+    409: errorResponseSchema,
     500: errorResponseSchema
   }
 };
 
 export const archiveEventRouteSchema = {
   ...protectedEventsRouteBaseSchema,
-  summary: "Archive an event",
-  description: "Archives an event when requested by its creator or a platform admin.",
+  summary: "Archive a published event",
+  description:
+    "Archives a published event when requested by its creator or a platform admin, clearing any active boost.",
   params: eventIdParamsSchema,
   response: {
     200: eventRecordSchema,
@@ -368,6 +378,24 @@ export const archiveEventRouteSchema = {
     401: errorResponseSchema,
     403: errorResponseSchema,
     404: errorResponseSchema,
+    409: errorResponseSchema,
+    500: errorResponseSchema
+  }
+};
+
+export const deleteEventRouteSchema = {
+  ...protectedEventsRouteBaseSchema,
+  summary: "Delete a draft event",
+  description:
+    "Permanently deletes a draft event when requested by its creator or a platform admin.",
+  params: eventIdParamsSchema,
+  response: {
+    200: deleteEventResponseSchema,
+    400: errorResponseSchema,
+    401: errorResponseSchema,
+    403: errorResponseSchema,
+    404: errorResponseSchema,
+    409: errorResponseSchema,
     500: errorResponseSchema
   }
 };

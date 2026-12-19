@@ -67,7 +67,11 @@ export class EventsController {
     request: MarketplaceEventsRequest,
     reply: FastifyReply
   ) => {
-    const result = await this.eventsService.getMarketplace(request.query);
+    const result = await this.eventsService.getMarketplace(
+      request.query,
+      request.authUser?.userId,
+      request.authUser?.role
+    );
     return reply.status(200).send(result);
   };
 
@@ -77,7 +81,8 @@ export class EventsController {
   ) => {
     const result = await this.eventsService.searchEvents(
       request.query,
-      request.authUser?.userId
+      request.authUser?.userId,
+      request.authUser?.role
     );
     return reply.status(200).send(result);
   };
@@ -137,6 +142,21 @@ export class EventsController {
     reply: FastifyReply
   ) => {
     const result = await this.eventsService.archiveEvent(
+      request.params.id,
+      {
+        userId: getAuthenticatedUserId(request),
+        role: request.authUser?.role
+      }
+    );
+
+    return reply.status(200).send(result);
+  };
+
+  public deleteDraft = async (
+    request: EventIdRequest,
+    reply: FastifyReply
+  ) => {
+    const result = await this.eventsService.deleteDraftEvent(
       request.params.id,
       {
         userId: getAuthenticatedUserId(request),

@@ -47,6 +47,9 @@ const eventSelect = {
   registrationUrl: true,
   createdById: true,
   status: true,
+  publishedAt: true,
+  publishedStartAt: true,
+  publishedEndAt: true,
   isBoosted: true,
   boostedUntil: true,
   createdAt: true,
@@ -66,35 +69,47 @@ const eventSelect = {
 } satisfies Prisma.EventSelect;
 
 const toEventRecord = (
-  record: Prisma.EventGetPayload<{ select: typeof eventSelect }>
-): EventRecord => ({
-  id: record.id,
-  clubId: record.clubId,
-  title: record.title,
-  description: record.description,
-  imageUrl: record.imageUrl,
-  city: record.city,
-  state: record.state,
-  country: record.country,
-  address: record.address,
-  mapsUrl: record.mapsUrl,
-  externalUrl: record.externalUrl,
-  contactName: record.contactName,
-  contactPhone: record.contactPhone,
-  contactEmail: record.contactEmail,
-  whatsappEnabled: record.whatsappEnabled,
-  whatsappDefaultMessage: record.whatsappDefaultMessage,
-  startAt: record.startAt,
-  endAt: record.endAt,
-  registrationUrl: record.registrationUrl,
-  tags: record.tags.map((assignment) => assignment.tag),
-  createdById: record.createdById,
-  status: record.status,
-  isBoosted: record.isBoosted,
-  boostedUntil: record.boostedUntil,
-  createdAt: record.createdAt,
-  updatedAt: record.updatedAt
-});
+  record: Prisma.EventGetPayload<{ select: typeof eventSelect }>,
+  now: Date = new Date()
+): EventRecord => {
+  const isActivelyBoosted = Boolean(
+    record.isBoosted &&
+      record.status === PrismaEventStatus.PUBLISHED &&
+      (!record.boostedUntil || record.boostedUntil.getTime() > now.getTime())
+  );
+
+  return {
+    id: record.id,
+    clubId: record.clubId,
+    title: record.title,
+    description: record.description,
+    imageUrl: record.imageUrl,
+    city: record.city,
+    state: record.state,
+    country: record.country,
+    address: record.address,
+    mapsUrl: record.mapsUrl,
+    externalUrl: record.externalUrl,
+    contactName: record.contactName,
+    contactPhone: record.contactPhone,
+    contactEmail: record.contactEmail,
+    whatsappEnabled: record.whatsappEnabled,
+    whatsappDefaultMessage: record.whatsappDefaultMessage,
+    startAt: record.startAt,
+    endAt: record.endAt,
+    registrationUrl: record.registrationUrl,
+    tags: record.tags.map((assignment) => assignment.tag),
+    createdById: record.createdById,
+    status: record.status,
+    publishedAt: record.publishedAt,
+    publishedStartAt: record.publishedStartAt,
+    publishedEndAt: record.publishedEndAt,
+    isBoosted: isActivelyBoosted,
+    boostedUntil: isActivelyBoosted ? record.boostedUntil : null,
+    createdAt: record.createdAt,
+    updatedAt: record.updatedAt
+  };
+};
 
 const buildDiscoveryWhere = (filters: {
   name?: string | undefined;
@@ -226,13 +241,33 @@ export class PrismaEventsRepository implements EventsRepository {
       select: eventSelect
     });
 
-    return events.map(toEventRecord);
+    const now = new Date();
+    return events.map((event) => toEventRecord(event, now));
+  }
+
+  public async expireStaleBoosts(now: Date): Promise<void> {
+    if (typeof this.prisma.event.updateMany !== "function") {
+      return;
+    }
+
+    await this.prisma.event.updateMany({
+      where: {
+        isBoosted: true,
+        boostedUntil: { lte: now }
+      },
+      data: {
+        isBoosted: false
+      }
+    });
   }
 
   public async search(
     filters: SearchEventsFilters,
     requesterUserId?: string
   ): Promise<SearchEventsResponse> {
+    const now = new Date();
+    await this.expireStaleBoosts(now);
+
     const statusFilter: Prisma.EventWhereInput =
       requesterUserId !== undefined &&
       filters.status !== undefined &&
@@ -272,7 +307,7 @@ export class PrismaEventsRepository implements EventsRepository {
     ]);
 
     return {
-      items: rows.map(toEventRecord),
+      items: rows.map((row) => toEventRecord(row, now)),
       page: filters.page,
       limit: filters.limit,
       total
@@ -283,6 +318,8 @@ export class PrismaEventsRepository implements EventsRepository {
     filters: MarketplaceEventsFilters,
     now: Date
   ): Promise<EventsMarketplaceResponse> {
+    await this.expireStaleBoosts(now);
+
     const baseWhere: Prisma.EventWhereInput = {
       status: PrismaEventStatus.PUBLISHED,
       ...buildDiscoveryWhere({
@@ -335,10 +372,10 @@ export class PrismaEventsRepository implements EventsRepository {
       ]);
 
     return {
-      promoted: promotedRows.map(toEventRecord),
-      upcoming: upcomingRows.map(toEventRecord),
-      ongoing: ongoingRows.map(toEventRecord),
-      finished: finishedRows.map(toEventRecord)
+      promoted: promotedRows.map((row) => toEventRecord(row, now)),
+      upcoming: upcomingRows.map((row) => toEventRecord(row, now)),
+      ongoing: ongoingRows.map((row) => toEventRecord(row, now)),
+      finished: finishedRows.map((row) => toEventRecord(row, now))
     };
   }
 
@@ -384,6 +421,10 @@ export class PrismaEventsRepository implements EventsRepository {
       }
       if (data.status !== undefined) {
         updateData.status = data.status as PrismaEventStatus;
+        if (data.status === "ARCHIVED") {
+          updateData.isBoosted = false;
+          updateData.boostedUntil = null;
+        }
       }
       if (tagIds !== undefined) {
         updateData.tags = {
@@ -415,13 +456,72 @@ export class PrismaEventsRepository implements EventsRepository {
     try {
       const updated = await this.prisma.event.update({
         where: { id: eventId },
-        data: { status: status as PrismaEventStatus },
+        data: {
+          status: status as PrismaEventStatus,
+          ...(status === "ARCHIVED"
+            ? { isBoosted: false, boostedUntil: null }
+            : {})
+        },
         select: eventSelect
       });
 
       return toEventRecord(updated);
     } catch (error) {
       return mapPrismaError(error);
+    }
+  }
+
+  public async publish(
+    eventId: string,
+    publishedAt: Date,
+    publishedStartAt: Date,
+    publishedEndAt: Date
+  ): Promise<EventRecord> {
+    try {
+      const updated = await this.prisma.event.update({
+        where: { id: eventId },
+        data: {
+          status: PrismaEventStatus.PUBLISHED,
+          isBoosted: false,
+          boostedUntil: null,
+          publishedAt,
+          publishedStartAt,
+          publishedEndAt
+        },
+        select: eventSelect
+      });
+
+      return toEventRecord(updated);
+    } catch (error) {
+      return mapPrismaError(error);
+    }
+  }
+
+  public async archive(eventId: string): Promise<EventRecord> {
+    try {
+      const updated = await this.prisma.event.update({
+        where: { id: eventId },
+        data: {
+          status: PrismaEventStatus.ARCHIVED,
+          isBoosted: false,
+          boostedUntil: null
+        },
+        select: eventSelect
+      });
+
+      return toEventRecord(updated);
+    } catch (error) {
+      return mapPrismaError(error);
+    }
+  }
+
+  public async deleteDraft(eventId: string): Promise<void> {
+    try {
+      await this.prisma.event.delete({
+        where: { id: eventId }
+      });
+    } catch (error) {
+      mapPrismaError(error);
     }
   }
 

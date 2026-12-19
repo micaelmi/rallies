@@ -3,7 +3,10 @@ import type { WalletService } from "../wallet/wallet.service.js";
 import { phoneHasDigits } from "./events.schemas.js";
 import {
   EVENT_BOOST_COST,
+  EVENT_DATE_SHIFT_WINDOW_DAYS,
   EVENT_PUBLISH_COST,
+  EventAlreadyBoostedError,
+  EventEditLockedError,
   EventNotFoundError,
   InvalidEventStateError,
   UnauthorizedEventActionError,
@@ -32,6 +35,28 @@ const parseTagSlugsQuery = (raw?: string): string[] | undefined => {
     )
   );
   return parsed.length > 0 ? parsed : undefined;
+};
+
+const isEventManagerOrAdmin = (
+  event: EventRecord,
+  requester?: { userId?: string | undefined; role?: "USER" | "PLATFORM_ADMIN" | undefined }
+): boolean => {
+  if (!requester?.userId) return false;
+  if (requester.role === "PLATFORM_ADMIN") return true;
+  return event.createdById === requester.userId;
+};
+
+const redactBoostExpiry = (
+  event: EventRecord,
+  requester?: { userId?: string | undefined; role?: "USER" | "PLATFORM_ADMIN" | undefined }
+): EventRecord => {
+  if (isEventManagerOrAdmin(event, requester)) {
+    return event;
+  }
+  return {
+    ...event,
+    boostedUntil: null
+  };
 };
 
 export class EventsService {
@@ -86,9 +111,10 @@ export class EventsService {
 
   public async searchEvents(
     query: SearchEventsQuery,
-    requesterUserId?: string
+    requesterUserId?: string,
+    requesterRole?: "USER" | "PLATFORM_ADMIN"
   ): Promise<SearchEventsResponse> {
-    return this.eventsRepository.search(
+    const result = await this.eventsRepository.search(
       {
         name: query.name,
         location: query.location,
@@ -99,12 +125,19 @@ export class EventsService {
       },
       requesterUserId
     );
+    const requester = { userId: requesterUserId, role: requesterRole };
+    return {
+      ...result,
+      items: result.items.map((item) => redactBoostExpiry(item, requester))
+    };
   }
 
   public async getMarketplace(
-    query: MarketplaceEventsQuery
+    query: MarketplaceEventsQuery,
+    requesterUserId?: string,
+    requesterRole?: "USER" | "PLATFORM_ADMIN"
   ): Promise<EventsMarketplaceResponse> {
-    return this.eventsRepository.getMarketplaceSections(
+    const result = await this.eventsRepository.getMarketplaceSections(
       {
         name: query.name,
         location: query.location,
@@ -113,6 +146,13 @@ export class EventsService {
       },
       new Date()
     );
+    const requester = { userId: requesterUserId, role: requesterRole };
+    return {
+      promoted: result.promoted.map((item) => redactBoostExpiry(item, requester)),
+      upcoming: result.upcoming.map((item) => redactBoostExpiry(item, requester)),
+      ongoing: result.ongoing.map((item) => redactBoostExpiry(item, requester)),
+      finished: result.finished.map((item) => redactBoostExpiry(item, requester))
+    };
   }
 
   public async listOwnedEvents(ownerId: string): Promise<OwnedEventsResponse> {
@@ -139,7 +179,10 @@ export class EventsService {
       throw new EventNotFoundError(eventId);
     }
 
-    return event;
+    return redactBoostExpiry(event, {
+      userId: requesterUserId,
+      role: requesterRole
+    });
   }
 
   private assertCreatorOrAdmin(
@@ -166,6 +209,64 @@ export class EventsService {
     }
 
     this.assertCreatorOrAdmin(event, actor);
+
+    if (input.status === "DRAFT" && event.status !== "DRAFT") {
+      throw new InvalidEventStateError(event.status, "DRAFT");
+    }
+
+    if (input.status === "ARCHIVED" && event.status === "DRAFT") {
+      throw new InvalidEventStateError("DRAFT", "PUBLISHED");
+    }
+
+    // Anti-abuse protections (Option A) for published events edited by non-admins
+    if (event.status === "PUBLISHED" && actor.role !== "PLATFORM_ADMIN") {
+      const nowMs = Date.now();
+      const isArchivingOnly =
+        input.status === "ARCHIVED" &&
+        Object.keys(input).every((key) => key === "status");
+
+      if (!isArchivingOnly) {
+        if (nowMs > event.endAt.getTime()) {
+          throw new EventEditLockedError({ reason: "EVENT_ENDED" });
+        }
+
+        if (
+          nowMs >= event.startAt.getTime() &&
+          input.title !== undefined &&
+          input.title.trim() !== event.title.trim()
+        ) {
+          throw new EventEditLockedError({ reason: "TITLE_LOCKED_AFTER_START" });
+        }
+
+        const maxShiftMs = EVENT_DATE_SHIFT_WINDOW_DAYS * DAY_IN_MS;
+        const anchorStart = event.publishedStartAt ?? event.startAt;
+        const anchorEnd = event.publishedEndAt ?? event.endAt;
+
+        if (
+          input.startDate !== undefined &&
+          Math.abs(new Date(input.startDate).getTime() - anchorStart.getTime()) >
+            maxShiftMs
+        ) {
+          throw new EventEditLockedError({
+            reason: "DATE_SHIFT_LIMIT_EXCEEDED",
+            field: "startDate",
+            maxShiftDays: EVENT_DATE_SHIFT_WINDOW_DAYS
+          });
+        }
+
+        if (
+          input.endDate !== undefined &&
+          Math.abs(new Date(input.endDate).getTime() - anchorEnd.getTime()) >
+            maxShiftMs
+        ) {
+          throw new EventEditLockedError({
+            reason: "DATE_SHIFT_LIMIT_EXCEEDED",
+            field: "endDate",
+            maxShiftDays: EVENT_DATE_SHIFT_WINDOW_DAYS
+          });
+        }
+      }
+    }
 
     const nextStart = input.startDate ? new Date(input.startDate) : event.startAt;
     const nextEnd = input.endDate ? new Date(input.endDate) : event.endAt;
@@ -207,7 +308,35 @@ export class EventsService {
 
     this.assertCreatorOrAdmin(event, actor);
 
-    return this.eventsRepository.updateStatus(eventId, "ARCHIVED");
+    if (event.status === "DRAFT") {
+      throw new InvalidEventStateError("DRAFT", "PUBLISHED");
+    }
+
+    if (event.status === "ARCHIVED") {
+      return event;
+    }
+
+    return this.eventsRepository.archive(eventId);
+  }
+
+  public async deleteDraftEvent(
+    eventId: string,
+    actor: { userId: string; role?: "USER" | "PLATFORM_ADMIN" | undefined }
+  ): Promise<{ id: string; deleted: true }> {
+    const event = await this.eventsRepository.findById(eventId);
+
+    if (!event) {
+      throw new EventNotFoundError(eventId);
+    }
+
+    this.assertCreatorOrAdmin(event, actor);
+
+    if (event.status !== "DRAFT") {
+      throw new InvalidEventStateError(event.status, "DRAFT");
+    }
+
+    await this.eventsRepository.deleteDraft(eventId);
+    return { id: event.id, deleted: true };
   }
 
   public async publishEvent(
@@ -225,7 +354,7 @@ export class EventsService {
       throw new UnauthorizedEventActionError({ eventId, ownerId });
     }
 
-    if (event.status !== "DRAFT") {
+    if (event.status !== "DRAFT" && event.status !== "ARCHIVED") {
       throw new InvalidEventStateError(event.status, "DRAFT");
     }
 
@@ -234,10 +363,17 @@ export class EventsService {
       EVENT_PUBLISH_COST,
       "EVENT_PUBLISH",
       idempotencyKey,
-      `Publish event ${event.title}`
+      event.status === "ARCHIVED"
+        ? `Republish event ${event.title}`
+        : `Publish event ${event.title}`
     );
 
-    return this.eventsRepository.updateStatus(eventId, "PUBLISHED");
+    return this.eventsRepository.publish(
+      eventId,
+      new Date(),
+      event.startAt,
+      event.endAt
+    );
   }
 
   public async boostEvent(
@@ -260,6 +396,18 @@ export class EventsService {
       throw new InvalidEventStateError(event.status, "PUBLISHED");
     }
 
+    const nowMs = Date.now();
+    if (nowMs > event.endAt.getTime()) {
+      throw new EventEditLockedError({ reason: "EVENT_ENDED" });
+    }
+
+    if (
+      event.isBoosted &&
+      (!event.boostedUntil || event.boostedUntil.getTime() > nowMs)
+    ) {
+      throw new EventAlreadyBoostedError(eventId);
+    }
+
     await this.walletService.consumeCredits(
       ownerId,
       EVENT_BOOST_COST,
@@ -268,11 +416,7 @@ export class EventsService {
       `Boost event ${event.title} (${durationDays}d)`
     );
 
-    const baseDate =
-      event.boostedUntil && event.boostedUntil.getTime() > Date.now()
-        ? event.boostedUntil
-        : new Date();
-    const boostedUntil = new Date(baseDate.getTime() + durationDays * DAY_IN_MS);
+    const boostedUntil = new Date(nowMs + durationDays * DAY_IN_MS);
 
     return this.eventsRepository.markBoosted(eventId, boostedUntil);
   }

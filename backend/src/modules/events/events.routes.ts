@@ -7,6 +7,7 @@ import {
   archiveEventRouteSchema,
   boostEventRouteSchema,
   createEventDraftRouteSchema,
+  deleteEventRouteSchema,
   getEventByIdRouteSchema,
   listEventTagsRouteSchema,
   listOwnedEventsRouteSchema,
@@ -51,6 +52,7 @@ export const registerEventsRoutes = async (
   app.get<{ Querystring: MarketplaceEventsQuery }>(
     "/marketplace",
     {
+      preHandler: app.optionalAuth,
       schema: marketplaceEventsRouteSchema
     },
     eventsController.getMarketplace
@@ -93,12 +95,20 @@ export const registerEventsRoutes = async (
       eventsController.updateEvent
     );
 
-    protectedApp.delete(
-      "/:id",
+    protectedApp.post(
+      "/:id/archive",
       {
         schema: archiveEventRouteSchema
       },
       eventsController.archiveEvent
+    );
+
+    protectedApp.delete(
+      "/:id",
+      {
+        schema: deleteEventRouteSchema
+      },
+      eventsController.deleteDraft
     );
 
     protectedApp.post(

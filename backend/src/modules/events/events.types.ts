@@ -25,6 +25,8 @@ export type EventStatus = (typeof EVENT_STATUSES)[number];
 
 export const EVENT_PUBLISH_COST = 80;
 export const EVENT_BOOST_COST = 150;
+export const EVENT_DATE_SHIFT_WINDOW_DAYS = 7;
+export const EVENT_BOOST_DURATION_DAYS = 7;
 
 export class EventNotFoundError extends AppError {
   public constructor(eventId: string) {
@@ -59,6 +61,30 @@ export class InvalidEventStateError extends AppError {
       details: { currentStatus, requiredStatus }
     });
     this.name = "InvalidEventStateError";
+  }
+}
+
+export class EventEditLockedError extends AppError {
+  public constructor(details?: Record<string, unknown>) {
+    super({
+      code: "EVENT_EDIT_LOCKED",
+      messageKey: "errors.events.edit_locked",
+      statusCode: 409,
+      ...(details ? { details } : {})
+    });
+    this.name = "EventEditLockedError";
+  }
+}
+
+export class EventAlreadyBoostedError extends AppError {
+  public constructor(eventId: string) {
+    super({
+      code: "EVENT_ALREADY_BOOSTED",
+      messageKey: "errors.events.already_boosted",
+      statusCode: 409,
+      details: { eventId }
+    });
+    this.name = "EventAlreadyBoostedError";
   }
 }
 
@@ -107,5 +133,14 @@ export interface EventsRepository {
     tagIds?: string[]
   ): Promise<EventRecord>;
   updateStatus(eventId: string, status: EventStatus): Promise<EventRecord>;
+  publish(
+    eventId: string,
+    publishedAt: Date,
+    publishedStartAt: Date,
+    publishedEndAt: Date
+  ): Promise<EventRecord>;
+  archive(eventId: string): Promise<EventRecord>;
+  deleteDraft(eventId: string): Promise<void>;
   markBoosted(eventId: string, boostedUntil: Date): Promise<EventRecord>;
+  expireStaleBoosts?(now: Date): Promise<void>;
 }
