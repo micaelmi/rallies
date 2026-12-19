@@ -2539,6 +2539,40 @@ const server = http.createServer(async (req, res) => {
     }
     walletBalance -= 80;
     event.status = "PUBLISHED";
+    event.isBoosted = false;
+    event.boostedUntil = null;
+    event.publishedAt = new Date().toISOString();
+    event.publishedStartAt = event.startAt;
+    event.publishedEndAt = event.endAt;
+    event.updatedAt = new Date().toISOString();
+    sendJson(res, 200, event);
+    return;
+  }
+
+  if (
+    req.method === "POST" &&
+    url.pathname.startsWith("/api/v1/events/") &&
+    url.pathname.endsWith("/archive")
+  ) {
+    const eventId = decodeURIComponent(
+      url.pathname.replace("/api/v1/events/", "").replace(/\/archive$/, "")
+    );
+    const event = eventsList.find((e) => e.id === eventId);
+    if (!event) {
+      sendJson(res, 404, { error: { code: "EVENT_NOT_FOUND" } });
+      return;
+    }
+    if (event.createdById !== activeE2eUserId && activeE2eRole !== "PLATFORM_ADMIN") {
+      sendJson(res, 403, { error: { code: "UNAUTHORIZED_EVENT_ACTION" } });
+      return;
+    }
+    if (event.status === "DRAFT") {
+      sendJson(res, 409, { error: { code: "INVALID_EVENT_STATE" } });
+      return;
+    }
+    event.status = "ARCHIVED";
+    event.isBoosted = false;
+    event.boostedUntil = null;
     event.updatedAt = new Date().toISOString();
     sendJson(res, 200, event);
     return;
@@ -2555,6 +2589,10 @@ const server = http.createServer(async (req, res) => {
     const event = eventsList.find((e) => e.id === eventId);
     if (!event) {
       sendJson(res, 404, { error: { code: "EVENT_NOT_FOUND" } });
+      return;
+    }
+    if (event.isBoosted && (!event.boostedUntil || new Date(event.boostedUntil).getTime() > Date.now())) {
+      sendJson(res, 409, { error: { code: "EVENT_ALREADY_BOOSTED" } });
       return;
     }
     if (walletBalance < 150) {
@@ -2581,7 +2619,9 @@ const server = http.createServer(async (req, res) => {
       sendJson(res, 404, { error: { code: "EVENT_NOT_FOUND" } });
       return;
     }
-    sendJson(res, 200, event);
+    const isManager =
+      event.createdById === activeE2eUserId || activeE2eRole === "PLATFORM_ADMIN";
+    sendJson(res, 200, isManager ? event : { ...event, boostedUntil: null });
     return;
   }
 
@@ -2610,18 +2650,22 @@ const server = http.createServer(async (req, res) => {
 
   if (req.method === "DELETE" && url.pathname.startsWith("/api/v1/events/")) {
     const eventId = decodeURIComponent(url.pathname.replace("/api/v1/events/", ""));
-    const event = eventsList.find((e) => e.id === eventId);
-    if (!event) {
+    const idx = eventsList.findIndex((e) => e.id === eventId);
+    if (idx === -1) {
       sendJson(res, 404, { error: { code: "EVENT_NOT_FOUND" } });
       return;
     }
+    const event = eventsList[idx];
     if (event.createdById !== activeE2eUserId && activeE2eRole !== "PLATFORM_ADMIN") {
       sendJson(res, 403, { error: { code: "UNAUTHORIZED_EVENT_ACTION" } });
       return;
     }
-    event.status = "ARCHIVED";
-    event.updatedAt = new Date().toISOString();
-    sendJson(res, 200, event);
+    if (event.status !== "DRAFT") {
+      sendJson(res, 409, { error: { code: "INVALID_EVENT_STATE" } });
+      return;
+    }
+    eventsList.splice(idx, 1);
+    sendJson(res, 200, { id: eventId, deleted: true });
     return;
   }
 

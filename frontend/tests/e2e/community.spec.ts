@@ -107,26 +107,25 @@ test.describe("Clubs & Events Community E2E journey", () => {
     await page.getByTestId("create-event-whatsapp-message").fill("Hello from E2E");
 
     await page.getByRole("button", { name: "Save Draft & Continue" }).click();
-    await expect(
-      page.getByText(
-        "Draft saved! Review the coin deduction below before publishing."
-      )
-    ).toBeVisible({ timeout: 10_000 });
+    await page.waitForURL("**/en/events/**/manage?created=1");
+    await expect(page.getByTestId("event-draft-saved-toast")).toBeVisible({
+      timeout: 10_000
+    });
+    await expect(page.getByTestId("event-back-to-edit-btn")).toBeVisible();
 
-    await page.getByRole("button", { name: "Publish Event (80 Coins)" }).click();
+    await page.getByTestId("event-publish-btn").click();
     await expect(
       page.getByText("Event published! It is now visible in the marketplace.")
     ).toBeVisible({ timeout: 10_000 });
 
-    await page.getByRole("button", { name: "Boost Event (150 Coins)" }).click();
+    await page.getByTestId("event-boost-btn").click();
     await expect(
       page.getByText(
         "Event boosted! It now appears with Promoted priority."
       )
     ).toBeVisible({ timeout: 10_000 });
 
-    await page.getByRole("link", { name: "Browse Events" }).click();
-    await page.waitForURL("**/en/events");
+    await page.goto("/en/events", { waitUntil: "networkidle" });
 
     await expect(page.getByTestId("events-section-promoted")).toBeVisible();
     await expect(page.getByTestId("events-section-upcoming")).toBeVisible();
