@@ -7,7 +7,8 @@ export const UPLOAD_PURPOSES = [
   "club_cover",
   "club_announcement",
   "event_banner",
-  "league_logo"
+  "league_logo",
+  "tournament_image"
 ] as const;
 export type UploadPurpose = (typeof UPLOAD_PURPOSES)[number];
 
@@ -16,7 +17,8 @@ export const UPLOAD_PURPOSE_MAX_DIMENSION: Record<UploadPurpose, number> = {
   club_cover: 1600,
   club_announcement: 1600,
   event_banner: 1600,
-  league_logo: 512
+  league_logo: 512,
+  tournament_image: 1024
 };
 
 export const MAX_UPLOAD_FILE_BYTES = 10 * 1024 * 1024;

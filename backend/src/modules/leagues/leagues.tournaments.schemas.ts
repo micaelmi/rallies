@@ -114,7 +114,8 @@ export const saveGroupTiebreakBodySchema = z
 
 export const updateBracketMatchBodySchema = z
   .object({
-    status: z.enum(["PENDING", "IN_PROGRESS", "COMPLETED", "WALKOVER"]),
+    scheduleOnly: z.boolean().optional(),
+    status: z.enum(["PENDING", "IN_PROGRESS", "COMPLETED", "WALKOVER"]).optional(),
     winnerId: z.string().trim().min(1).max(191).nullable().optional(),
     player1SetsWon: z.number().int().min(0).max(7).optional(),
     player2SetsWon: z.number().int().min(0).max(7).optional(),
@@ -123,7 +124,16 @@ export const updateBracketMatchBodySchema = z
     matchTime: z.string().trim().max(40).nullable().optional(),
     resetDownstream: z.boolean().default(false)
   })
-  .strict();
+  .strict()
+  .superRefine((val, ctx) => {
+    if (!val.scheduleOnly && !val.status) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["status"],
+        message: "status is required unless scheduleOnly is true."
+      });
+    }
+  });
 
 export const attachScoreboardSessionBodySchema = z
   .object({
@@ -149,9 +159,11 @@ export const tournamentParticipantViewSchema = z.object({
   partnerClubName: z.string().nullable(),
   userId: z.string().nullable().optional(),
   linkedUsername: z.string().nullable().optional(),
+  avatarUrl: z.string().nullable().optional(),
   linkStatus: LeaguePlayerLinkStatusEnum.optional(),
   partnerUserId: z.string().nullable().optional(),
   partnerLinkedUsername: z.string().nullable().optional(),
+  partnerAvatarUrl: z.string().nullable().optional(),
   partnerLinkStatus: LeaguePlayerLinkStatusEnum.optional(),
   seedNumber: z.number().int().nullable(),
   groupId: z.string().nullable(),

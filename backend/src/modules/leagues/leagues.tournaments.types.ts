@@ -78,9 +78,11 @@ export type TournamentParticipantView = {
   partnerClubName: string | null;
   userId?: string | null | undefined;
   linkedUsername?: string | null | undefined;
+  avatarUrl?: string | null | undefined;
   linkStatus?: LeaguePlayerLinkStatus | undefined;
   partnerUserId?: string | null | undefined;
   partnerLinkedUsername?: string | null | undefined;
+  partnerAvatarUrl?: string | null | undefined;
   partnerLinkStatus?: LeaguePlayerLinkStatus | undefined;
   seedNumber: number | null;
   groupId: string | null;
@@ -359,6 +361,12 @@ export interface TournamentEngineRepository {
     }>;
     nextEngineStatus: TournamentEngineStatus;
   }): Promise<void>;
+  updateMatchSchedule?(
+    entryId: string,
+    matchId: string,
+    tableNumber: string | null,
+    matchTime: string | null
+  ): Promise<void>;
   attachScoreboardSession(
     entryId: string,
     matchId: string,

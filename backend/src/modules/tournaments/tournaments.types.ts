@@ -51,7 +51,9 @@ export type StandaloneTournamentSummary = {
   name: string;
   description: string | null;
   location: string | null;
+  imageUrl: string | null;
   startsAt: Date;
+  endsAt: Date | null;
   status: TournamentStatus;
   mode: TournamentMode;
   visibility: LeagueVisibility;
@@ -215,7 +217,9 @@ export interface StandaloneTournamentsRepository {
     name: string;
     description: string | null;
     location: string | null;
+    imageUrl: string | null;
     startsAt: Date;
+    endsAt: Date | null;
     visibility: LeagueVisibility;
     initialCategoryName: string;
     initialCategoryCode: string;
@@ -227,7 +231,9 @@ export interface StandaloneTournamentsRepository {
       name?: string | undefined;
       description?: string | null | undefined;
       location?: string | null | undefined;
+      imageUrl?: string | null | undefined;
       startsAt?: Date | undefined;
+      endsAt?: Date | null | undefined;
       status?: TournamentStatus | undefined;
       visibility?: LeagueVisibility | undefined;
     }
@@ -272,6 +278,28 @@ export interface StandaloneTournamentsRepository {
     entryId: string,
     participants: StandaloneParticipantPersistenceItem[]
   ): Promise<CreatedStandaloneParticipantRecord[]>;
+  updateParticipant?(
+    entryId: string,
+    participantId: string,
+    data: {
+      guestDisplayName?: string | undefined;
+      guestClubName?: string | null | undefined;
+      userId?: string | null | undefined;
+      linkStatus?: LeaguePlayerLinkStatus | undefined;
+      showOnProfile?: boolean | undefined;
+      partnerGuestDisplayName?: string | null | undefined;
+      partnerGuestClubName?: string | null | undefined;
+      partnerUserId?: string | null | undefined;
+      partnerLinkStatus?: LeaguePlayerLinkStatus | undefined;
+      partnerShowOnProfile?: boolean | undefined;
+    }
+  ): Promise<boolean>;
+  updateMatchSchedule?(
+    entryId: string,
+    matchId: string,
+    tableNumber: string | null,
+    matchTime: string | null
+  ): Promise<void>;
   listAcceptedProfileResults?(
     userId: string
   ): Promise<AcceptedStandaloneResultRecord[]>;

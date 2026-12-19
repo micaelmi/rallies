@@ -133,7 +133,7 @@ export const generateGroupAssignments = (params: {
 
   const effectivePpg = Math.max(2, playersPerGroup);
   let numGroups =
-    format === "ROUND_ROBIN_ONLY" && participants.length <= effectivePpg + 1
+    format === "ROUND_ROBIN_ONLY"
       ? 1
       : Math.max(1, Math.ceil(participants.length / effectivePpg));
 
@@ -667,8 +667,13 @@ const standardSeedOrder = (bracketSize: number): number[] => {
   while (order.length < bracketSize) {
     const sum = order.length * 2 + 1;
     const next: number[] = [];
-    for (const seed of order) {
-      next.push(seed, sum - seed);
+    for (let i = 0; i < order.length; i += 1) {
+      const seed = order[i]!;
+      if (i % 2 === 0) {
+        next.push(seed, sum - seed);
+      } else {
+        next.push(sum - seed, seed);
+      }
     }
     order = next;
   }
@@ -809,10 +814,11 @@ export const buildKnockoutBracket = (params: {
           (a.seedNumber ?? Number.MAX_SAFE_INTEGER) -
           (b.seedNumber ?? Number.MAX_SAFE_INTEGER)
       );
-    const unseeded = seededShuffle(
-      entrants.filter((p) => p.seedNumber === null),
-      randomSeed
-    );
+    const unseededRaw = entrants.filter((p) => p.seedNumber === null);
+    const unseeded =
+      seeded.length === 0
+        ? unseededRaw
+        : seededShuffle(unseededRaw, randomSeed);
 
     const orderedEntrants =
       seedingMode === "SEEDED_SNAKE"

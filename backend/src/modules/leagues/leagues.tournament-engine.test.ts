@@ -325,8 +325,33 @@ describe("leagues.tournament-engine", () => {
     );
     expect(r1Byes).toHaveLength(2);
     const r2 = bracket6.filter((m) => m.roundNumber === 2);
+    // Seed 1 advances to top SF (slot 1), Seed 2 advances to bottom SF (slot 2) on opposite bracket ends
     expect(r2.some((m) => m.player1ParticipantId === "tp_1")).toBe(true);
-    expect(r2.some((m) => m.player1ParticipantId === "tp_2")).toBe(true);
+    expect(r2.some((m) => m.player2ParticipantId === "tp_2")).toBe(true);
+
+    // Unseeded participants preserve input order in SEEDED_SNAKE mode
+    const unseeded6 = participants6.map((p) => ({ ...p, seedNumber: null }));
+    const bracketUnseeded = buildKnockoutBracket({
+      participants: unseeded6,
+      seedingMode: "SEEDED_SNAKE",
+      hasThirdPlaceMatch: false,
+      setRules: DEFAULT_STAGE_SET_RULES,
+      randomSeed: 99
+    });
+    const r2Unseeded = bracketUnseeded.filter((m) => m.roundNumber === 2);
+    expect(r2Unseeded.some((m) => m.player1ParticipantId === "tp_1")).toBe(true);
+    expect(r2Unseeded.some((m) => m.player2ParticipantId === "tp_2")).toBe(true);
+
+    // ROUND_ROBIN_ONLY with 6 players always creates 1 single ranking group
+    const rrGroups = generateGroupAssignments({
+      participants: participants6,
+      playersPerGroup: 3,
+      advancingPerGroup: 2,
+      format: "ROUND_ROBIN_ONLY",
+      seedingMode: "RANDOM"
+    });
+    expect(rrGroups).toHaveLength(1);
+    expect(rrGroups[0]!.participantIds).toHaveLength(6);
   });
 
   it("projects knockout bracket with GROUP_RANK placeholders, BYEs, and progressive group resolution", () => {
@@ -441,14 +466,18 @@ describe("leagues.tournament-engine", () => {
     const sfMatches3 = proj3.knockoutMatches.filter((m) => m.roundNumber === 2);
     // Group A #1 ("Ana") resolved in SF1 slot 1 because Group A finished
     expect(sfMatches3.some((m) => m.player1Name === "Ana")).toBe(true);
-    // Group B #1 has source GROUP_RANK Group B rank 1, player1Name still null because Group B is pending
+    // Group B #1 has source GROUP_RANK Group B rank 1 (bottom half slot 2), player2Name still null because Group B is pending
     expect(
       sfMatches3.some(
         (m) =>
-          m.player1Source?.type === "GROUP_RANK" &&
-          m.player1Source.groupName === "Group B" &&
-          m.player1Source.rank === 1 &&
-          m.player1Name === null
+          (m.player1Source?.type === "GROUP_RANK" &&
+            m.player1Source.groupName === "Group B" &&
+            m.player1Source.rank === 1 &&
+            m.player1Name === null) ||
+          (m.player2Source?.type === "GROUP_RANK" &&
+            m.player2Source.groupName === "Group B" &&
+            m.player2Source.rank === 1 &&
+            m.player2Name === null)
       )
     ).toBe(true);
 

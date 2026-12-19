@@ -238,7 +238,9 @@ export class StandaloneTournamentsService {
       name: tournament.name,
       description: tournament.description,
       location: tournament.location,
+      imageUrl: tournament.imageUrl,
       startsAt: tournament.startsAt,
+      endsAt: tournament.endsAt,
       status: tournament.status,
       mode: tournament.mode,
       visibility: tournament.visibility,
@@ -303,7 +305,9 @@ export class StandaloneTournamentsService {
       name: string;
       description?: string | null | undefined;
       location?: string | null | undefined;
+      imageUrl?: string | null | undefined;
       startsAt: string;
+      endsAt?: string | null | undefined;
       visibility: LeagueVisibility;
       initialCategoryName: string;
       initialCategoryCode: string;
@@ -311,6 +315,15 @@ export class StandaloneTournamentsService {
       idempotencyKey: string;
     }
   ): Promise<StandaloneTournamentDetail> {
+    const startsAtDate = new Date(input.startsAt);
+    const endsAtDate = input.endsAt ? new Date(input.endsAt) : null;
+    if (endsAtDate && endsAtDate.getTime() < startsAtDate.getTime()) {
+      throw new TournamentValidationError(
+        "Tournament finish date must be on or after the start date.",
+        { field: "endsAt" }
+      );
+    }
+
     await this.walletService.consumeCredits(
       userId,
       STANDALONE_TOURNAMENT_CREATE_COIN_COST,
@@ -324,7 +337,9 @@ export class StandaloneTournamentsService {
       name: input.name,
       description: input.description ?? null,
       location: input.location ?? null,
-      startsAt: new Date(input.startsAt),
+      imageUrl: input.imageUrl ?? null,
+      startsAt: startsAtDate,
+      endsAt: endsAtDate,
       visibility: input.visibility,
       initialCategoryName: input.initialCategoryName,
       initialCategoryCode: input.initialCategoryCode.toUpperCase(),
@@ -344,38 +359,66 @@ export class StandaloneTournamentsService {
       name?: string | undefined;
       description?: string | null | undefined;
       location?: string | null | undefined;
+      imageUrl?: string | null | undefined;
       startsAt?: string | undefined;
+      endsAt?: string | null | undefined;
       status?: TournamentStatus | undefined;
       visibility?: LeagueVisibility | undefined;
     }
   ): Promise<StandaloneTournamentDetail> {
     const existing = await this.resolveTournament(tournamentId, requester, true);
-    if (input.startsAt !== undefined) {
-      const nextStartsAt = new Date(input.startsAt);
-      if (nextStartsAt.getTime() !== existing.startsAt.getTime()) {
-        const hasStartedCategory = existing.categories.some(
-          (c) => c.engineStatus !== "SETUP" || c.publishedAt !== null
-        );
-        if (
-          hasStartedCategory ||
-          existing.status === "COMPLETED" ||
-          existing.status === "CANCELLED"
-        ) {
-          throw new TournamentValidationError(
-            "Tournament start date cannot be changed after brackets have started or completed.",
-            { reasonCode: "STARTS_AT_LOCKED" }
-          );
-        }
-      }
+
+    const hasFinishedCategory = existing.categories.some(
+      (c) => c.engineStatus === "COMPLETED" || c.publishedAt !== null
+    );
+    const datesLocked =
+      hasFinishedCategory ||
+      existing.status === "COMPLETED" ||
+      existing.status === "CANCELLED";
+
+    const startsAtChanged =
+      input.startsAt !== undefined &&
+      new Date(input.startsAt).getTime() !== existing.startsAt.getTime();
+    const endsAtChanged =
+      input.endsAt !== undefined &&
+      (input.endsAt ? new Date(input.endsAt).getTime() : null) !==
+        (existing.endsAt ? existing.endsAt.getTime() : null);
+
+    if ((startsAtChanged || endsAtChanged) && datesLocked) {
+      throw new TournamentValidationError(
+        "Tournament dates cannot be changed after a category has been finished.",
+        { reasonCode: "STARTS_AT_LOCKED" }
+      );
     }
+
+    const effectiveStartsAt =
+      input.startsAt !== undefined ? new Date(input.startsAt) : existing.startsAt;
+    const effectiveEndsAt =
+      input.endsAt !== undefined
+        ? input.endsAt
+          ? new Date(input.endsAt)
+          : null
+        : existing.endsAt;
+
+    if (effectiveEndsAt && effectiveEndsAt.getTime() < effectiveStartsAt.getTime()) {
+      throw new TournamentValidationError(
+        "Tournament finish date must be on or after the start date.",
+        { field: "endsAt" }
+      );
+    }
+
     const updated = await this.repository.update(tournamentId, {
       ...(input.name !== undefined ? { name: input.name } : {}),
       ...(input.description !== undefined
         ? { description: input.description }
         : {}),
       ...(input.location !== undefined ? { location: input.location } : {}),
+      ...(input.imageUrl !== undefined ? { imageUrl: input.imageUrl } : {}),
       ...(input.startsAt !== undefined
         ? { startsAt: new Date(input.startsAt) }
+        : {}),
+      ...(input.endsAt !== undefined
+        ? { endsAt: input.endsAt ? new Date(input.endsAt) : null }
         : {}),
       ...(input.status !== undefined ? { status: input.status } : {}),
       ...(input.visibility !== undefined
@@ -395,7 +438,16 @@ export class StandaloneTournamentsService {
     tournamentId: string,
     requester: TournamentRequester
   ): Promise<{ deleted: true; id: string }> {
-    await this.resolveTournament(tournamentId, requester, true);
+    const tournament = await this.resolveTournament(tournamentId, requester, true);
+    const hasCompletedCategory = tournament.categories.some(
+      (c) => c.engineStatus === "COMPLETED" || c.publishedAt !== null
+    );
+    if (hasCompletedCategory) {
+      throw new TournamentValidationError(
+        "Tournaments with at least one completed category cannot be deleted. Archive it instead.",
+        { reasonCode: "CANNOT_DELETE_COMPLETED_TOURNAMENT" }
+      );
+    }
     const deleted = await this.repository.delete(tournamentId);
     if (!deleted) {
       throw new StandaloneTournamentNotFoundError(tournamentId);
@@ -593,20 +645,34 @@ export class StandaloneTournamentsService {
       }
     }
 
+    const rrBestOf =
+      input.stageSetRules.groupStage ?? input.stageSetRules.defaultBestOf ?? 5;
+    const normalizedSetRules: StageSetRules =
+      input.format === "ROUND_ROBIN_ONLY"
+        ? {
+            defaultBestOf: rrBestOf,
+            groupStage: rrBestOf,
+            knockout: rrBestOf,
+            final: rrBestOf,
+            thirdPlace: rrBestOf
+          }
+        : input.stageSetRules;
+
     await this.repository.saveConfig(entryId, {
       format: input.format,
-      seedingMode: input.seedingMode,
+      seedingMode:
+        input.format === "ROUND_ROBIN_ONLY" ? "RANDOM" : input.seedingMode,
       hasThirdPlaceMatch:
         input.format === "ROUND_ROBIN_ONLY" ? false : input.hasThirdPlaceMatch,
       playersPerGroup:
-        input.format === "SINGLE_ELIMINATION"
-          ? null
-          : (input.playersPerGroup ?? 3),
+        input.format === "GROUPS_AND_KNOCKOUT"
+          ? (input.playersPerGroup ?? 3)
+          : null,
       advancingPerGroup:
         input.format === "GROUPS_AND_KNOCKOUT"
           ? (input.advancingPerGroup ?? 2)
           : null,
-      stageSetRules: input.stageSetRules
+      stageSetRules: normalizedSetRules
     });
 
     return this.getBracket(tournamentId, entryId, requester);
@@ -939,13 +1005,170 @@ export class StandaloneTournamentsService {
     return this.getBracket(tournamentId, entryId, requester);
   }
 
+  public async updateParticipant(
+    tournamentId: string,
+    entryId: string,
+    participantId: string,
+    requester: TournamentRequester,
+    input: {
+      displayName?: string | undefined;
+      clubName?: string | null | undefined;
+      username?: string | null | undefined;
+      partnerDisplayName?: string | null | undefined;
+      partnerClubName?: string | null | undefined;
+      partnerUsername?: string | null | undefined;
+    }
+  ): Promise<StandaloneBracketResponse> {
+    const { tournament, category, entry } = await this.resolveCategoryContext(
+      tournamentId,
+      entryId,
+      requester,
+      true
+    );
+    const existing = entry.participants.find((p) => p.id === participantId);
+    if (!existing) {
+      throw new StandaloneTournamentResourceNotFoundError(
+        "participant",
+        participantId
+      );
+    }
+
+    if (!this.repository.updateParticipant) {
+      throw new TournamentValidationError("Participant update is unavailable.");
+    }
+
+    const resolveLinkUpdate = async (rawUsername: string | null) => {
+      const clean = rawUsername?.trim().replace(/^@+/, "") ?? "";
+      if (!clean) {
+        return {
+          userId: null as string | null,
+          linkStatus: "UNLINKED" as LeaguePlayerLinkStatus,
+          showOnProfile: false
+        };
+      }
+      if (!this.profilesLookup) {
+        throw new TournamentValidationError("Profile lookup is unavailable.");
+      }
+      const identity =
+        await this.profilesLookup.resolveProfileIdentityByUsername(clean);
+      if (!identity) {
+        throw new StandaloneTournamentResourceNotFoundError("profile", clean);
+      }
+      const autoAccept =
+        identity.userId === requester.userId ||
+        identity.autoImportTournamentResults === true;
+      return {
+        userId: identity.userId,
+        linkStatus: (autoAccept ? "ACCEPTED" : "PENDING") as LeaguePlayerLinkStatus,
+        showOnProfile: autoAccept
+      };
+    };
+
+    const patch: Parameters<
+      NonNullable<StandaloneTournamentsRepository["updateParticipant"]>
+    >[2] = {};
+
+    if (input.displayName !== undefined) {
+      patch.guestDisplayName = input.displayName.trim();
+    }
+    if (input.clubName !== undefined) {
+      patch.guestClubName = input.clubName?.trim() || null;
+    }
+
+    let primaryInviteUserId: string | null = null;
+    if (input.username !== undefined) {
+      const resolved = await resolveLinkUpdate(input.username);
+      if (resolved.userId !== (existing.userId ?? null)) {
+        patch.userId = resolved.userId;
+        patch.linkStatus = resolved.linkStatus;
+        patch.showOnProfile = resolved.showOnProfile;
+        if (resolved.linkStatus === "PENDING" && resolved.userId) {
+          primaryInviteUserId = resolved.userId;
+        }
+      }
+    }
+
+    let partnerInviteUserId: string | null = null;
+    if (category.matchFormat === "DOUBLES") {
+      if (input.partnerDisplayName !== undefined) {
+        patch.partnerGuestDisplayName =
+          input.partnerDisplayName?.trim() || null;
+      }
+      if (input.partnerClubName !== undefined) {
+        patch.partnerGuestClubName = input.partnerClubName?.trim() || null;
+      }
+      if (input.partnerUsername !== undefined) {
+        const resolved = await resolveLinkUpdate(input.partnerUsername);
+        if (resolved.userId !== (existing.partnerUserId ?? null)) {
+          patch.partnerUserId = resolved.userId;
+          patch.partnerLinkStatus = resolved.linkStatus;
+          patch.partnerShowOnProfile = resolved.showOnProfile;
+          if (resolved.linkStatus === "PENDING" && resolved.userId) {
+            partnerInviteUserId = resolved.userId;
+          }
+        }
+      }
+    }
+
+    if (Object.keys(patch).length > 0) {
+      await this.repository.updateParticipant(entryId, participantId, patch);
+    }
+
+    if (this.notifications && requester.userId) {
+      if (primaryInviteUserId && primaryInviteUserId !== requester.userId) {
+        await this.notifications.emit({
+          userId: primaryInviteUserId,
+          actorUserId: requester.userId,
+          type: "TOURNAMENT_PLAYER_INVITE",
+          actionStatus: "PENDING",
+          entityType: "TOURNAMENT_PARTICIPANT",
+          entityId: `${participantId}:PRIMARY`,
+          dedupeKey: `tournament_invite:${participantId}:PRIMARY`,
+          payload: {
+            participantId,
+            role: "PRIMARY",
+            tournamentId: tournament.id,
+            tournamentName: tournament.name,
+            categoryName: category.name,
+            playerName: input.displayName?.trim() ?? existing.displayName
+          }
+        });
+      }
+      if (partnerInviteUserId && partnerInviteUserId !== requester.userId) {
+        await this.notifications.emit({
+          userId: partnerInviteUserId,
+          actorUserId: requester.userId,
+          type: "TOURNAMENT_PLAYER_INVITE",
+          actionStatus: "PENDING",
+          entityType: "TOURNAMENT_PARTICIPANT",
+          entityId: `${participantId}:PARTNER`,
+          dedupeKey: `tournament_invite:${participantId}:PARTNER`,
+          payload: {
+            participantId,
+            role: "PARTNER",
+            tournamentId: tournament.id,
+            tournamentName: tournament.name,
+            categoryName: category.name,
+            playerName:
+              input.partnerDisplayName?.trim() ??
+              existing.partnerDisplayName ??
+              "Partner"
+          }
+        });
+      }
+    }
+
+    return this.getBracket(tournamentId, entryId, requester);
+  }
+
   public async updateMatchScore(
     tournamentId: string,
     entryId: string,
     matchId: string,
     requester: TournamentRequester,
     input: {
-      status: "PENDING" | "IN_PROGRESS" | "COMPLETED" | "WALKOVER";
+      scheduleOnly?: boolean | undefined;
+      status?: "PENDING" | "IN_PROGRESS" | "COMPLETED" | "WALKOVER" | undefined;
       winnerId?: string | null | undefined;
       player1SetsWon?: number | undefined;
       player2SetsWon?: number | undefined;
@@ -970,6 +1193,34 @@ export class StandaloneTournamentsService {
       throw new TournamentValidationError("Cannot manually edit a BYE match.");
     }
 
+    const nextTableNumber =
+      input.tableNumber === undefined
+        ? undefined
+        : input.tableNumber?.trim() || null;
+    const nextMatchTime =
+      input.matchTime === undefined
+        ? undefined
+        : input.matchTime?.trim() || null;
+
+    if (input.scheduleOnly) {
+      if (!this.repository.updateMatchSchedule) {
+        throw new TournamentValidationError("Schedule update is unavailable.");
+      }
+      await this.repository.updateMatchSchedule(
+        entry.entryId,
+        match.id,
+        nextTableNumber === undefined ? match.tableNumber : nextTableNumber,
+        nextMatchTime === undefined ? match.matchTime : nextMatchTime
+      );
+      return this.getBracket(tournamentId, entryId, requester);
+    }
+
+    if (!input.status) {
+      throw new TournamentValidationError(
+        "Match status is required unless scheduleOnly is true."
+      );
+    }
+
     const normalized = validateAndNormalizeMatchScore({
       bestOfSets: match.bestOfSets,
       status: input.status,
@@ -986,15 +1237,6 @@ export class StandaloneTournamentsService {
         input.setScores ??
         (input.status === "IN_PROGRESS" ? match.setScores : undefined)
     });
-
-    const nextTableNumber =
-      input.tableNumber === undefined
-        ? undefined
-        : input.tableNumber?.trim() || null;
-    const nextMatchTime =
-      input.matchTime === undefined
-        ? undefined
-        : input.matchTime?.trim() || null;
 
     let clearedDownstreamMatchIds: string[] = [];
     const downstreamSlotUpdates: Array<{

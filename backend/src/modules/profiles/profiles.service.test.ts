@@ -404,7 +404,7 @@ describe("ProfilesService", () => {
       expect(repo.updateProfile).not.toHaveBeenCalled();
     });
 
-    it("grants 50 coins once when player card is completed and skips duplicate grant later", async () => {
+    it("grants 500 coins once when player card is completed and skips duplicate grant later", async () => {
       const repo = createMockRepository();
       const wallet = createMockWalletService();
 
@@ -422,12 +422,12 @@ describe("ProfilesService", () => {
       repo.findOwnProfileByUserId.mockResolvedValue(makeOwnProfile());
       repo.updateProfile.mockResolvedValue(completed);
       wallet.grantCredits.mockResolvedValue({
-        wallet: { userId: "user_1", balance: 50, currency: "COINS", updatedAt: now },
+        wallet: { userId: "user_1", balance: 500, currency: "COINS", updatedAt: now },
         entry: {
           id: "le_1",
           walletId: "w_1",
           type: "CREDIT",
-          amount: 50,
+          amount: 500,
           referenceType: "PROFILE_COMPLETION_REWARD",
           referenceId: "profile-completion:user_1",
           description: "Completed player card reward",
@@ -448,7 +448,7 @@ describe("ProfilesService", () => {
 
       expect(wallet.grantCredits).toHaveBeenCalledWith(
         "user_1",
-        50,
+        500,
         "PROFILE_COMPLETION_REWARD",
         "profile-completion:user_1",
         "Completed player card reward"
@@ -457,7 +457,7 @@ describe("ProfilesService", () => {
         "user_1",
         expect.any(Date)
       );
-      expect(firstResult.coinsAwardedNow).toBe(50);
+      expect(firstResult.coinsAwardedNow).toBe(500);
 
       // Subsequent save when already rewarded does not call grantCredits again
       wallet.grantCredits.mockClear();

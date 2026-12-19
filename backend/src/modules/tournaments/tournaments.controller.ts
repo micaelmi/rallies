@@ -17,6 +17,7 @@ import type {
   searchTournamentsQuerySchema,
   updateMyTournamentVisibilityBodySchema,
   updateStandaloneCategoryBodySchema,
+  updateStandaloneParticipantBodySchema,
   updateStandaloneTournamentBodySchema
 } from "./tournaments.schemas.js";
 import type { StandaloneTournamentsService } from "./tournaments.service.js";
@@ -246,6 +247,24 @@ export class StandaloneTournamentsController {
       request.params.id,
       request.params.entryId,
       getRequester(request)
+    );
+    return reply.status(200).send(res);
+  };
+
+  public updateParticipant = async (
+    request: FastifyRequest<{
+      Params: { id: string; entryId: string; participantId: string };
+      Body: z.infer<typeof updateStandaloneParticipantBodySchema>;
+    }>,
+    reply: FastifyReply
+  ) => {
+    getAuthenticatedUserId(request);
+    const res = await this.service.updateParticipant(
+      request.params.id,
+      request.params.entryId,
+      request.params.participantId,
+      getRequester(request),
+      request.body
     );
     return reply.status(200).send(res);
   };

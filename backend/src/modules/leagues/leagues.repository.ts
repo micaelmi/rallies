@@ -32,6 +32,7 @@ import {
   type LeagueMatchFormat,
   type LeagueMemberRole,
   type LeagueMemberView,
+  type LeaguePlayerGender,
   type LeaguePlayerInviteStatus,
   type LeaguePlayerInviteView,
   type LeaguePlayerLinkStatus,
@@ -169,6 +170,9 @@ const playerSelect = {
   clubName: true,
   affiliation: true,
   countryCode: true,
+  birthDate: true,
+  gender: true,
+  rating: true,
   userId: true,
   linkStatus: true,
   showOnProfile: true,
@@ -437,6 +441,9 @@ const toPlayerView = (
   clubName: record.clubName,
   affiliation: record.affiliation,
   countryCode: record.countryCode,
+  birthDate: record.birthDate ? record.birthDate.toISOString().slice(0, 10) : null,
+  gender: (record.gender as LeaguePlayerGender | null) ?? null,
+  rating: record.rating ?? null,
   userId: record.userId,
   linkStatus: record.linkStatus as LeaguePlayerLinkStatus,
   linkedUsername: record.user?.profile?.username ?? null,
@@ -1098,7 +1105,10 @@ export class PrismaLeaguesRepository implements LeaguesRepository {
         normalizedName: data.normalizedName,
         clubName: data.clubName,
         affiliation: data.affiliation,
-        countryCode: data.countryCode
+        countryCode: data.countryCode,
+        birthDate: data.birthDate,
+        gender: data.gender,
+        rating: data.rating
       },
       select: playerSelect
     });
@@ -1131,7 +1141,10 @@ export class PrismaLeaguesRepository implements LeaguesRepository {
           : {}),
         ...(data.countryCode !== undefined
           ? { countryCode: data.countryCode }
-          : {})
+          : {}),
+        ...(data.birthDate !== undefined ? { birthDate: data.birthDate } : {}),
+        ...(data.gender !== undefined ? { gender: data.gender } : {}),
+        ...(data.rating !== undefined ? { rating: data.rating } : {})
       },
       select: playerSelect
     });

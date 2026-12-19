@@ -29,6 +29,7 @@ import {
   updateMyTournamentResultVisibilityRouteSchema,
   updateStandaloneCategoryRouteSchema,
   updateStandaloneMatchRouteSchema,
+  updateStandaloneParticipantRouteSchema,
   updateStandaloneTournamentRouteSchema
 } from "./tournaments.schemas.js";
 import { StandaloneTournamentsService } from "./tournaments.service.js";
@@ -175,6 +176,12 @@ export const registerTournamentsRoutes = async (
       "/:id/categories/:entryId/bracket/participants",
       { schema: replaceStandaloneParticipantsRouteSchema },
       controller.replaceParticipants
+    );
+
+    protectedApp.patch(
+      "/:id/categories/:entryId/participants/:participantId",
+      { schema: updateStandaloneParticipantRouteSchema },
+      controller.updateParticipant
     );
 
     protectedApp.post(

@@ -50,7 +50,7 @@ export const RESULT_PLACEMENTS = [
 ] as const;
 export type ResultPlacement = (typeof RESULT_PLACEMENTS)[number];
 
-export const PROFILE_COMPLETION_REWARD_COINS = 50;
+export const PROFILE_COMPLETION_REWARD_COINS = 500;
 
 export type ProfileRatingInput = z.infer<typeof profileRatingInputSchema>;
 export type ProfileResultInput = z.infer<typeof profileResultInputSchema>;

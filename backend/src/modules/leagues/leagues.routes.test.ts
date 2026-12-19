@@ -1272,7 +1272,7 @@ describe("Leagues API routes", () => {
     const p2 = p2Res.json();
     const pDup = pDupRes.json();
 
-    // 5. Create Stage (debits 150 coins -> 550 remaining)
+    // 5. Create Stage (debits 100 coins with 50-coin league discount -> 600 remaining)
     const stageRes = await app.inject({
       method: "POST",
       url: `/api/v1/leagues/${league.id}/stages`,
@@ -1287,7 +1287,7 @@ describe("Leagues API routes", () => {
     });
     expect(stageRes.statusCode).toBe(201);
     const stage = stageRes.json();
-    expect(wallets.get("user_owner")?.currentBalance).toBe(550);
+    expect(wallets.get("user_owner")?.currentBalance).toBe(600);
 
     // 6. Publish Doubles results
     const pubRes = await app.inject({

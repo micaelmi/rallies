@@ -122,7 +122,9 @@ const tournamentSummarySelect = {
   name: true,
   description: true,
   location: true,
+  imageUrl: true,
   startsAt: true,
+  endsAt: true,
   status: true,
   mode: true,
   visibility: true,
@@ -227,10 +229,10 @@ const entryDetailSelect = {
         select: { displayName: true, clubName: true }
       },
       user: {
-        select: { profile: { select: { username: true } } }
+        select: { avatarUrl: true, profile: { select: { username: true } } }
       },
       partnerUser: {
-        select: { profile: { select: { username: true } } }
+        select: { avatarUrl: true, profile: { select: { username: true } } }
       }
     }
   },
@@ -293,7 +295,9 @@ const toSummary = (
   name: record.name,
   description: record.description,
   location: record.location,
+  imageUrl: record.imageUrl ?? null,
   startsAt: record.startsAt,
+  endsAt: record.endsAt ?? null,
   status: record.status as TournamentStatus,
   mode: record.mode as TournamentMode,
   visibility: record.visibility as LeagueVisibility,
@@ -351,9 +355,11 @@ const toBracketEntry = (
         p.partnerGuestClubName ?? p.partnerPlayer?.clubName ?? null,
       userId: p.userId ?? null,
       linkedUsername: p.user?.profile?.username ?? null,
+      avatarUrl: p.user?.avatarUrl ?? null,
       linkStatus: (p.linkStatus ?? "UNLINKED") as LeaguePlayerLinkStatus,
       partnerUserId: p.partnerUserId ?? null,
       partnerLinkedUsername: p.partnerUser?.profile?.username ?? null,
+      partnerAvatarUrl: p.partnerUser?.avatarUrl ?? null,
       partnerLinkStatus: (p.partnerLinkStatus ?? "UNLINKED") as LeaguePlayerLinkStatus,
       seedNumber: p.seedNumber,
       groupId: p.groupId,
@@ -446,13 +452,27 @@ export class PrismaStandaloneTournamentsRepository
     limit: number;
     total: number;
   }> {
+    if (filters.status === "DRAFT" || filters.status === "ARCHIVED") {
+      return {
+        items: [],
+        page: filters.page,
+        limit: filters.limit,
+        total: 0
+      };
+    }
+
     const trimmed = filters.name?.trim();
     const where: Prisma.TournamentWhereInput = {
       leagueId: null,
       visibility: PrismaLeagueVisibility.PUBLIC,
-      ...(filters.status
-        ? { status: filters.status as PrismaTournamentStatus }
-        : {}),
+      status: filters.status
+        ? (filters.status as PrismaTournamentStatus)
+        : {
+            notIn: [
+              PrismaTournamentStatus.DRAFT,
+              PrismaTournamentStatus.ARCHIVED
+            ]
+          },
       ...(trimmed
         ? {
             OR: [
@@ -511,7 +531,9 @@ export class PrismaStandaloneTournamentsRepository
     name: string;
     description: string | null;
     location: string | null;
+    imageUrl: string | null;
     startsAt: Date;
+    endsAt: Date | null;
     visibility: LeagueVisibility;
     initialCategoryName: string;
     initialCategoryCode: string;
@@ -526,7 +548,9 @@ export class PrismaStandaloneTournamentsRepository
           name: params.name,
           description: params.description,
           location: params.location,
+          imageUrl: params.imageUrl,
           startsAt: params.startsAt,
+          endsAt: params.endsAt,
           status: PrismaTournamentStatus.DRAFT,
           mode: PrismaTournamentMode.MANAGED_BRACKET,
           visibility: params.visibility as PrismaLeagueVisibility,
@@ -556,7 +580,9 @@ export class PrismaStandaloneTournamentsRepository
       name?: string | undefined;
       description?: string | null | undefined;
       location?: string | null | undefined;
+      imageUrl?: string | null | undefined;
       startsAt?: Date | undefined;
+      endsAt?: Date | null | undefined;
       status?: TournamentStatus | undefined;
       visibility?: LeagueVisibility | undefined;
     }
@@ -575,7 +601,9 @@ export class PrismaStandaloneTournamentsRepository
           ? { description: data.description }
           : {}),
         ...(data.location !== undefined ? { location: data.location } : {}),
+        ...(data.imageUrl !== undefined ? { imageUrl: data.imageUrl } : {}),
         ...(data.startsAt !== undefined ? { startsAt: data.startsAt } : {}),
+        ...(data.endsAt !== undefined ? { endsAt: data.endsAt } : {}),
         ...(data.status !== undefined
           ? { status: data.status as PrismaTournamentStatus }
           : {}),
@@ -1053,6 +1081,91 @@ export class PrismaStandaloneTournamentsRepository
             publishedAt: null
           }
         });
+      });
+    } catch (error) {
+      mapPrismaError(error);
+    }
+  }
+
+  public async updateParticipant(
+    entryId: string,
+    participantId: string,
+    data: {
+      guestDisplayName?: string | undefined;
+      guestClubName?: string | null | undefined;
+      userId?: string | null | undefined;
+      linkStatus?: LeaguePlayerLinkStatus | undefined;
+      showOnProfile?: boolean | undefined;
+      partnerGuestDisplayName?: string | null | undefined;
+      partnerGuestClubName?: string | null | undefined;
+      partnerUserId?: string | null | undefined;
+      partnerLinkStatus?: LeaguePlayerLinkStatus | undefined;
+      partnerShowOnProfile?: boolean | undefined;
+    }
+  ): Promise<boolean> {
+    try {
+      const updateData: Prisma.TournamentParticipantUncheckedUpdateManyInput = {};
+      if (data.guestDisplayName !== undefined) {
+        updateData.guestDisplayName = data.guestDisplayName;
+      }
+      if (data.guestClubName !== undefined) {
+        updateData.guestClubName = data.guestClubName;
+      }
+      if (data.userId !== undefined) {
+        updateData.userId = data.userId;
+      }
+      if (data.linkStatus !== undefined) {
+        updateData.linkStatus = data.linkStatus as PrismaLeaguePlayerLinkStatus;
+      }
+      if (data.showOnProfile !== undefined) {
+        updateData.showOnProfile = data.showOnProfile;
+      }
+      if (data.partnerGuestDisplayName !== undefined) {
+        updateData.partnerGuestDisplayName = data.partnerGuestDisplayName;
+      }
+      if (data.partnerGuestClubName !== undefined) {
+        updateData.partnerGuestClubName = data.partnerGuestClubName;
+      }
+      if (data.partnerUserId !== undefined) {
+        updateData.partnerUserId = data.partnerUserId;
+      }
+      if (data.partnerLinkStatus !== undefined) {
+        updateData.partnerLinkStatus =
+          data.partnerLinkStatus as PrismaLeaguePlayerLinkStatus;
+      }
+      if (data.partnerShowOnProfile !== undefined) {
+        updateData.partnerShowOnProfile = data.partnerShowOnProfile;
+      }
+
+      const res = await this.prisma.tournamentParticipant.updateMany({
+        where: {
+          id: participantId,
+          tournamentCategoryEntryId: entryId
+        },
+        data: updateData
+      });
+      return res.count > 0;
+    } catch (error) {
+      return mapPrismaError(error);
+    }
+  }
+
+  public async updateMatchSchedule(
+    entryId: string,
+    matchId: string,
+    tableNumber: string | null,
+    matchTime: string | null
+  ): Promise<void> {
+    try {
+      await this.prisma.tournamentMatch.updateMany({
+        where: {
+          id: matchId,
+          tournamentCategoryEntryId: entryId
+        },
+        data: {
+          tableNumber,
+          matchTime
+        }
       });
     } catch (error) {
       mapPrismaError(error);

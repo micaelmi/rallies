@@ -1327,7 +1327,7 @@ describe("Profiles routes integration", () => {
   });
 
   describe("Expanded Player Card, Reward, Directory Search, Availability & Visibility", () => {
-    it("persists structured fields, ratings, bestResults and grants 50 coins once upon completion", async () => {
+    it("persists structured fields, ratings, bestResults and grants 500 coins once upon completion", async () => {
       const createRes = await app.inject({
         method: "POST",
         url: "/api/v1/profiles",
@@ -1360,7 +1360,7 @@ describe("Profiles routes integration", () => {
       expect(createRes.statusCode).toBe(201);
       const createdBody = createRes.json();
       expect(createdBody.isPlayerCardComplete).toBe(true);
-      expect(createdBody.coinsAwardedNow).toBe(50);
+      expect(createdBody.coinsAwardedNow).toBe(500);
       expect(createdBody.ratings).toHaveLength(2);
       expect(createdBody.bestResults).toHaveLength(1);
       expect(createdBody.bestResults[0]).toMatchObject({
@@ -1375,7 +1375,7 @@ describe("Profiles routes integration", () => {
         headers: { authorization: "Bearer token_user_1" }
       });
       expect(balanceRes.statusCode).toBe(200);
-      expect(balanceRes.json().balance).toBe(50);
+      expect(balanceRes.json().balance).toBe(500);
 
       // Re-saving does not grant duplicate coins
       const updateRes = await app.inject({

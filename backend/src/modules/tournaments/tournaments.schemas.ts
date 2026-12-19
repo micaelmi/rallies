@@ -52,6 +52,11 @@ export const tournamentMatchParamsSchema = tournamentCategoryParamsSchema.extend
   matchId: z.string().trim().min(1).max(191)
 });
 
+export const tournamentParticipantParamsSchema =
+  tournamentCategoryParamsSchema.extend({
+    participantId: z.string().trim().min(1).max(191)
+  });
+
 export const searchTournamentsQuerySchema = z
   .object({
     name: z.string().trim().max(120).optional(),
@@ -66,7 +71,9 @@ export const createStandaloneTournamentBodySchema = z
     name: z.string().trim().min(2).max(160),
     description: z.string().trim().max(2000).nullable().optional(),
     location: z.string().trim().max(160).nullable().optional(),
+    imageUrl: z.url({ protocol: /^https?$/ }).max(2048).nullable().optional(),
     startsAt: z.iso.datetime(),
+    endsAt: z.iso.datetime().nullable().optional(),
     visibility: LeagueVisibilityEnum.default("PUBLIC"),
     initialCategoryName: z.string().trim().min(2).max(120).default("Open Singles"),
     initialCategoryCode: z.string().trim().min(2).max(40).default("OPEN"),
@@ -80,7 +87,9 @@ export const updateStandaloneTournamentBodySchema = z
     name: z.string().trim().min(2).max(160).optional(),
     description: z.string().trim().max(2000).nullable().optional(),
     location: z.string().trim().max(160).nullable().optional(),
+    imageUrl: z.url({ protocol: /^https?$/ }).max(2048).nullable().optional(),
     startsAt: z.iso.datetime().optional(),
+    endsAt: z.iso.datetime().nullable().optional(),
     status: TournamentStatusEnum.optional(),
     visibility: LeagueVisibilityEnum.optional()
   })
@@ -142,12 +151,28 @@ export const replaceStandaloneParticipantsBodySchema = z
   })
   .strict();
 
+export const updateStandaloneParticipantBodySchema = z
+  .object({
+    displayName: z.string().trim().min(1).max(120).optional(),
+    clubName: z.string().trim().max(120).nullable().optional(),
+    username: z.string().trim().max(40).nullable().optional(),
+    partnerDisplayName: z.string().trim().min(1).max(120).nullable().optional(),
+    partnerClubName: z.string().trim().max(120).nullable().optional(),
+    partnerUsername: z.string().trim().max(40).nullable().optional()
+  })
+  .strict()
+  .refine((v) => Object.keys(v).length > 0, {
+    message: "At least one field must be provided."
+  });
+
 export const standaloneTournamentSummarySchema = z.object({
   id: z.string(),
   name: z.string(),
   description: z.string().nullable(),
   location: z.string().nullable(),
+  imageUrl: z.string().nullable(),
   startsAt: z.date(),
+  endsAt: z.date().nullable(),
   status: TournamentStatusEnum,
   mode: TournamentModeEnum,
   visibility: LeagueVisibilityEnum,
@@ -530,6 +555,19 @@ export const updateMyTournamentResultVisibilityRouteSchema = {
   body: updateMyTournamentVisibilityBodySchema,
   response: {
     200: updateMyTournamentVisibilityResponseSchema,
+    ...standardErrorResponses
+  }
+};
+
+export const updateStandaloneParticipantRouteSchema = {
+  tags: ["tournaments"],
+  summary: "Update a competitor's display name, @username link, or club without resetting the draw",
+  security: [{ bearerAuth: [] }],
+  headers: leagueAuthenticatedHeadersSchema,
+  params: tournamentParticipantParamsSchema,
+  body: updateStandaloneParticipantBodySchema,
+  response: {
+    200: standaloneBracketResponseSchema,
     ...standardErrorResponses
   }
 };

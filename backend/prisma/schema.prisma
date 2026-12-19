@@ -239,6 +239,7 @@ enum TournamentStatus {
   IN_PROGRESS
   COMPLETED
   CANCELLED
+  ARCHIVED
 }
 
 enum TournamentMode {
@@ -881,6 +882,9 @@ model LeaguePlayer {
   clubName       String?                @db.VarChar(120)
   affiliation    String?                @db.VarChar(120)
   countryCode    String?                @db.VarChar(8)
+  birthDate      DateTime?              @db.Date
+  gender         String?                @db.VarChar(8)
+  rating         Int?
   userId         String?                @db.VarChar(191)
   linkStatus     LeaguePlayerLinkStatus @default(UNLINKED)
   showOnProfile  Boolean                @default(true)
@@ -927,7 +931,9 @@ model Tournament {
   name        String           @db.VarChar(160)
   description String?          @db.VarChar(2000)
   location    String?          @db.VarChar(160)
+  imageUrl    String?          @db.VarChar(2048)
   startsAt    DateTime         @db.Timestamp(3)
+  endsAt      DateTime?        @db.Timestamp(3)
   status      TournamentStatus @default(DRAFT)
   mode        TournamentMode   @default(MANUAL_RESULTS)
   visibility  LeagueVisibility @default(PUBLIC)

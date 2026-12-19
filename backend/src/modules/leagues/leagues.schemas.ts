@@ -6,6 +6,7 @@ import {
   LEAGUE_INVITE_RESPONSE_ACTIONS,
   LEAGUE_MATCH_FORMATS,
   LEAGUE_MEMBER_ROLES,
+  LEAGUE_PLAYER_GENDERS,
   LEAGUE_PLAYER_INVITE_STATUSES,
   LEAGUE_PLAYER_LINK_STATUSES,
   LEAGUE_VISIBILITIES,
@@ -23,6 +24,8 @@ export const LeagueVisibilityEnum = z.enum(LEAGUE_VISIBILITIES);
 export const LeagueBillingStatusEnum = z.enum(LEAGUE_BILLING_STATUSES);
 export const LeagueMemberRoleEnum = z.enum(LEAGUE_MEMBER_ROLES);
 export const LeaguePlayerLinkStatusEnum = z.enum(LEAGUE_PLAYER_LINK_STATUSES);
+export const LeaguePlayerGenderEnum = z.enum(LEAGUE_PLAYER_GENDERS);
+
 export const LeaguePlayerInviteStatusEnum = z.enum(
   LEAGUE_PLAYER_INVITE_STATUSES
 );
@@ -242,6 +245,13 @@ export const createPlayerBodySchema = z
     clubName: z.string().trim().max(120).optional(),
     affiliation: z.string().trim().max(120).optional(),
     countryCode: z.string().trim().min(2).max(8).optional(),
+    birthDate: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .nullable()
+      .optional(),
+    gender: LeaguePlayerGenderEnum.nullable().optional(),
+    rating: z.number().int().min(0).max(9999).nullable().optional(),
     username: z.string().trim().min(1).max(32).nullable().optional()
   })
   .strict();
@@ -252,6 +262,13 @@ export const updatePlayerBodySchema = z
     clubName: z.string().trim().max(120).nullable().optional(),
     affiliation: z.string().trim().max(120).nullable().optional(),
     countryCode: z.string().trim().min(2).max(8).nullable().optional(),
+    birthDate: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .nullable()
+      .optional(),
+    gender: LeaguePlayerGenderEnum.nullable().optional(),
+    rating: z.number().int().min(0).max(9999).nullable().optional(),
     username: z.string().trim().min(1).max(32).nullable().optional()
   })
   .strict()
@@ -401,6 +418,9 @@ export const leaguePlayerSchema = z.object({
   clubName: z.string().nullable(),
   affiliation: z.string().nullable(),
   countryCode: z.string().nullable(),
+  birthDate: z.string().nullable(),
+  gender: LeaguePlayerGenderEnum.nullable(),
+  rating: z.number().int().nullable(),
   userId: z.string().nullable(),
   linkStatus: LeaguePlayerLinkStatusEnum,
   linkedUsername: z.string().nullable(),

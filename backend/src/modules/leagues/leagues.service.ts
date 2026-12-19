@@ -27,6 +27,7 @@ import {
   type LeagueInviteResponseAction,
   type LeagueMemberRole,
   type LeagueMemberView,
+  type LeaguePlayerGender,
   type LeaguePlayerInviteView,
   type LeaguePlayerView,
   type LeaguePlayerWithHints,
@@ -538,6 +539,9 @@ export class LeaguesService {
       clubName?: string | undefined;
       affiliation?: string | undefined;
       countryCode?: string | undefined;
+      birthDate?: string | null | undefined;
+      gender?: LeaguePlayerGender | null | undefined;
+      rating?: number | null | undefined;
       username?: string | null | undefined;
     }
   ): Promise<LeaguePlayerView> {
@@ -556,7 +560,10 @@ export class LeaguesService {
       normalizedName: normalizePlayerName(input.displayName),
       clubName: input.clubName ?? null,
       affiliation: input.affiliation ?? null,
-      countryCode: input.countryCode ?? null
+      countryCode: input.countryCode ?? null,
+      birthDate: input.birthDate ? new Date(`${input.birthDate}T00:00:00.000Z`) : null,
+      gender: input.gender ?? null,
+      rating: input.rating ?? null
     });
 
     if (targetIdentity && requester.userId) {
@@ -615,6 +622,9 @@ export class LeaguesService {
       clubName?: string | null | undefined;
       affiliation?: string | null | undefined;
       countryCode?: string | null | undefined;
+      birthDate?: string | null | undefined;
+      gender?: LeaguePlayerGender | null | undefined;
+      rating?: number | null | undefined;
       username?: string | null | undefined;
     }
   ): Promise<LeaguePlayerView> {
@@ -635,7 +645,16 @@ export class LeaguesService {
           : {}),
         ...(input.countryCode !== undefined
           ? { countryCode: input.countryCode }
-          : {})
+          : {}),
+        ...(input.birthDate !== undefined
+          ? {
+              birthDate: input.birthDate
+                ? new Date(`${input.birthDate}T00:00:00.000Z`)
+                : null
+            }
+          : {}),
+        ...(input.gender !== undefined ? { gender: input.gender } : {}),
+        ...(input.rating !== undefined ? { rating: input.rating } : {})
       }
     );
     if (!updated) {

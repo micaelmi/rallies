@@ -719,7 +719,8 @@ export class LeaguesTournamentsService {
     matchId: string,
     requester: LeagueRequester,
     input: {
-      status: "PENDING" | "IN_PROGRESS" | "COMPLETED" | "WALKOVER";
+      scheduleOnly?: boolean | undefined;
+      status?: "PENDING" | "IN_PROGRESS" | "COMPLETED" | "WALKOVER" | undefined;
       winnerId?: string | null | undefined;
       player1SetsWon?: number | undefined;
       player2SetsWon?: number | undefined;
@@ -754,6 +755,34 @@ export class LeaguesTournamentsService {
       throw new LeagueValidationError("Cannot manually edit a BYE match.");
     }
 
+    const nextTableNumber =
+      input.tableNumber === undefined
+        ? undefined
+        : input.tableNumber?.trim() || null;
+    const nextMatchTime =
+      input.matchTime === undefined
+        ? undefined
+        : input.matchTime?.trim() || null;
+
+    if (input.scheduleOnly) {
+      if (!this.tournamentsRepository.updateMatchSchedule) {
+        throw new LeagueValidationError("Schedule update is unavailable.");
+      }
+      await this.tournamentsRepository.updateMatchSchedule(
+        entry.entryId,
+        match.id,
+        nextTableNumber === undefined ? match.tableNumber : nextTableNumber,
+        nextMatchTime === undefined ? match.matchTime : nextMatchTime
+      );
+      return this.getBracket(leagueId, tournamentId, categoryId, requester);
+    }
+
+    if (!input.status) {
+      throw new LeagueValidationError(
+        "Match status is required unless scheduleOnly is true."
+      );
+    }
+
     const normalized = validateAndNormalizeMatchScore({
       bestOfSets: match.bestOfSets,
       status: input.status,
@@ -770,15 +799,6 @@ export class LeaguesTournamentsService {
         input.setScores ??
         (input.status === "IN_PROGRESS" ? match.setScores : undefined)
     });
-
-    const nextTableNumber =
-      input.tableNumber === undefined
-        ? undefined
-        : input.tableNumber?.trim() || null;
-    const nextMatchTime =
-      input.matchTime === undefined
-        ? undefined
-        : input.matchTime?.trim() || null;
 
     let clearedDownstreamMatchIds: string[] = [];
     const downstreamSlotUpdates: Array<{

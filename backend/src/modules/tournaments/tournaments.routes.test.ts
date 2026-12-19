@@ -547,7 +547,7 @@ const createInMemoryStandalonePrisma = () => {
           leagueId: null;
           visibility?: LeagueVisibility;
           createdById?: string;
-          status?: TournamentStatus;
+          status?: TournamentStatus | { not?: TournamentStatus; notIn?: TournamentStatus[] };
         };
       }) =>
         tournaments
@@ -555,14 +555,45 @@ const createInMemoryStandalonePrisma = () => {
             if (where.visibility && t.visibility !== where.visibility) return false;
             if (where.createdById && t.createdById !== where.createdById)
               return false;
-            if (where.status && t.status !== where.status) return false;
+            if (where.status) {
+              if (typeof where.status === "string") {
+                if (t.status !== where.status) return false;
+              } else if (where.status.not && t.status === where.status.not) {
+                return false;
+              } else if (
+                where.status.notIn &&
+                where.status.notIn.includes(t.status)
+              ) {
+                return false;
+              }
+            }
             return true;
           })
           .map(hydrateTournament),
-      count: async ({ where }: { where: { visibility?: LeagueVisibility } }) =>
-        tournaments.filter(
-          (t) => !where.visibility || t.visibility === where.visibility
-        ).length,
+      count: async ({
+        where
+      }: {
+        where: {
+          visibility?: LeagueVisibility;
+          status?: TournamentStatus | { not?: TournamentStatus; notIn?: TournamentStatus[] };
+        };
+      }) =>
+        tournaments.filter((t) => {
+          if (where.visibility && t.visibility !== where.visibility) return false;
+          if (where.status) {
+            if (typeof where.status === "string") {
+              if (t.status !== where.status) return false;
+            } else if (where.status.not && t.status === where.status.not) {
+              return false;
+            } else if (
+              where.status.notIn &&
+              where.status.notIn.includes(t.status)
+            ) {
+              return false;
+            }
+          }
+          return true;
+        }).length,
       findFirst: async ({ where }: { where: { id: string } }) => {
         const found = tournaments.find((t) => t.id === where.id);
         return found ? hydrateTournament(found) : null;
@@ -1122,7 +1153,31 @@ describe("Standalone Tournaments API routes", () => {
     });
     expect(balRes.json().balance).toBe(850);
 
-    // Public discovery lists tournament
+    // DRAFT tournaments are excluded from public discovery
+    const draftSearchRes = await app.inject({
+      method: "GET",
+      url: "/api/v1/tournaments?name=Independente"
+    });
+    expect(draftSearchRes.statusCode).toBe(200);
+    expect(draftSearchRes.json().items).toHaveLength(0);
+
+    // Explicitly querying status=DRAFT also hides drafts from public list
+    const explicitDraftSearchRes = await app.inject({
+      method: "GET",
+      url: "/api/v1/tournaments?name=Independente&status=DRAFT"
+    });
+    expect(explicitDraftSearchRes.statusCode).toBe(200);
+    expect(explicitDraftSearchRes.json().items).toHaveLength(0);
+
+    // Once moved to IN_PROGRESS, public discovery lists the tournament
+    const publishStatusRes = await app.inject({
+      method: "PATCH",
+      url: `/api/v1/tournaments/${created.id}`,
+      headers: { authorization: "Bearer token-owner" },
+      payload: { status: "IN_PROGRESS" }
+    });
+    expect(publishStatusRes.statusCode).toBe(200);
+
     const searchRes = await app.inject({
       method: "GET",
       url: "/api/v1/tournaments?name=Independente"
@@ -1458,13 +1513,33 @@ describe("Standalone Tournaments API routes", () => {
     expect(completed.tournament.status).toBe("COMPLETED");
     expect(completed.placementPreview[0].placement).toBe(1);
 
-    // Delete standalone tournament
+    // Completed tournament cannot be deleted -> only archived
     const delRes = await app.inject({
       method: "DELETE",
       url: `/api/v1/tournaments/${created.id}`,
       headers: { authorization: "Bearer token-owner" }
     });
-    expect(delRes.statusCode).toBe(200);
+    expect(delRes.statusCode).toBe(400);
+    expect(delRes.json().error.details.reasonCode).toBe(
+      "CANNOT_DELETE_COMPLETED_TOURNAMENT"
+    );
+
+    // Archiving removes the tournament from public discovery
+    const archiveRes = await app.inject({
+      method: "PATCH",
+      url: `/api/v1/tournaments/${created.id}`,
+      headers: { authorization: "Bearer token-owner" },
+      payload: { status: "ARCHIVED" }
+    });
+    expect(archiveRes.statusCode).toBe(200);
+    expect(archiveRes.json().status).toBe("ARCHIVED");
+
+    const publicAfterArchive = await app.inject({
+      method: "GET",
+      url: "/api/v1/tournaments?name=Independente"
+    });
+    expect(publicAfterArchive.statusCode).toBe(200);
+    expect(publicAfterArchive.json().items).toHaveLength(0);
   });
 
   it("links standalone participants by @username respecting autoImportTournamentResults, respondToInvite, and showOnProfile", async () => {
@@ -1679,6 +1754,7 @@ describe("Standalone Tournaments API routes", () => {
       "CATEGORY_ALREADY_STARTED"
     );
 
+    // Allowed to update date while no category is finished
     const moveDateRes = await app.inject({
       method: "PATCH",
       url: `/api/v1/tournaments/${t.id}`,
@@ -1689,16 +1765,29 @@ describe("Standalone Tournaments API routes", () => {
         ).toISOString()
       }
     });
-    expect(moveDateRes.statusCode).toBe(400);
-    expect(moveDateRes.json().error.details.reasonCode).toBe("STARTS_AT_LOCKED");
+    expect(moveDateRes.statusCode).toBe(200);
 
-    // Completed tournament rejects new categories
+    // Completed tournament rejects date changes and new categories
     await app.inject({
       method: "PATCH",
       url: `/api/v1/tournaments/${t.id}`,
       headers: { authorization: "Bearer token-owner" },
       payload: { status: "COMPLETED" }
     });
+    const lockedAfterCloseRes = await app.inject({
+      method: "PATCH",
+      url: `/api/v1/tournaments/${t.id}`,
+      headers: { authorization: "Bearer token-owner" },
+      payload: {
+        startsAt: new Date(
+          Date.now() + 45 * 24 * 60 * 60 * 1000
+        ).toISOString()
+      }
+    });
+    expect(lockedAfterCloseRes.statusCode).toBe(400);
+    expect(lockedAfterCloseRes.json().error.details.reasonCode).toBe(
+      "STARTS_AT_LOCKED"
+    );
     const closedCatRes = await app.inject({
       method: "POST",
       url: `/api/v1/tournaments/${t.id}/categories`,

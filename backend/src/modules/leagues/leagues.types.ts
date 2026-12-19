@@ -1,7 +1,7 @@
 import { AppError } from "../../shared/errors/app-error.js";
 
 export const LEAGUE_MONTHLY_COIN_COST = 300;
-export const TOURNAMENT_CREATE_COIN_COST = 150;
+export const TOURNAMENT_CREATE_COIN_COST = 100;
 export const LEAGUE_BILLING_PERIOD_DAYS = 30;
 
 export const LEAGUE_VISIBILITIES = ["PUBLIC", "PRIVATE"] as const;
@@ -12,6 +12,9 @@ export type LeagueBillingStatus = (typeof LEAGUE_BILLING_STATUSES)[number];
 
 export const LEAGUE_MEMBER_ROLES = ["OWNER", "ADMIN"] as const;
 export type LeagueMemberRole = (typeof LEAGUE_MEMBER_ROLES)[number];
+
+export const LEAGUE_PLAYER_GENDERS = ["M", "F"] as const;
+export type LeaguePlayerGender = (typeof LEAGUE_PLAYER_GENDERS)[number];
 
 export const LEAGUE_PLAYER_LINK_STATUSES = [
   "UNLINKED",
@@ -56,7 +59,8 @@ export const TOURNAMENT_STATUSES = [
   "DRAFT",
   "IN_PROGRESS",
   "COMPLETED",
-  "CANCELLED"
+  "CANCELLED",
+  "ARCHIVED"
 ] as const;
 export type TournamentStatus = (typeof TOURNAMENT_STATUSES)[number];
 
@@ -148,6 +152,9 @@ export type LeaguePlayerView = {
   clubName: string | null;
   affiliation: string | null;
   countryCode: string | null;
+  birthDate: string | null;
+  gender: LeaguePlayerGender | null;
+  rating: number | null;
   userId: string | null;
   linkStatus: LeaguePlayerLinkStatus;
   linkedUsername: string | null;
@@ -516,6 +523,9 @@ export type CreatePlayerPersistenceInput = {
   clubName: string | null;
   affiliation: string | null;
   countryCode: string | null;
+  birthDate: Date | null;
+  gender: LeaguePlayerGender | null;
+  rating: number | null;
 };
 
 export type UpdatePlayerPersistenceInput = {
@@ -524,6 +534,9 @@ export type UpdatePlayerPersistenceInput = {
   clubName?: string | null | undefined;
   affiliation?: string | null | undefined;
   countryCode?: string | null | undefined;
+  birthDate?: Date | null | undefined;
+  gender?: LeaguePlayerGender | null | undefined;
+  rating?: number | null | undefined;
 };
 
 export type CreateStagePersistenceInput = {

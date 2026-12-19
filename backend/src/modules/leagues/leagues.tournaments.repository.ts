@@ -680,6 +680,28 @@ export class PrismaLeaguesTournamentsRepository
     }
   }
 
+  public async updateMatchSchedule(
+    entryId: string,
+    matchId: string,
+    tableNumber: string | null,
+    matchTime: string | null
+  ): Promise<void> {
+    try {
+      await this.prisma.tournamentMatch.updateMany({
+        where: {
+          id: matchId,
+          tournamentCategoryEntryId: entryId
+        },
+        data: {
+          tableNumber,
+          matchTime
+        }
+      });
+    } catch (error) {
+      mapPrismaError(error);
+    }
+  }
+
   public async attachScoreboardSession(
     entryId: string,
     matchId: string,
