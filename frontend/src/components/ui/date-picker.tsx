@@ -23,8 +23,10 @@ function getDateFnsLocale(locale: string) {
 }
 
 function getDateFormatPattern(locale: string, showTime: boolean): string {
-  if (!showTime) return "PPP";
-  return locale.toLowerCase().startsWith("pt") ? "PPP 'às' HH:mm" : "PPP 'at' HH:mm";
+  if (locale.toLowerCase().startsWith("pt")) {
+    return showTime ? "dd/MM/yyyy 'às' HH:mm" : "dd/MM/yyyy";
+  }
+  return showTime ? "PPP 'at' HH:mm" : "PPP";
 }
 
 function formatTimeValue(value: Date | undefined): string {
@@ -38,8 +40,24 @@ function formatTimeValue(value: Date | undefined): string {
 
 function parseLocalDateValue(raw?: string | Date | null): Date | undefined {
   if (!raw) return undefined;
+  if (typeof raw === "string") {
+    const dateOnlyMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw.trim());
+    if (dateOnlyMatch) {
+      const year = Number(dateOnlyMatch[1]);
+      const month = Number(dateOnlyMatch[2]);
+      const day = Number(dateOnlyMatch[3]);
+      if (year && month && day) {
+        return new Date(year, month - 1, day);
+      }
+    }
+  }
   const date = raw instanceof Date ? new Date(raw.getTime()) : new Date(raw);
   return Number.isNaN(date.getTime()) ? undefined : date;
+}
+
+function toDateOnlyString(date: Date): string {
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
 function toDatetimeLocalString(date: Date): string {
@@ -76,6 +94,11 @@ export type DateTimePickerInputProps = {
   showTime?: boolean;
   min?: string;
   max?: string;
+  defaultDate?: string;
+  captionLayout?: "label" | "dropdown" | "dropdown-months" | "dropdown-years";
+  startMonth?: Date;
+  endMonth?: Date;
+  buttonClassName?: string;
   disabled?: boolean;
   required?: boolean;
   placeholder?: string;
@@ -94,6 +117,11 @@ export function DateTimePickerInput({
   showTime = true,
   min,
   max,
+  defaultDate,
+  captionLayout,
+  startMonth,
+  endMonth,
+  buttonClassName,
   disabled = false,
   required = false,
   placeholder,
@@ -109,6 +137,7 @@ export function DateTimePickerInput({
   const [open, setOpen] = useState(false);
 
   const selectedDate = parseLocalDateValue(value);
+  const fallbackDate = parseLocalDateValue(defaultDate);
   const minDate = parseLocalDateValue(min);
   const maxDate = parseLocalDateValue(max);
 
@@ -130,6 +159,8 @@ export function DateTimePickerInput({
     if (showTime) {
       if (selectedDate) {
         next.setHours(selectedDate.getHours(), selectedDate.getMinutes(), 0, 0);
+      } else if (fallbackDate) {
+        next.setHours(fallbackDate.getHours(), fallbackDate.getMinutes(), 0, 0);
       } else {
         next.setHours(12, 0, 0, 0);
       }
@@ -137,7 +168,8 @@ export function DateTimePickerInput({
       next.setHours(0, 0, 0, 0);
     }
 
-    onChange(toDatetimeLocalString(clampDate(next, minDate, maxDate)));
+    const clamped = clampDate(next, minDate, maxDate);
+    onChange(showTime ? toDatetimeLocalString(clamped) : toDateOnlyString(clamped));
     if (!showTime) {
       setOpen(false);
     }
@@ -150,7 +182,11 @@ export function DateTimePickerInput({
     const minutes = Number(minutesStr);
     if (Number.isNaN(hours) || Number.isNaN(minutes)) return;
 
-    const next = selectedDate ? new Date(selectedDate) : new Date();
+    const next = selectedDate
+      ? new Date(selectedDate)
+      : fallbackDate
+        ? new Date(fallbackDate)
+        : new Date();
     next.setHours(hours, minutes, 0, 0);
     onChange(toDatetimeLocalString(clampDate(next, minDate, maxDate)));
   };
@@ -178,7 +214,8 @@ export function DateTimePickerInput({
             data-testid={testId}
             className={cn(
               "h-10 w-full justify-start gap-2 overflow-hidden px-3 text-left font-normal",
-              !selectedDate && "text-muted-foreground"
+              !selectedDate && "text-muted-foreground",
+              buttonClassName
             )}
           >
             <CalendarBlank className="size-4 shrink-0 text-primary" />
@@ -196,8 +233,11 @@ export function DateTimePickerInput({
           <Calendar
             locale={dateLocale}
             mode="single"
-            selected={selectedDate}
-            defaultMonth={selectedDate ?? minDate}
+            selected={selectedDate ?? fallbackDate}
+            defaultMonth={selectedDate ?? fallbackDate ?? minDate}
+            captionLayout={captionLayout}
+            startMonth={startMonth}
+            endMonth={endMonth}
             disabled={isDayDisabled}
             onSelect={handleDateSelect}
             initialFocus
@@ -211,7 +251,7 @@ export function DateTimePickerInput({
               <input
                 type="time"
                 aria-label={t("timeLabel")}
-                value={formatTimeValue(selectedDate)}
+                value={formatTimeValue(selectedDate ?? fallbackDate)}
                 onChange={(e) => handleTimeChange(e.target.value)}
                 className="h-8 rounded-md border border-input bg-background px-2.5 text-sm font-medium text-foreground tabular-nums [color-scheme:dark] focus:outline-none focus:ring-2 focus:ring-ring"
               />
