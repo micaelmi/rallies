@@ -501,7 +501,10 @@ export class PrismaProfilesRepository implements ProfilesRepository {
         if (input.fullName !== undefined) {
           await tx.user.update({
             where: { id: userId },
-            data: { fullName: input.fullName }
+            data:
+              input.fullName === null
+                ? { fullName: null, firstName: null, lastName: null }
+                : { fullName: input.fullName }
           });
         }
 
@@ -565,7 +568,10 @@ export class PrismaProfilesRepository implements ProfilesRepository {
         if (shouldUpdateFullName) {
           await tx.user.update({
             where: { id: userId },
-            data: { fullName: input.fullName ?? null }
+            data:
+              input.fullName === null
+                ? { fullName: null, firstName: null, lastName: null }
+                : { fullName: input.fullName ?? null }
           });
         }
 

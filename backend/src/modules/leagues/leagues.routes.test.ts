@@ -1227,9 +1227,9 @@ describe("Leagues API routes", () => {
     });
     expect(createRes.statusCode).toBe(201);
     const league = createRes.json();
-    expect(league.monthlyCoinCost).toBe(200);
+    expect(league.monthlyCoinCost).toBe(300);
     expect(league.billingStatus).toBe("ACTIVE");
-    expect(wallets.get("user_owner")?.currentBalance).toBe(800);
+    expect(wallets.get("user_owner")?.currentBalance).toBe(700);
 
     const seasonId = league.seasons[0].id;
 
@@ -1272,7 +1272,7 @@ describe("Leagues API routes", () => {
     const p2 = p2Res.json();
     const pDup = pDupRes.json();
 
-    // 5. Create Stage (debits 100 coins -> 700 remaining)
+    // 5. Create Stage (debits 150 coins -> 550 remaining)
     const stageRes = await app.inject({
       method: "POST",
       url: `/api/v1/leagues/${league.id}/stages`,
@@ -1287,7 +1287,7 @@ describe("Leagues API routes", () => {
     });
     expect(stageRes.statusCode).toBe(201);
     const stage = stageRes.json();
-    expect(wallets.get("user_owner")?.currentBalance).toBe(700);
+    expect(wallets.get("user_owner")?.currentBalance).toBe(550);
 
     // 6. Publish Doubles results
     const pubRes = await app.inject({

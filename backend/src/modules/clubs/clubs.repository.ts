@@ -18,6 +18,7 @@ import type {
   CreateClubPersistenceInput,
   DueRenewalClubRecord,
   MyClubMembershipSummary,
+  PlanTransitionParams,
   ProfileClubMembershipView,
   SearchClubsFilters,
   SearchClubsResponse,
@@ -72,6 +73,7 @@ const clubSelect = {
   mapsUrl: true,
   maxMembers: true,
   tier: true,
+  pendingTier: true,
   monthlyCoinCost: true,
   lastBilledAt: true,
   nextBillingAt: true,
@@ -103,6 +105,7 @@ const clubSummarySelect = {
   ownerId: true,
   status: true,
   tier: true,
+  pendingTier: true,
   maxMembers: true,
   monthlyCoinCost: true,
   createdAt: true,
@@ -177,6 +180,7 @@ const toClubDetail = (
     mapsUrl: record.mapsUrl,
     maxMembers: record.maxMembers,
     tier: (record.tier ?? "FREE") as ClubTier,
+    pendingTier: (record.pendingTier ?? null) as ClubTier | null,
     monthlyCoinCost: record.monthlyCoinCost ?? 0,
     lastBilledAt: record.lastBilledAt ?? null,
     nextBillingAt: record.nextBillingAt ?? null,
@@ -206,6 +210,7 @@ const toClubSummary = (
   ownerId: record.ownerId,
   status: record.status,
   tier: (record.tier ?? "FREE") as ClubTier,
+  pendingTier: (record.pendingTier ?? null) as ClubTier | null,
   maxMembers: record.maxMembers ?? null,
   monthlyCoinCost: record.monthlyCoinCost ?? 0,
   memberCount: record._count.members,
@@ -252,6 +257,9 @@ const buildClubUpdateData = (
   if (data.mapsUrl !== undefined) updateData.mapsUrl = data.mapsUrl;
   if (data.maxMembers !== undefined) updateData.maxMembers = data.maxMembers;
   if (data.tier !== undefined) updateData.tier = data.tier as PrismaClubTier;
+  if (data.pendingTier !== undefined) {
+    updateData.pendingTier = data.pendingTier as PrismaClubTier | null;
+  }
   if (data.monthlyCoinCost !== undefined) {
     updateData.monthlyCoinCost = data.monthlyCoinCost;
   }
@@ -513,6 +521,7 @@ export class PrismaClubsRepository implements ClubsRepository {
           data: {
             ...(extraData ? buildClubUpdateData(extraData) : {}),
             status: nextStatus as PrismaClubStatus,
+            pendingTier: null,
             nextBillingAt: null,
             billingCycleKey: null
           },
@@ -540,7 +549,9 @@ export class PrismaClubsRepository implements ClubsRepository {
         name: true,
         ownerId: true,
         tier: true,
+        pendingTier: true,
         monthlyCoinCost: true,
+        lastBilledAt: true,
         nextBillingAt: true,
         billingCycleKey: true
       }
@@ -551,7 +562,9 @@ export class PrismaClubsRepository implements ClubsRepository {
       name: club.name,
       ownerId: club.ownerId,
       tier: club.tier as ClubTier,
+      pendingTier: (club.pendingTier ?? null) as ClubTier | null,
       monthlyCoinCost: club.monthlyCoinCost,
+      lastBilledAt: club.lastBilledAt,
       nextBillingAt: club.nextBillingAt,
       billingCycleKey: club.billingCycleKey
     }));
@@ -588,6 +601,79 @@ export class PrismaClubsRepository implements ClubsRepository {
         billingCycleKey: params.billingCycleKey
       }
     });
+  }
+
+  public async applyPlanTransitionAndTrimMembers(
+    clubId: string,
+    params: PlanTransitionParams
+  ): Promise<ClubDetailResponse> {
+    try {
+      const updated = await this.prisma.$transaction(async (tx) => {
+        const activeMembers = await tx.clubMember.findMany({
+          where: {
+            clubId,
+            status: PrismaClubMemberStatus.ACTIVE
+          },
+          select: {
+            id: true,
+            role: true,
+            joinedAt: true,
+            createdAt: true
+          }
+        });
+
+        const roleRank: Record<PrismaClubMemberRole, number> = {
+          [PrismaClubMemberRole.OWNER]: 0,
+          [PrismaClubMemberRole.ADMIN]: 1,
+          [PrismaClubMemberRole.MEMBER]: 2
+        };
+
+        const sorted = [...activeMembers].sort((a, b) => {
+          const rankDiff = roleRank[a.role] - roleRank[b.role];
+          if (rankDiff !== 0) return rankDiff;
+          const aJoined = (a.joinedAt ?? a.createdAt).getTime();
+          const bJoined = (b.joinedAt ?? b.createdAt).getTime();
+          if (aJoined !== bJoined) return aJoined - bJoined;
+          return a.createdAt.getTime() - b.createdAt.getTime();
+        });
+
+        const toRemoveIds = sorted
+          .slice(params.maxMembers)
+          .filter((member) => member.role !== PrismaClubMemberRole.OWNER)
+          .map((member) => member.id);
+
+        if (toRemoveIds.length > 0) {
+          await tx.clubMember.updateMany({
+            where: {
+              id: { in: toRemoveIds }
+            },
+            data: {
+              status: PrismaClubMemberStatus.REMOVED,
+              role: PrismaClubMemberRole.MEMBER,
+              joinedAt: null
+            }
+          });
+        }
+
+        return tx.club.update({
+          where: { id: clubId },
+          data: {
+            tier: params.tier as PrismaClubTier,
+            maxMembers: params.maxMembers,
+            monthlyCoinCost: params.monthlyCoinCost,
+            pendingTier: params.pendingTier as PrismaClubTier | null,
+            lastBilledAt: params.lastBilledAt,
+            nextBillingAt: params.nextBillingAt,
+            billingCycleKey: params.billingCycleKey
+          },
+          select: clubSelect
+        });
+      });
+
+      return toClubDetail(updated);
+    } catch (error) {
+      return mapPrismaError(error);
+    }
   }
 
   public async listActiveProfileClubs(

@@ -8,6 +8,7 @@ import {
   ClubMemberLimitReachedError,
   ClubNotFoundError,
   UnauthorizedClubActionError,
+  type ChangeClubPlanInput,
   type ClubDetailResponse,
   type ClubMemberRole,
   type ClubMemberStatus,
@@ -39,10 +40,16 @@ const slugifyClubName = (name: string): string => {
   return base || "club";
 };
 
-const addOneMonth = (from: Date): Date => {
-  const next = new Date(from.getTime());
-  next.setUTCMonth(next.getUTCMonth() + 1);
-  return next;
+const BILLING_CYCLE_DAYS = 30;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+const addDays = (from: Date, days: number): Date =>
+  new Date(from.getTime() + days * DAY_MS);
+
+const CLUB_TIER_RANK: Record<ClubTier, number> = {
+  FREE: 0,
+  STANDARD: 1,
+  SUPER: 2
 };
 
 export class ClubsService {
@@ -89,7 +96,7 @@ export class ClubsService {
       maxMembers: tierConfig.maxMembers,
       monthlyCoinCost: tierConfig.monthlyCoinCost,
       lastBilledAt: isPaid ? now : null,
-      nextBillingAt: isPaid ? addOneMonth(now) : null,
+      nextBillingAt: isPaid ? addDays(now, BILLING_CYCLE_DAYS) : null,
       billingCycleKey: isPaid ? randomUUID() : null
     });
   }
@@ -160,19 +167,13 @@ export class ClubsService {
 
     this.assertOwnerOrAdmin(club, actor);
 
-    const { idempotencyKey, ...restInput } = input;
+    const { idempotencyKey, tier: _ignoredTier, ...restInput } = input;
     const persistenceData: UpdateClubPersistenceInput = { ...restInput };
 
-    const targetTier: ClubTier = input.tier ?? club.tier;
+    const targetTier: ClubTier = club.tier;
     const targetConfig = CLUB_TIER_CONFIG[targetTier];
 
-    if (input.tier !== undefined) {
-      persistenceData.tier = targetTier;
-      persistenceData.maxMembers = targetConfig.maxMembers;
-      persistenceData.monthlyCoinCost = targetConfig.monthlyCoinCost;
-    }
-
-    // Deactivating or archiving stops billing and removes non-owner members
+    // Deactivating or archiving stops billing, clears pending downgrade, and removes non-owner members
     if (input.status === "INACTIVE" || input.status === "ARCHIVED") {
       return this.clubsRepository.deactivateClubAndRemoveMembers(
         club.id,
@@ -182,36 +183,100 @@ export class ClubsService {
     }
 
     const nextStatus = input.status ?? club.status;
-    if (nextStatus === "ACTIVE") {
-      if (targetConfig.monthlyCoinCost === 0) {
-        if (input.tier !== undefined) {
-          persistenceData.lastBilledAt = null;
-          persistenceData.nextBillingAt = null;
-          persistenceData.billingCycleKey = null;
-        }
+    if (nextStatus === "ACTIVE" && club.status !== "ACTIVE") {
+      persistenceData.pendingTier = null;
+      if (targetConfig.monthlyCoinCost > 0) {
+        const now = new Date();
+        await this.walletService.consumeCredits(
+          club.ownerId,
+          targetConfig.monthlyCoinCost,
+          "CLUB_SUBSCRIPTION_ACTIVATE",
+          idempotencyKey ?? randomUUID(),
+          `Activate ${targetTier} club ${input.name ?? club.name}`
+        );
+        persistenceData.lastBilledAt = now;
+        persistenceData.nextBillingAt = addDays(now, BILLING_CYCLE_DAYS);
+        persistenceData.billingCycleKey = randomUUID();
       } else {
-        const needsCharge =
-          club.status !== "ACTIVE" ||
-          (input.tier !== undefined && targetTier !== club.tier) ||
-          club.nextBillingAt === null;
-
-        if (needsCharge) {
-          const now = new Date();
-          await this.walletService.consumeCredits(
-            club.ownerId,
-            targetConfig.monthlyCoinCost,
-            "CLUB_SUBSCRIPTION_ACTIVATE",
-            idempotencyKey ?? randomUUID(),
-            `Activate ${targetTier} club ${input.name ?? club.name}`
-          );
-          persistenceData.lastBilledAt = now;
-          persistenceData.nextBillingAt = addOneMonth(now);
-          persistenceData.billingCycleKey = randomUUID();
-        }
+        persistenceData.lastBilledAt = null;
+        persistenceData.nextBillingAt = null;
+        persistenceData.billingCycleKey = null;
       }
     }
 
     return this.clubsRepository.updateClub(club.id, persistenceData);
+  }
+
+  public async changeClubPlan(
+    clubId: string,
+    input: ChangeClubPlanInput,
+    actor: { userId: string; role?: "USER" | "PLATFORM_ADMIN" | undefined }
+  ): Promise<ClubDetailResponse> {
+    const club = await this.clubsRepository.findClubById(clubId);
+    if (!club) {
+      throw new ClubNotFoundError(clubId);
+    }
+
+    this.assertOwnerOrAdmin(club, actor);
+
+    if (club.status !== "ACTIVE") {
+      throw new AppError({
+        code: "CLUB_NOT_ACTIVE",
+        messageKey: "errors.clubs.not_active",
+        statusCode: 409,
+        details: { clubId: club.id, status: club.status }
+      });
+    }
+
+    const { targetTier, idempotencyKey } = input;
+    const currentRank = CLUB_TIER_RANK[club.tier];
+    const targetRank = CLUB_TIER_RANK[targetTier];
+
+    // Selecting the current tier cancels any pending downgrade
+    if (targetTier === club.tier) {
+      if (club.pendingTier !== null) {
+        return this.clubsRepository.updateClub(club.id, {
+          pendingTier: null
+        });
+      }
+      return club;
+    }
+
+    // Downgrade: schedule until nextBillingAt without immediate loss of benefits
+    if (targetRank < currentRank) {
+      return this.clubsRepository.updateClub(club.id, {
+        pendingTier: targetTier
+      });
+    }
+
+    // Upgrade: charge full price (from FREE) or difference (STANDARD -> SUPER) and reset 30-day cycle
+    const currentConfig = CLUB_TIER_CONFIG[club.tier];
+    const targetConfig = CLUB_TIER_CONFIG[targetTier];
+    const chargeAmount =
+      club.tier === "FREE"
+        ? targetConfig.monthlyCoinCost
+        : Math.max(0, targetConfig.monthlyCoinCost - currentConfig.monthlyCoinCost);
+
+    const now = new Date();
+    if (chargeAmount > 0) {
+      await this.walletService.consumeCredits(
+        club.ownerId,
+        chargeAmount,
+        "CLUB_SUBSCRIPTION_UPGRADE",
+        idempotencyKey,
+        `Upgrade club ${club.name} from ${club.tier} to ${targetTier}`
+      );
+    }
+
+    return this.clubsRepository.updateClub(club.id, {
+      tier: targetTier,
+      maxMembers: targetConfig.maxMembers,
+      monthlyCoinCost: targetConfig.monthlyCoinCost,
+      pendingTier: null,
+      lastBilledAt: now,
+      nextBillingAt: addDays(now, BILLING_CYCLE_DAYS),
+      billingCycleKey: randomUUID()
+    });
   }
 
   public async deactivateClub(
@@ -531,7 +596,28 @@ export class ClubsService {
     let deactivated = 0;
 
     for (const club of dueClubs) {
-      if (club.monthlyCoinCost <= 0) {
+      if (club.pendingTier === "FREE") {
+        await this.clubsRepository.applyPlanTransitionAndTrimMembers(club.id, {
+          tier: "FREE",
+          maxMembers: CLUB_TIER_CONFIG.FREE.maxMembers,
+          monthlyCoinCost: 0,
+          pendingTier: null,
+          lastBilledAt: club.lastBilledAt,
+          nextBillingAt: null,
+          billingCycleKey: null
+        });
+        renewed++;
+        continue;
+      }
+
+      const targetTier: ClubTier = club.pendingTier ?? club.tier;
+      const targetConfig = CLUB_TIER_CONFIG[targetTier];
+      const chargeAmount =
+        club.pendingTier != null
+          ? targetConfig.monthlyCoinCost
+          : club.monthlyCoinCost;
+
+      if (chargeAmount <= 0) {
         continue;
       }
 
@@ -544,10 +630,10 @@ export class ClubsService {
       try {
         await this.walletService.consumeCredits(
           club.ownerId,
-          club.monthlyCoinCost,
+          chargeAmount,
           "CLUB_MONTHLY_RENEWAL",
           cycleKey,
-          `Monthly renewal for ${club.tier} club ${club.name}`
+          `Monthly renewal for ${targetTier} club ${club.name}`
         );
 
         const nextBillingBase =
@@ -555,11 +641,26 @@ export class ClubsService {
             ? club.nextBillingAt
             : now;
 
-        await this.clubsRepository.markClubRenewed(club.id, {
-          lastBilledAt: now,
-          nextBillingAt: addOneMonth(nextBillingBase),
-          billingCycleKey: randomUUID()
-        });
+        if (club.pendingTier != null) {
+          await this.clubsRepository.applyPlanTransitionAndTrimMembers(
+            club.id,
+            {
+              tier: targetTier,
+              maxMembers: targetConfig.maxMembers,
+              monthlyCoinCost: targetConfig.monthlyCoinCost,
+              pendingTier: null,
+              lastBilledAt: now,
+              nextBillingAt: addDays(nextBillingBase, BILLING_CYCLE_DAYS),
+              billingCycleKey: randomUUID()
+            }
+          );
+        } else {
+          await this.clubsRepository.markClubRenewed(club.id, {
+            lastBilledAt: now,
+            nextBillingAt: addDays(nextBillingBase, BILLING_CYCLE_DAYS),
+            billingCycleKey: randomUUID()
+          });
+        }
         renewed++;
       } catch (error) {
         if (error instanceof InsufficientBalanceError) {

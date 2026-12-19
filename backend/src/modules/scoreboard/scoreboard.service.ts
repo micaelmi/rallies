@@ -219,13 +219,40 @@ export class ScoreboardService {
     input: CreateScoreboardSessionInput
   ): Promise<EphemeralRoomState> {
     const sessionId = randomUUID();
+    const isPublic = !input.isPrivate;
+
+    if (isPublic) {
+      if (input.tournamentMatchId) {
+        const canManage = this.scoreboardRepository.canManageTournamentMatch
+          ? await this.scoreboardRepository.canManageTournamentMatch(
+              ownerId,
+              input.tournamentMatchId
+            )
+          : false;
+        if (!canManage) {
+          throw new UnauthorizedScoreboardActionError({
+            tournamentMatchId: input.tournamentMatchId,
+            actorUserId: ownerId
+          });
+        }
+      } else {
+        await this.walletService.consumeCredits(
+          ownerId,
+          BROADCAST_UPGRADE_COST,
+          "BROADCAST_UNLOCK",
+          input.idempotencyKey ?? sessionId,
+          `Unlock public broadcast for scoreboard ${sessionId}`
+        );
+      }
+    }
+
     const initialRoom: EphemeralRoomState = {
       sessionId,
       ownerId,
       matchFormat: input.matchFormat,
       bestOf: input.bestOf,
       isPrivate: input.isPrivate,
-      broadcastUnlocked: !input.isPrivate,
+      broadcastUnlocked: isPublic,
       status: "LIVE",
       playerAIds: input.playerAIds,
       playerBIds: input.playerBIds,

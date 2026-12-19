@@ -8,12 +8,35 @@ import {
   isAuthorizedRoomActor,
   type ScoreboardService
 } from "./scoreboard.service.js";
-import { FREE_PUBLIC_SPECTATOR_LIMIT } from "./scoreboard.types.js";
+import {
+  FREE_PUBLIC_SPECTATOR_LIMIT,
+  MAX_CONTROLLERS_PER_MATCH,
+  MAX_SPECTATORS_PER_MATCH,
+  MAX_TOTAL_WS_CONNECTIONS,
+  MAX_WS_CONNECTIONS_PER_IP,
+  WS_HEARTBEAT_INTERVAL_MS,
+  WS_RATE_LIMIT_MAX_MESSAGES,
+  WS_RATE_LIMIT_WINDOW_MS
+} from "./scoreboard.types.js";
 
 type RoomSubscriber = {
   socket: WebSocket;
   userId: string | null;
   isParticipantOrOwner: boolean;
+  ip: string;
+  isAlive: boolean;
+  messageCount: number;
+  rateWindowStart: number;
+  cleanup: () => void;
+};
+
+const extractClientIp = (request: FastifyRequest): string => {
+  const forwarded = request.headers["x-forwarded-for"];
+  if (typeof forwarded === "string" && forwarded.trim().length > 0) {
+    const first = forwarded.split(",")[0]?.trim();
+    if (first) return first;
+  }
+  return request.ip || "unknown";
 };
 
 const extractWsToken = (request: FastifyRequest): string | null => {
@@ -36,17 +59,56 @@ const extractWsToken = (request: FastifyRequest): string | null => {
 
 export class ScoreboardGateway {
   private readonly rooms = new Map<string, Set<RoomSubscriber>>();
+  private readonly connectionsByIp = new Map<string, number>();
+  private totalConnections = 0;
+  private readonly heartbeatTimer: ReturnType<typeof setInterval>;
 
   public constructor(
     private readonly app: FastifyInstance,
     private readonly scoreboardService: ScoreboardService
-  ) {}
+  ) {
+    this.heartbeatTimer = setInterval(() => {
+      this.runHeartbeat();
+    }, WS_HEARTBEAT_INTERVAL_MS);
+    this.heartbeatTimer.unref?.();
+
+    this.app.addHook("onClose", async () => {
+      clearInterval(this.heartbeatTimer);
+    });
+  }
+
+  private runHeartbeat(): void {
+    for (const subscribers of this.rooms.values()) {
+      for (const subscriber of Array.from(subscribers)) {
+        if (!subscriber.isAlive) {
+          subscriber.cleanup();
+          subscriber.socket.terminate();
+          continue;
+        }
+        subscriber.isAlive = false;
+        if (subscriber.socket.readyState === subscriber.socket.OPEN) {
+          subscriber.socket.ping();
+        }
+      }
+    }
+  }
 
   public handleConnection = async (
     socket: WebSocket,
     request: FastifyRequest,
     sessionId: string
   ): Promise<void> => {
+    const ip = extractClientIp(request);
+    const currentIpCount = this.connectionsByIp.get(ip) ?? 0;
+
+    if (
+      this.totalConnections >= MAX_TOTAL_WS_CONNECTIONS ||
+      currentIpCount >= MAX_WS_CONNECTIONS_PER_IP
+    ) {
+      socket.close(4029, "Connection limit reached");
+      return;
+    }
+
     const token = extractWsToken(request);
     let userId: string | null = null;
 
@@ -90,27 +152,80 @@ export class ScoreboardGateway {
       return;
     }
 
-    const subscribers = this.rooms.get(sessionId) ?? new Set<RoomSubscriber>();
-    const activeSpectatorCount = Array.from(subscribers).filter(
-      (sub) => !sub.isParticipantOrOwner
-    ).length;
-
+    // Re-check global & per-IP limits after async calls before registering slot
+    const latestIpCount = this.connectionsByIp.get(ip) ?? 0;
     if (
-      !room.broadcastUnlocked &&
-      !isParticipantOrOwner &&
-      activeSpectatorCount >= FREE_PUBLIC_SPECTATOR_LIMIT
+      this.totalConnections >= MAX_TOTAL_WS_CONNECTIONS ||
+      latestIpCount >= MAX_WS_CONNECTIONS_PER_IP
     ) {
-      socket.close(4008, "Broadcast limit reached");
+      socket.close(4029, "Connection limit reached");
       return;
     }
 
+    const subscribers = this.rooms.get(sessionId) ?? new Set<RoomSubscriber>();
+    let activeControllerCount = 0;
+    let activeSpectatorCount = 0;
+    for (const sub of subscribers) {
+      if (sub.isParticipantOrOwner) {
+        activeControllerCount += 1;
+      } else {
+        activeSpectatorCount += 1;
+      }
+    }
+
+    if (isParticipantOrOwner) {
+      if (activeControllerCount >= MAX_CONTROLLERS_PER_MATCH) {
+        socket.close(4008, "Controller limit reached");
+        return;
+      }
+    } else {
+      const spectatorLimit = room.broadcastUnlocked
+        ? MAX_SPECTATORS_PER_MATCH
+        : FREE_PUBLIC_SPECTATOR_LIMIT;
+      if (activeSpectatorCount >= spectatorLimit) {
+        socket.close(4008, "Broadcast limit reached");
+        return;
+      }
+    }
+
+    let cleanedUp = false;
     const subscriber: RoomSubscriber = {
       socket,
       userId,
-      isParticipantOrOwner
+      isParticipantOrOwner,
+      ip,
+      isAlive: true,
+      messageCount: 0,
+      rateWindowStart: Date.now(),
+      cleanup: () => {
+        if (cleanedUp) return;
+        cleanedUp = true;
+
+        const currentRoom = this.rooms.get(sessionId);
+        if (currentRoom?.delete(subscriber) && currentRoom.size === 0) {
+          this.rooms.delete(sessionId);
+        }
+
+        if (this.totalConnections > 0) {
+          this.totalConnections -= 1;
+        }
+        const nextIpCount = (this.connectionsByIp.get(ip) ?? 1) - 1;
+        if (nextIpCount <= 0) {
+          this.connectionsByIp.delete(ip);
+        } else {
+          this.connectionsByIp.set(ip, nextIpCount);
+        }
+      }
     };
+
     subscribers.add(subscriber);
     this.rooms.set(sessionId, subscribers);
+    this.totalConnections += 1;
+    this.connectionsByIp.set(ip, latestIpCount + 1);
+
+    socket.on("pong", () => {
+      subscriber.isAlive = true;
+    });
 
     socket.send(
       JSON.stringify({
@@ -210,6 +325,30 @@ export class ScoreboardGateway {
     };
 
     socket.on("message", (rawMessage) => {
+      const now = Date.now();
+      if (now - subscriber.rateWindowStart >= WS_RATE_LIMIT_WINDOW_MS) {
+        subscriber.rateWindowStart = now;
+        subscriber.messageCount = 0;
+      }
+      subscriber.messageCount += 1;
+      if (subscriber.messageCount > WS_RATE_LIMIT_MAX_MESSAGES) {
+        subscriber.cleanup();
+        socket.close(4029, "Rate limit exceeded");
+        return;
+      }
+
+      if (!subscriber.isParticipantOrOwner) {
+        if (socket.readyState === socket.OPEN) {
+          socket.send(
+            JSON.stringify({
+              type: "error",
+              code: "UNAUTHORIZED_SCOREBOARD_ACTION"
+            })
+          );
+        }
+        return;
+      }
+
       messageQueue = messageQueue.then(() =>
         handleSocketMessage(
           Buffer.isBuffer(rawMessage)
@@ -220,12 +359,11 @@ export class ScoreboardGateway {
     });
 
     socket.on("close", () => {
-      const current = this.rooms.get(sessionId);
-      if (!current) return;
-      current.delete(subscriber);
-      if (current.size === 0) {
-        this.rooms.delete(sessionId);
-      }
+      subscriber.cleanup();
+    });
+
+    socket.on("error", () => {
+      subscriber.cleanup();
     });
   };
 
@@ -252,7 +390,8 @@ export class ScoreboardGateway {
       return;
     }
 
-    for (const subscriber of subscribers) {
+    for (const subscriber of Array.from(subscribers)) {
+      subscriber.cleanup();
       if (subscriber.socket.readyState === subscriber.socket.OPEN) {
         subscriber.socket.close(1000, "Session finished");
       }

@@ -1,6 +1,7 @@
 import type { z } from "zod";
 import { AppError } from "../../shared/errors/app-error.js";
 import type {
+  changeClubPlanBodySchema,
   clubDetailResponseSchema,
   clubMemberViewSchema,
   clubSummarySchema,
@@ -80,6 +81,7 @@ export class ClubMemberLimitReachedError extends AppError {
 export type CreateClubInput = z.infer<typeof createClubRequestSchema>;
 export type SearchClubsFilters = z.infer<typeof searchClubsQuerySchema>;
 export type UpdateClubInput = z.infer<typeof updateClubBodySchema>;
+export type ChangeClubPlanInput = z.infer<typeof changeClubPlanBodySchema>;
 export type UpdateClubMemberInput = z.infer<typeof updateClubMemberBodySchema>;
 
 export type ClubSummary = z.infer<typeof clubSummarySchema>;
@@ -145,6 +147,7 @@ export type CreateClubPersistenceInput = Omit<
 };
 
 export type UpdateClubPersistenceInput = Omit<UpdateClubInput, "idempotencyKey"> & {
+  pendingTier?: ClubTier | null | undefined;
   monthlyCoinCost?: number | undefined;
   lastBilledAt?: Date | null | undefined;
   nextBillingAt?: Date | null | undefined;
@@ -156,7 +159,19 @@ export type DueRenewalClubRecord = {
   name: string;
   ownerId: string;
   tier: ClubTier;
+  pendingTier: ClubTier | null;
   monthlyCoinCost: number;
+  lastBilledAt: Date | null;
+  nextBillingAt: Date | null;
+  billingCycleKey: string | null;
+};
+
+export type PlanTransitionParams = {
+  tier: ClubTier;
+  maxMembers: number;
+  monthlyCoinCost: number;
+  pendingTier: ClubTier | null;
+  lastBilledAt: Date | null;
   nextBillingAt: Date | null;
   billingCycleKey: string | null;
 };
@@ -212,6 +227,10 @@ export interface ClubsRepository {
       billingCycleKey: string;
     }
   ): Promise<void>;
+  applyPlanTransitionAndTrimMembers(
+    clubId: string,
+    params: PlanTransitionParams
+  ): Promise<ClubDetailResponse>;
   listActiveProfileClubs(
     userId: string
   ): Promise<ProfileClubMembershipView[]>;

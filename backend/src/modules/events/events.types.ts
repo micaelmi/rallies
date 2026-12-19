@@ -23,8 +23,8 @@ export const EVENT_STATUSES = [
 ] as const;
 export type EventStatus = (typeof EVENT_STATUSES)[number];
 
-export const EVENT_PUBLISH_COST = 100;
-export const EVENT_BOOST_COST = 200;
+export const EVENT_PUBLISH_COST = 80;
+export const EVENT_BOOST_COST = 150;
 
 export class EventNotFoundError extends AppError {
   public constructor(eventId: string) {

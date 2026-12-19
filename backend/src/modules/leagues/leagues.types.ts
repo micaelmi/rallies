@@ -1,7 +1,7 @@
 import { AppError } from "../../shared/errors/app-error.js";
 
-export const LEAGUE_MONTHLY_COIN_COST = 200;
-export const TOURNAMENT_CREATE_COIN_COST = 100;
+export const LEAGUE_MONTHLY_COIN_COST = 300;
+export const TOURNAMENT_CREATE_COIN_COST = 150;
 export const LEAGUE_BILLING_PERIOD_DAYS = 30;
 
 export const LEAGUE_VISIBILITIES = ["PUBLIC", "PRIVATE"] as const;

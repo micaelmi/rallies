@@ -56,6 +56,7 @@ const makeClub = (
   addressComplement: null,
   mapsUrl: null,
   tier: "STANDARD",
+  pendingTier: null,
   maxMembers: 35,
   monthlyCoinCost: 250,
   lastBilledAt: now,
@@ -84,6 +85,7 @@ const createMockClubsRepository = (): {
   findDueRenewalClubs: vi.fn(),
   ensureBillingCycleKey: vi.fn(),
   markClubRenewed: vi.fn(),
+  applyPlanTransitionAndTrimMembers: vi.fn(),
   listActiveProfileClubs: vi.fn(),
   updateMemberProfileVisibility: vi.fn(),
   listMemberClubs: vi.fn()
@@ -449,7 +451,9 @@ describe("ClubsService", () => {
         name: "Solvent Club",
         ownerId: "user_1",
         tier: "STANDARD",
+        pendingTier: null,
         monthlyCoinCost: 250,
+        lastBilledAt: new Date("2026-11-28T11:00:00.000Z"),
         nextBillingAt: new Date("2026-12-28T11:00:00.000Z"),
         billingCycleKey: "cycle_ok"
       },
@@ -458,7 +462,9 @@ describe("ClubsService", () => {
         name: "Broke Club",
         ownerId: "user_2",
         tier: "SUPER",
+        pendingTier: null,
         monthlyCoinCost: 600,
+        lastBilledAt: new Date("2026-11-28T10:00:00.000Z"),
         nextBillingAt: new Date("2026-12-28T10:00:00.000Z"),
         billingCycleKey: "cycle_broke"
       }
@@ -697,5 +703,139 @@ describe("ClubsService", () => {
     expect(result.items).toHaveLength(1);
     expect(result.items[0]?.myRole).toBe("MEMBER");
     expect(result.items[0]?.slug).toBe("club-member-1");
+  });
+
+  it("handles plan upgrades (full and difference), scheduled downgrades, cancel downgrade, and renewal transitions", async () => {
+    const repo = createMockClubsRepository();
+    const wallet = createMockWalletService();
+    const service = new ClubsService(repo, wallet);
+    const idempotencyKey = "22222222-2222-4222-8222-222222222222";
+
+    wallet.consumeCredits.mockResolvedValue({
+      wallet: { balance: 1000 },
+      alreadyProcessed: false
+    });
+    repo.updateClub.mockImplementation(async (clubId, data) =>
+      makeClub({
+        id: clubId,
+        ...(data.tier ? { tier: data.tier } : {}),
+        ...(data.pendingTier !== undefined ? { pendingTier: data.pendingTier } : {}),
+        ...(data.maxMembers ? { maxMembers: data.maxMembers } : {}),
+        ...(data.monthlyCoinCost !== undefined ? { monthlyCoinCost: data.monthlyCoinCost } : {})
+      })
+    );
+
+    // 1. FREE -> STANDARD charges 250 coins
+    repo.findClubById.mockResolvedValueOnce(
+      makeClub({ tier: "FREE", monthlyCoinCost: 0, maxMembers: 5, nextBillingAt: null })
+    );
+    await service.changeClubPlan(
+      "club_1",
+      { targetTier: "STANDARD", idempotencyKey },
+      { userId: "user_owner" }
+    );
+    expect(wallet.consumeCredits).toHaveBeenLastCalledWith(
+      "user_owner",
+      250,
+      "CLUB_SUBSCRIPTION_UPGRADE",
+      idempotencyKey,
+      expect.any(String)
+    );
+
+    // 2. STANDARD -> SUPER charges only the 350-coin difference
+    repo.findClubById.mockResolvedValueOnce(
+      makeClub({ tier: "STANDARD", monthlyCoinCost: 250, maxMembers: 35 })
+    );
+    await service.changeClubPlan(
+      "club_1",
+      { targetTier: "SUPER", idempotencyKey },
+      { userId: "user_owner" }
+    );
+    expect(wallet.consumeCredits).toHaveBeenLastCalledWith(
+      "user_owner",
+      350,
+      "CLUB_SUBSCRIPTION_UPGRADE",
+      idempotencyKey,
+      expect.any(String)
+    );
+
+    // 3. SUPER -> STANDARD schedules downgrade without charging now
+    wallet.consumeCredits.mockClear();
+    repo.findClubById.mockResolvedValueOnce(
+      makeClub({ tier: "SUPER", monthlyCoinCost: 600, maxMembers: 150, pendingTier: null })
+    );
+    const scheduled = await service.changeClubPlan(
+      "club_1",
+      { targetTier: "STANDARD", idempotencyKey },
+      { userId: "user_owner" }
+    );
+    expect(wallet.consumeCredits).not.toHaveBeenCalled();
+    expect(scheduled.pendingTier).toBe("STANDARD");
+
+    // 4. Selecting current tier cancels pending downgrade
+    repo.findClubById.mockResolvedValueOnce(
+      makeClub({ tier: "SUPER", monthlyCoinCost: 600, maxMembers: 150, pendingTier: "STANDARD" })
+    );
+    const cancelled = await service.changeClubPlan(
+      "club_1",
+      { targetTier: "SUPER", idempotencyKey },
+      { userId: "user_owner" }
+    );
+    expect(cancelled.pendingTier).toBeNull();
+
+    // 5. Renewal transitions: pending FREE (no charge) and pending STANDARD (charges 250)
+    const checkTime = new Date("2026-12-28T12:00:00.000Z");
+    repo.findDueRenewalClubs.mockResolvedValueOnce([
+      {
+        id: "club_to_free",
+        name: "To Free",
+        ownerId: "user_1",
+        tier: "STANDARD",
+        pendingTier: "FREE",
+        monthlyCoinCost: 250,
+        lastBilledAt: new Date("2026-11-28T12:00:00.000Z"),
+        nextBillingAt: checkTime,
+        billingCycleKey: "c_free"
+      },
+      {
+        id: "club_to_std",
+        name: "To Std",
+        ownerId: "user_2",
+        tier: "SUPER",
+        pendingTier: "STANDARD",
+        monthlyCoinCost: 600,
+        lastBilledAt: new Date("2026-11-28T12:00:00.000Z"),
+        nextBillingAt: checkTime,
+        billingCycleKey: "c_std"
+      }
+    ]);
+    const renewalSummary = await service.processDueClubRenewals(checkTime);
+    expect(renewalSummary).toEqual({ processed: 2, renewed: 2, deactivated: 0 });
+    expect(repo.applyPlanTransitionAndTrimMembers).toHaveBeenCalledWith(
+      "club_to_free",
+      expect.objectContaining({
+        tier: "FREE",
+        maxMembers: 5,
+        monthlyCoinCost: 0,
+        pendingTier: null,
+        nextBillingAt: null
+      })
+    );
+    expect(wallet.consumeCredits).toHaveBeenCalledWith(
+      "user_2",
+      250,
+      "CLUB_MONTHLY_RENEWAL",
+      "c_std",
+      expect.any(String)
+    );
+    expect(repo.applyPlanTransitionAndTrimMembers).toHaveBeenCalledWith(
+      "club_to_std",
+      expect.objectContaining({
+        tier: "STANDARD",
+        maxMembers: 35,
+        monthlyCoinCost: 250,
+        pendingTier: null
+      })
+    );
   });
 });

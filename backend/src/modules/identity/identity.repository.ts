@@ -479,13 +479,38 @@ export class PrismaIdentityRepository implements IdentityRepository {
   }
 
   public async upsertUserFromClerk(input: ClerkSyncUserInput): Promise<void> {
-    const updateData: Prisma.UserUpdateInput = {
-      email: input.email,
-      ...(input.firstName !== undefined ? { firstName: input.firstName } : {}),
-      ...(input.lastName !== undefined ? { lastName: input.lastName } : {}),
-      ...(input.fullName !== undefined ? { fullName: input.fullName } : {}),
-      ...(input.avatarUrl !== undefined ? { avatarUrl: input.avatarUrl } : {})
-    };
+    const existing = await this.prisma.user.findUnique({
+      where: {
+        clerkUserId: input.clerkUserId
+      },
+      select: {
+        fullName: true
+      }
+    });
+
+    if (existing) {
+      const updateData: Prisma.UserUpdateInput = {
+        email: input.email,
+        ...(input.avatarUrl !== undefined ? { avatarUrl: input.avatarUrl } : {}),
+        ...(existing.fullName === null && input.firstName !== undefined
+          ? { firstName: input.firstName }
+          : {}),
+        ...(existing.fullName === null && input.lastName !== undefined
+          ? { lastName: input.lastName }
+          : {}),
+        ...(existing.fullName === null && input.fullName != null
+          ? { fullName: input.fullName }
+          : {})
+      };
+
+      await this.prisma.user.update({
+        where: {
+          clerkUserId: input.clerkUserId
+        },
+        data: updateData
+      });
+      return;
+    }
 
     const createData: Prisma.UserCreateInput = {
       clerkUserId: input.clerkUserId,
@@ -496,12 +521,8 @@ export class PrismaIdentityRepository implements IdentityRepository {
       ...(input.avatarUrl !== undefined ? { avatarUrl: input.avatarUrl } : {})
     };
 
-    await this.prisma.user.upsert({
-      where: {
-        clerkUserId: input.clerkUserId
-      },
-      update: updateData,
-      create: createData
+    await this.prisma.user.create({
+      data: createData
     });
   }
 

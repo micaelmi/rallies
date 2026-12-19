@@ -2,6 +2,7 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import { AppError } from "../../shared/errors/app-error.js";
 import type { ClubsService } from "./clubs.service.js";
 import type {
+  ChangeClubPlanInput,
   CreateClubInput,
   SearchClubsFilters,
   UpdateClubInput,
@@ -23,6 +24,11 @@ type CreateClubRequest = FastifyRequest<{
 type UpdateClubRequest = FastifyRequest<{
   Params: { id: string };
   Body: UpdateClubInput;
+}>;
+
+type ChangeClubPlanRequest = FastifyRequest<{
+  Params: { id: string };
+  Body: ChangeClubPlanInput;
 }>;
 
 type UpdateClubMemberRequest = FastifyRequest<{
@@ -109,6 +115,22 @@ export class ClubsController {
     reply: FastifyReply
   ) => {
     const result = await this.clubsService.updateClub(
+      request.params.id,
+      request.body,
+      {
+        userId: getAuthenticatedUserId(request),
+        role: request.authUser?.role
+      }
+    );
+
+    return reply.status(200).send(result);
+  };
+
+  public changeClubPlan = async (
+    request: ChangeClubPlanRequest,
+    reply: FastifyReply
+  ) => {
+    const result = await this.clubsService.changeClubPlan(
       request.params.id,
       request.body,
       {

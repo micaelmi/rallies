@@ -61,6 +61,41 @@ const createMockPrisma = () => {
         }
         return null;
       },
+      create: async ({
+        data
+      }: {
+        data: { clerkUserId: string; email: string };
+      }) => {
+        const stored = {
+          id: `user_${usersByClerkId.size + 1}`,
+          clerkUserId: data.clerkUserId,
+          email: data.email
+        };
+        usersByClerkId.set(data.clerkUserId, stored);
+        return stored;
+      },
+      update: async ({
+        where,
+        data
+      }: {
+        where: { clerkUserId?: string; id?: string };
+        data: { email?: string };
+      }) => {
+        const existing = where.clerkUserId
+          ? usersByClerkId.get(where.clerkUserId)
+          : where.id
+            ? findById(where.id)
+            : null;
+        if (!existing) {
+          throw new Error("User not found");
+        }
+        const updated = {
+          ...existing,
+          ...(data.email ? { email: data.email } : {})
+        };
+        usersByClerkId.set(existing.clerkUserId, updated);
+        return updated;
+      },
       upsert: async ({
         where,
         create

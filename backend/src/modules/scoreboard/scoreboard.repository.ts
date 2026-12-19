@@ -296,4 +296,55 @@ export class PrismaScoreboardRepository implements ScoreboardRepository {
       return mapPrismaError(error);
     }
   }
+
+  public async canManageTournamentMatch(
+    userId: string,
+    tournamentMatchId: string
+  ): Promise<boolean> {
+    const match = await this.prisma.tournamentMatch.findUnique({
+      where: { id: tournamentMatchId },
+      select: {
+        tournamentCategoryEntry: {
+          select: {
+            tournament: {
+              select: {
+                createdById: true,
+                league: {
+                  select: {
+                    ownerId: true,
+                    members: {
+                      where: { userId },
+                      select: { role: true }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    });
+
+    if (!match) {
+      return false;
+    }
+
+    const tournament = match.tournamentCategoryEntry.tournament;
+    if (tournament.createdById === userId) {
+      return true;
+    }
+
+    const league = tournament.league;
+    if (!league) {
+      return false;
+    }
+
+    if (league.ownerId === userId) {
+      return true;
+    }
+
+    return league.members.some(
+      (member) => member.role === "OWNER" || member.role === "ADMIN"
+    );
+  }
 }

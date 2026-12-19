@@ -161,6 +161,7 @@ export const clubSummarySchema = z.object({
   ownerId: z.string(),
   status: ClubStatusEnum,
   tier: ClubTierEnum,
+  pendingTier: ClubTierEnum.nullable(),
   maxMembers: z.number().int().positive().nullable(),
   monthlyCoinCost: z.number().int().nonnegative(),
   memberCount: z.number().int().nonnegative(),
@@ -349,13 +350,38 @@ export const updateClubMemberRouteSchema = {
   }
 };
 
+export const changeClubPlanBodySchema = z
+  .object({
+    targetTier: ClubTierEnum,
+    idempotencyKey: z.uuid({ version: "v4" })
+  })
+  .strict();
+
 export const updateClubRouteSchema = {
   ...protectedClubsRouteBaseSchema,
-  summary: "Update club details, tier, or status",
+  summary: "Update club details or status",
   description:
-    "Allows the club owner or a platform admin to update club fields, change tier, or deactivate/reactivate.",
+    "Allows the club owner or a platform admin to update club fields or deactivate/reactivate.",
   params: clubIdParamsSchema,
   body: updateClubBodySchema,
+  response: {
+    200: clubDetailResponseSchema,
+    400: errorResponseSchema,
+    401: errorResponseSchema,
+    403: errorResponseSchema,
+    404: errorResponseSchema,
+    409: errorResponseSchema,
+    500: errorResponseSchema
+  }
+};
+
+export const changeClubPlanRouteSchema = {
+  ...protectedClubsRouteBaseSchema,
+  summary: "Upgrade, downgrade, or cancel a scheduled club plan change",
+  description:
+    "Owner-only endpoint for managing club subscription tier. Upgrades charge immediately (difference for STANDARD -> SUPER) and reset the 30-day cycle. Downgrades are scheduled via pendingTier until nextBillingAt.",
+  params: clubIdParamsSchema,
+  body: changeClubPlanBodySchema,
   response: {
     200: clubDetailResponseSchema,
     400: errorResponseSchema,

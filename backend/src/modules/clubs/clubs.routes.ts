@@ -24,6 +24,7 @@ import { ClubsController } from "./clubs.controller.js";
 import { PrismaClubsRepository } from "./clubs.repository.js";
 import {
   archiveClubRouteSchema,
+  changeClubPlanRouteSchema,
   createClubRouteSchema,
   deactivateClubRouteSchema,
   getClubByIdRouteSchema,
@@ -164,6 +165,14 @@ export const registerClubsRoutes = async (
         schema: updateClubRouteSchema
       },
       clubsController.updateClub
+    );
+
+    protectedApp.post(
+      "/:id/plan",
+      {
+        schema: changeClubPlanRouteSchema
+      },
+      clubsController.changeClubPlan
     );
 
     protectedApp.post(

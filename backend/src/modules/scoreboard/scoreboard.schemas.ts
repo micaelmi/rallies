@@ -29,7 +29,9 @@ export const createScoreboardSessionSchema = z
       .max(7)
       .refine((n) => n % 2 === 1, { message: "bestOf must be an odd number." })
       .default(5),
-    isPrivate: z.boolean().default(true)
+    isPrivate: z.boolean().default(true),
+    idempotencyKey: z.uuid({ version: "v4" }).optional(),
+    tournamentMatchId: z.string().trim().min(1).max(191).optional()
   })
   .strict()
   .superRefine((value, ctx) => {
@@ -189,6 +191,8 @@ export const createScoreboardSessionRouteSchema = {
     201: roomStateResponseSchema,
     400: errorResponseSchema,
     401: errorResponseSchema,
+    403: errorResponseSchema,
+    409: errorResponseSchema,
     500: errorResponseSchema
   }
 };

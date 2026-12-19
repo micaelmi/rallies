@@ -61,7 +61,11 @@ export const registerPlugins = async (
   });
 
   await app.register(sensible);
-  await app.register(websocket);
+  await app.register(websocket, {
+    options: {
+      maxPayload: 4096
+    }
+  });
   await app.register(swaggerPlugin);
   await app.register(prismaPlugin);
   await app.register(authPlugin);

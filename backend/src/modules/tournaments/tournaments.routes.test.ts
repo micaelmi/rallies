@@ -1120,7 +1120,7 @@ describe("Standalone Tournaments API routes", () => {
       url: "/api/v1/wallet/balance",
       headers: { authorization: "Bearer token-owner" }
     });
-    expect(balRes.json().balance).toBe(900);
+    expect(balRes.json().balance).toBe(850);
 
     // Public discovery lists tournament
     const searchRes = await app.inject({
@@ -1609,9 +1609,9 @@ describe("Standalone Tournaments API routes", () => {
       url: "/api/v1/wallet/balance",
       headers: { authorization: "Bearer token-owner" }
     });
-    expect(balRes.json().balance).toBe(900);
+    expect(balRes.json().balance).toBe(850);
 
-    // 4th category requires idempotencyKey and costs 25 coins -> 875
+    // 4th category requires idempotencyKey and costs 25 coins -> 825
     const missingKeyRes = await app.inject({
       method: "POST",
       url: `/api/v1/tournaments/${t.id}/categories`,
@@ -1638,7 +1638,7 @@ describe("Standalone Tournaments API routes", () => {
       url: "/api/v1/wallet/balance",
       headers: { authorization: "Bearer token-owner" }
     });
-    expect(balRes.json().balance).toBe(875);
+    expect(balRes.json().balance).toBe(825);
 
     // Start draw on Cat 1 -> locks delete on Cat 1 and locks startsAt reschedule
     await app.inject({

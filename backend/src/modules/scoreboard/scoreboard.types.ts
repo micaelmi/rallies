@@ -27,6 +27,14 @@ export type ScoreboardSessionStatus =
 export const BROADCAST_UPGRADE_COST = 20;
 export const ROOM_TTL_SECONDS = 24 * 60 * 60;
 export const FREE_PUBLIC_SPECTATOR_LIMIT = 5;
+export const MAX_SPECTATORS_PER_MATCH = 100;
+export const MAX_CONTROLLERS_PER_MATCH = 6;
+export const MAX_WS_CONNECTIONS_PER_IP = 10;
+export const MAX_TOTAL_WS_CONNECTIONS = 1000;
+export const WS_MAX_PAYLOAD_BYTES = 4096;
+export const WS_RATE_LIMIT_MAX_MESSAGES = 20;
+export const WS_RATE_LIMIT_WINDOW_MS = 10_000;
+export const WS_HEARTBEAT_INTERVAL_MS = 30_000;
 
 export class ScoreboardRoomNotFoundError extends AppError {
   public constructor(sessionId: string) {
@@ -104,4 +112,8 @@ export interface ScoreboardRepository {
     matchId: string,
     userId: string
   ): Promise<"ARCHIVED" | "NOT_FOUND" | "FORBIDDEN">;
+  canManageTournamentMatch(
+    userId: string,
+    tournamentMatchId: string
+  ): Promise<boolean>;
 }

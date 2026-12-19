@@ -21,7 +21,8 @@ const createMockScoreboardRepo = (): {
   updateScoreboardSessionStatus: vi.fn(),
   getMatchHistoryByUserId: vi.fn(),
   findFinishedMatchBySessionId: vi.fn(async () => null),
-  archiveMatchForUser: vi.fn()
+  archiveMatchForUser: vi.fn(),
+  canManageTournamentMatch: vi.fn(async () => false)
 });
 
 const createMockWalletService = () =>
@@ -341,5 +342,58 @@ describe("ScoreboardService & ITTF Table Tennis Rules", () => {
     await expect(
       service.archiveMatch("match_1", "intruder_9")
     ).rejects.toBeInstanceOf(UnauthorizedScoreboardActionError);
+  });
+
+  it("charges 20 coins when creating a non-private session without tournamentMatchId, and exempts authorized tournament matches", async () => {
+    const roomManager = new InMemoryRoomManager();
+    const repo = createMockScoreboardRepo();
+    const wallet = createMockWalletService();
+    wallet.consumeCredits.mockResolvedValue({
+      wallet: { balance: 80 },
+      alreadyProcessed: false
+    });
+    const service = new ScoreboardService(roomManager, repo, wallet);
+
+    const publicRoom = await service.createSession("user_1", {
+      matchFormat: "SINGLES",
+      playerAIds: ["user_1"],
+      playerBIds: ["user_2"],
+      bestOf: 5,
+      isPrivate: false,
+      idempotencyKey: "11111111-1111-4111-8111-111111111111"
+    });
+    expect(publicRoom.broadcastUnlocked).toBe(true);
+    expect(wallet.consumeCredits).toHaveBeenCalledWith(
+      "user_1",
+      BROADCAST_UPGRADE_COST,
+      "BROADCAST_UNLOCK",
+      "11111111-1111-4111-8111-111111111111",
+      expect.any(String)
+    );
+
+    wallet.consumeCredits.mockClear();
+    repo.canManageTournamentMatch.mockResolvedValueOnce(true);
+    const tourRoom = await service.createSession("user_1", {
+      matchFormat: "SINGLES",
+      playerAIds: ["user_1"],
+      playerBIds: ["user_2"],
+      bestOf: 5,
+      isPrivate: false,
+      tournamentMatchId: "tm_1"
+    });
+    expect(tourRoom.broadcastUnlocked).toBe(true);
+    expect(wallet.consumeCredits).not.toHaveBeenCalled();
+
+    repo.canManageTournamentMatch.mockResolvedValueOnce(false);
+    await expect(
+      service.createSession("user_2", {
+        matchFormat: "SINGLES",
+        playerAIds: ["user_1"],
+        playerBIds: ["user_2"],
+        bestOf: 5,
+        isPrivate: false,
+        tournamentMatchId: "tm_1"
+      })
+    ).rejects.toThrow(UnauthorizedScoreboardActionError);
   });
 });

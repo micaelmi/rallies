@@ -415,6 +415,7 @@ model Club {
   mapsUrl            String?    @db.VarChar(2048)
   maxMembers         Int?
   tier               ClubTier   @default(FREE)
+  pendingTier        ClubTier?
   monthlyCoinCost    Int        @default(0)
   lastBilledAt       DateTime?  @db.Timestamp(3)
   nextBillingAt      DateTime?  @db.Timestamp(3)

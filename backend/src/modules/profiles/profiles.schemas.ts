@@ -106,7 +106,7 @@ export const profileAuthenticatedHeadersSchema = localeHeaderSchema.extend({
 export const createProfileBodySchema = z
   .object({
     username: profileFields.username,
-    fullName: profileFields.fullName.optional(),
+    fullName: profileFields.fullName.nullable().optional(),
     city: profileFields.city.optional(),
     state: profileFields.state.optional(),
     country: profileFields.country,

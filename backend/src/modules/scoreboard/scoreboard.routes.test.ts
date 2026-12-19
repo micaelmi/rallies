@@ -124,13 +124,30 @@ const createInMemoryScoreboardPrisma = () => {
       count: async () => matches.length
     },
     wallet: {
-      upsert: vi.fn(),
-      findUnique: vi.fn()
+      upsert: vi.fn(async ({ where }: { where: { userId: string } }) => ({
+        id: `wallet_${where.userId}`,
+        userId: where.userId,
+        currentBalance: 100
+      })),
+      findUnique: vi.fn(async ({ where }: { where: { userId?: string; id?: string } }) => ({
+        id: where.id ?? `wallet_${where.userId ?? "user_1"}`,
+        userId: where.userId ?? "user_1",
+        currentBalance: 100
+      })),
+      update: vi.fn(async ({ where, data }: { where: { id: string }; data: { currentBalance: number } }) => ({
+        id: where.id,
+        userId: where.id.replace(/^wallet_/, ""),
+        currentBalance: data.currentBalance
+      }))
     },
     ledgerEntry: {
-      findFirst: vi.fn(),
-      groupBy: vi.fn(),
-      create: vi.fn()
+      findFirst: vi.fn(async () => null),
+      groupBy: vi.fn(async () => [{ type: "CREDIT", _sum: { amount: 100 } }]),
+      create: vi.fn(async ({ data }: { data: Record<string, unknown> }) => ({
+        id: "ledger_1",
+        createdAt: new Date(),
+        ...data
+      }))
     },
     $queryRaw: vi.fn(async () => [{ id: "locked" }])
   };

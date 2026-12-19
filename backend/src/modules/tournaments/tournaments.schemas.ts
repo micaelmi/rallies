@@ -297,7 +297,7 @@ export const listMyTournamentsRouteSchema = {
 
 export const createStandaloneTournamentRouteSchema = {
   tags: ["tournaments"],
-  summary: "Create a standalone tournament (charges 100 coins via WalletService)",
+  summary: "Create a standalone tournament (charges 150 coins via WalletService)",
   security: [{ bearerAuth: [] }],
   headers: leagueAuthenticatedHeadersSchema,
   body: createStandaloneTournamentBodySchema,

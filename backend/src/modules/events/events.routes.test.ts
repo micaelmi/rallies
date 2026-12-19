@@ -640,8 +640,8 @@ describe("Events discovery & credit spending integration", () => {
   });
 
   it("boosts a published event, debits EVENT_BOOST_COST, and filters discovery by location", async () => {
-    expect(EVENT_PUBLISH_COST).toBe(100);
-    expect(EVENT_BOOST_COST).toBe(200);
+    expect(EVENT_PUBLISH_COST).toBe(80);
+    expect(EVENT_BOOST_COST).toBe(150);
     db.seedWalletBalance("user_1", 600);
 
     const sp1 = (
