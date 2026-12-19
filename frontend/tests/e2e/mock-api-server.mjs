@@ -492,6 +492,8 @@ function toMockStandaloneSummary(t) {
     description: t.description,
     location: t.location,
     startsAt: t.startsAt,
+    endsAt: t.endsAt ?? null,
+    imageUrl: t.imageUrl ?? null,
     status: t.status,
     mode: t.mode,
     visibility: t.visibility,
@@ -534,6 +536,7 @@ function createVirtualLeagueForStandalone(entry) {
       displayName: p.displayName,
       clubName: p.clubName ?? null,
       userId: p.userId ?? null,
+      avatarUrl: p.avatarUrl ?? null,
       linkedUsername: p.linkedUsername ?? null,
       linkStatus: p.linkStatus ?? "UNLINKED"
     });
@@ -543,6 +546,7 @@ function createVirtualLeagueForStandalone(entry) {
         displayName: p.partnerDisplayName,
         clubName: p.partnerClubName ?? null,
         userId: p.partnerUserId ?? null,
+        avatarUrl: p.partnerAvatarUrl ?? null,
         linkedUsername: p.partnerLinkedUsername ?? null,
         linkStatus: p.partnerLinkStatus ?? "UNLINKED"
       });
@@ -5235,12 +5239,12 @@ function hydrateMockBracketResponse(league, stage, category, entry) {
     }
 
     if (req.method === "POST" && parts.length === 2 && parts[1] === "stages") {
-      if (walletBalance < 150) {
+      if (walletBalance < 100) {
         sendJson(res, 409, { error: { code: "INSUFFICIENT_BALANCE" } });
         return;
       }
       const body = await readBody(req);
-      walletBalance -= 150;
+      walletBalance -= 100;
       state.seq += 1;
       const stage = {
         id: `stage_${state.seq}`,
@@ -5856,8 +5860,15 @@ function hydrateMockBracketResponse(league, stage, category, entry) {
 
     if (req.method === "GET" && subPath === "") {
       const nameQuery = (url.searchParams.get("name") ?? "").trim().toLowerCase();
+      const statusFilter = (url.searchParams.get("status") ?? "").trim().toUpperCase();
       const filtered = stState.tournaments
-        .filter((t) => t.visibility === "PUBLIC")
+        .filter(
+          (t) =>
+            t.visibility === "PUBLIC" &&
+            t.status !== "DRAFT" &&
+            t.status !== "ARCHIVED"
+        )
+        .filter((t) => !statusFilter || t.status === statusFilter)
         .filter(
           (t) =>
             !nameQuery ||
@@ -5865,6 +5876,7 @@ function hydrateMockBracketResponse(league, stage, category, entry) {
             (t.location ?? "").toLowerCase().includes(nameQuery) ||
             (t.description ?? "").toLowerCase().includes(nameQuery)
         )
+        .sort((a, b) => Date.parse(b.startsAt) - Date.parse(a.startsAt))
         .map(toMockStandaloneSummary);
       sendJson(res, 200, { items: filtered, page: 1, limit: 20, total: filtered.length });
       return;
@@ -6064,6 +6076,8 @@ function hydrateMockBracketResponse(league, stage, category, entry) {
         description: body.description ?? null,
         location: body.location ?? null,
         startsAt: body.startsAt ?? now,
+        endsAt: body.endsAt ?? null,
+        imageUrl: body.imageUrl ?? null,
         status: "DRAFT",
         mode: "MANAGED_BRACKET",
         visibility: body.visibility ?? "PUBLIC",
@@ -6138,7 +6152,7 @@ function hydrateMockBracketResponse(league, stage, category, entry) {
         const prevMs = Date.parse(String(tournament.startsAt));
         if (nextMs !== prevMs) {
           const hasStartedCat = tournament.categories.some(
-            (c) => c.engineStatus !== "SETUP" || Boolean(c.publishedAt)
+            (c) => c.engineStatus === "COMPLETED" || Boolean(c.publishedAt)
           );
           if (
             hasStartedCat ||
@@ -6165,6 +6179,8 @@ function hydrateMockBracketResponse(league, stage, category, entry) {
       if (body.location !== undefined) tournament.location = body.location;
       if (body.status !== undefined) tournament.status = body.status;
       if (body.visibility !== undefined) tournament.visibility = body.visibility;
+      if (body.endsAt !== undefined) tournament.endsAt = body.endsAt;
+      if (body.imageUrl !== undefined) tournament.imageUrl = body.imageUrl;
       tournament.updatedAt = new Date().toISOString();
       sendJson(res, 200, toMockStandaloneDetail(tournament));
       return;
@@ -6326,6 +6342,42 @@ function hydrateMockBracketResponse(league, stage, category, entry) {
       }
       tournament.categories = tournament.categories.filter((c) => c.id !== parts[2]);
       sendJson(res, 200, { deleted: true, id: parts[2] });
+      return;
+    }
+
+    if (parts.length === 5 && parts[1] === "categories" && parts[3] === "participants" && req.method === "PATCH") {
+      if (!canManageStandalone) {
+        sendJson(res, activeE2eSignedIn ? 403 : 401, { error: { code: "TOURNAMENT_FORBIDDEN" } });
+        return;
+      }
+      const category = tournament.categories.find((c) => c.id === parts[2]);
+      if (!category) {
+        sendJson(res, 404, { error: { code: "TOURNAMENT_RESOURCE_NOT_FOUND" } });
+        return;
+      }
+      const participant = category.participants.find((p) => p.id === parts[4]);
+      if (!participant) {
+        sendJson(res, 404, { error: { code: "TOURNAMENT_RESOURCE_NOT_FOUND" } });
+        return;
+      }
+      const body = await readBody(req);
+      if (body.displayName !== undefined) participant.displayName = String(body.displayName).trim();
+      if (body.clubName !== undefined) participant.clubName = body.clubName ? String(body.clubName).trim() : null;
+      if (body.username !== undefined) {
+        const clean = body.username ? String(body.username).trim().replace(/^@+/, "") : null;
+        participant.linkedUsername = clean;
+      }
+      if (body.partnerDisplayName !== undefined) {
+        participant.partnerDisplayName = body.partnerDisplayName ? String(body.partnerDisplayName).trim() : null;
+      }
+      if (body.partnerClubName !== undefined) {
+        participant.partnerClubName = body.partnerClubName ? String(body.partnerClubName).trim() : null;
+      }
+      if (body.partnerUsername !== undefined) {
+        const cleanP = body.partnerUsername ? String(body.partnerUsername).trim().replace(/^@+/, "") : null;
+        participant.partnerLinkedUsername = cleanP;
+      }
+      sendJson(res, 200, { ok: true, id: participant.id });
       return;
     }
 
@@ -6923,6 +6975,12 @@ function hydrateMockBracketResponse(league, stage, category, entry) {
           return;
         }
         const body = await readBody(req);
+        if (body.scheduleOnly) {
+          if (body.tableNumber !== undefined) match.tableNumber = body.tableNumber;
+          if (body.matchTime !== undefined) match.matchTime = body.matchTime;
+          sendJson(res, 200, buildStandaloneBracketPayload());
+          return;
+        }
         const resUpdate = applyStandaloneScoreUpdate(match, body);
         if (resUpdate.conflictIds) {
           sendJson(res, 409, {
