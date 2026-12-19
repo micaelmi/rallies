@@ -44,11 +44,19 @@ export function ProfileShareButton({
     []
   );
 
-  const resolvedShareUrl = useMemo(() => {
-    if (typeof window !== "undefined") {
-      return window.location.href;
+  const [resolvedShareUrl, setResolvedShareUrl] = useState(shareUrl);
+
+  useEffect(() => {
+    try {
+      const canonicalPath = new URL(shareUrl).pathname;
+      if (typeof window !== "undefined") {
+        setResolvedShareUrl(`${window.location.origin}${canonicalPath}`);
+        return;
+      }
+    } catch {
+      // Fallback to shareUrl prop as-is
     }
-    return shareUrl;
+    setResolvedShareUrl(shareUrl);
   }, [shareUrl]);
 
   useEffect(() => {

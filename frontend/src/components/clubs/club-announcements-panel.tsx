@@ -4,6 +4,8 @@ import React, { useCallback, useEffect, useState } from "react";
 import {
   Archive,
   ArchiveRestore,
+  ChevronDown,
+  ChevronUp,
   Globe,
   Lock,
   Megaphone,
@@ -72,6 +74,7 @@ export const ClubAnnouncementsPanel: React.FC<ClubAnnouncementsPanelProps> = ({
   const t = useTranslations("clubs.announcements");
   const locale = useLocale();
   const getToken = useOptionalAuthToken();
+  const [isComposerOpen, setIsComposerOpen] = useState(false);
 
   const [items, setItems] = useState<ClubAnnouncementView[]>([]);
   const [statusFilter, setStatusFilter] =
@@ -201,6 +204,7 @@ export const ClubAnnouncementsPanel: React.FC<ClubAnnouncementsPanelProps> = ({
       setNotifyMembers(true);
       setStatusFilter("PUBLISHED");
       setSuccessMsg(t("createdSuccess"));
+      setIsComposerOpen(false);
       await loadAnnouncements();
     } finally {
       setIsSubmitting(false);
@@ -280,14 +284,29 @@ export const ClubAnnouncementsPanel: React.FC<ClubAnnouncementsPanelProps> = ({
     <div className="space-y-6" data-testid="club-announcements-panel">
       {canManage ? (
         <Card
-          className="border-primary/25 p-5 sm:p-6"
+          className="overflow-hidden border-primary/25 p-4 sm:p-6"
           data-testid="club-announcement-composer"
         >
-          <form onSubmit={handleCreate} className="space-y-4">
-            <div className="flex items-center gap-2 font-semibold text-base text-foreground">
+          <button
+            type="button"
+            onClick={() => setIsComposerOpen((prev) => !prev)}
+            className="flex w-full items-center justify-between gap-2 text-left font-semibold text-base text-foreground"
+            aria-expanded={isComposerOpen}
+            data-testid="announcement-composer-toggle"
+          >
+            <span className="flex items-center gap-2">
               <Megaphone className="h-4 w-4 text-primary" />
               <span>{t("newAnnouncementTitle")}</span>
-            </div>
+            </span>
+            {isComposerOpen ? (
+              <ChevronUp className="h-4 w-4 shrink-0 text-muted-foreground" />
+            ) : (
+              <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
+            )}
+          </button>
+
+          {isComposerOpen ? (
+          <form onSubmit={handleCreate} className="mt-4 space-y-4">
 
             <div className="space-y-1.5">
               <label className="font-medium text-xs text-muted-foreground">
@@ -379,7 +398,15 @@ export const ClubAnnouncementsPanel: React.FC<ClubAnnouncementsPanelProps> = ({
               </div>
             </div>
 
-            <div className="flex justify-end">
+            <div className="flex justify-end gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setIsComposerOpen(false)}
+                disabled={isSubmitting}
+              >
+                {t("cancelCta")}
+              </Button>
               <Button
                 type="submit"
                 disabled={isSubmitting || !title.trim() || !content.trim()}
@@ -389,6 +416,7 @@ export const ClubAnnouncementsPanel: React.FC<ClubAnnouncementsPanelProps> = ({
               </Button>
             </div>
           </form>
+          ) : null}
         </Card>
       ) : null}
 

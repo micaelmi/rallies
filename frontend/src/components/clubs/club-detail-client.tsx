@@ -1,14 +1,16 @@
 "use client";
 
 import React, { useEffect, useState, type FormEvent } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import {
   AlertTriangle,
-  Archive,
   ArrowLeft,
+  CalendarClock,
+  Check,
   CheckCircle2,
   Clock,
   Coins,
+  Crown,
   ExternalLink,
   Globe,
   Loader2,
@@ -46,6 +48,7 @@ import { ClubCoverBanner } from "./club-cover-banner";
 import { ClubImageUpload } from "./club-image-upload";
 import { TrainingTimesEditor } from "./training-times-editor";
 import {
+  CLUB_TIER_META,
   COVER_COLOR_PRESETS,
   formatCepDisplay,
   isBrazilCountry,
@@ -63,7 +66,7 @@ import {
 
 export type { ClubDetailView, ClubMemberView };
 
-type DetailTab = "overview" | "announcements" | "location" | "members";
+type DetailTab = "overview" | "announcements" | "location" | "members" | "plan";
 
 type ClubDetailClientProps = {
   initialClub: ClubDetailView;
@@ -89,6 +92,7 @@ export const ClubDetailClient: React.FC<ClubDetailClientProps> = ({
   initialAnnouncementId = null
 }) => {
   const t = useTranslations("clubs");
+  const locale = useLocale();
   const router = useRouter();
   const getToken = useOptionalAuthToken();
 
@@ -143,8 +147,11 @@ export const ClubDetailClient: React.FC<ClubDetailClientProps> = ({
   const [showDeactivateConfirm, setShowDeactivateConfirm] = useState(false);
   const [isDeactivating, setIsDeactivating] = useState(false);
 
-  const [showArchiveConfirm, setShowArchiveConfirm] = useState(false);
-  const [isArchiving, setIsArchiving] = useState(false);
+  const [pendingPlanTarget, setPendingPlanTarget] = useState<ClubTier | null>(null);
+  const [isChangingPlan, setIsChangingPlan] = useState(false);
+  const [planError, setPlanError] = useState<string | null>(null);
+  const [planInsufficientCoins, setPlanInsufficientCoins] = useState(false);
+  const [planSuccess, setPlanSuccess] = useState<string | null>(null);
 
   // Edit form fields
   const [logoUrl, setLogoUrl] = useState(initialClub.logoUrl ?? "");
@@ -186,7 +193,9 @@ export const ClubDetailClient: React.FC<ClubDetailClientProps> = ({
     initialClub.addressComplement ?? ""
   );
   const [mapsUrl, setMapsUrl] = useState(initialClub.mapsUrl ?? "");
-  const [tier, setTier] = useState<ClubTier>(initialClub.tier ?? "FREE");
+  const [editStatus, setEditStatus] = useState<"ACTIVE" | "INACTIVE" | "ARCHIVED">(
+    initialClub.status
+  );
   const [description, setDescription] = useState(initialClub.description);
 
   useEffect(() => {
@@ -430,8 +439,8 @@ export const ClubDetailClient: React.FC<ClubDetailClientProps> = ({
               ? addressComplement.trim()
               : null,
             mapsUrl: mapsUrl.trim() ? mapsUrl.trim() : null,
-            tier,
             description: description.trim(),
+            ...(editStatus !== club.status ? { status: editStatus } : {}),
             idempotencyKey: crypto.randomUUID()
           })
         }
@@ -444,6 +453,7 @@ export const ClubDetailClient: React.FC<ClubDetailClientProps> = ({
 
       const updated = (await res.json()) as ClubDetailView;
       setClub(updated);
+      setEditStatus(updated.status);
       setShowEditForm(false);
       setUpdateSuccess(true);
       await syncWalletBadge(token);
@@ -474,6 +484,7 @@ export const ClubDetailClient: React.FC<ClubDetailClientProps> = ({
       }
       const updated = (await res.json()) as ClubDetailView;
       setClub(updated);
+      setEditStatus(updated.status);
       setShowDeactivateConfirm(false);
     } catch {
       setErrorMessage(t("deactivateError"));
@@ -482,29 +493,57 @@ export const ClubDetailClient: React.FC<ClubDetailClientProps> = ({
     }
   };
 
-  const handleArchiveClub = async () => {
-    setIsArchiving(true);
-    setErrorMessage(null);
+  const handleChangeClubPlan = async (targetTier: ClubTier) => {
+    setIsChangingPlan(true);
+    setPlanError(null);
+    setPlanInsufficientCoins(false);
+    setPlanSuccess(null);
+
     try {
       const token = await getToken();
       const res = await fetch(
-        `${getApiBaseUrl()}/clubs/${encodeURIComponent(club.id)}`,
+        `${getApiBaseUrl()}/clubs/${encodeURIComponent(club.id)}/plan`,
         {
-          method: "DELETE",
+          method: "POST",
           headers: {
+            "Content-Type": "application/json",
             ...(token ? { Authorization: `Bearer ${token}` } : {})
-          }
+          },
+          body: JSON.stringify({
+            targetTier,
+            idempotencyKey: crypto.randomUUID()
+          })
         }
       );
+
       if (!res.ok) {
-        setErrorMessage(t("archiveError"));
+        if (res.status === 409) {
+          const errBody = (await res.json().catch(() => null)) as {
+            error?: { code?: string };
+          } | null;
+          if (errBody?.error?.code === "INSUFFICIENT_BALANCE") {
+            setPlanInsufficientCoins(true);
+            setPlanError(t("planInsufficientCoins"));
+            return;
+          }
+        }
+        setPlanError(t("planChangeError"));
         return;
       }
-      router.push("/clubs");
+
+      const updated = (await res.json()) as ClubDetailView;
+      setClub(updated);
+      setPendingPlanTarget(null);
+      if (targetTier === updated.tier && !updated.pendingTier) {
+        setPlanSuccess(t("planUpdatedSuccess"));
+      } else {
+        setPlanSuccess(t("planDowngradeScheduledSuccess"));
+      }
+      await syncWalletBadge(token);
     } catch {
-      setErrorMessage(t("archiveError"));
+      setPlanError(t("planChangeError"));
     } finally {
-      setIsArchiving(false);
+      setIsChangingPlan(false);
     }
   };
 
@@ -531,7 +570,11 @@ export const ClubDetailClient: React.FC<ClubDetailClientProps> = ({
               variant={showEditForm ? "outline" : "default"}
               size="sm"
               onClick={() => {
-                setShowEditForm((prev) => !prev);
+                setShowEditForm((prev) => {
+                  const next = !prev;
+                  if (next) setEditStatus(club.status);
+                  return next;
+                });
                 setUpdateError(null);
               }}
               data-testid="club-edit-toggle"
@@ -556,20 +599,6 @@ export const ClubDetailClient: React.FC<ClubDetailClientProps> = ({
               >
                 <PowerOff className="w-4 h-4" />
                 <span>{t("deactivateButton")}</span>
-              </Button>
-            ) : null}
-
-            {club.status !== "ARCHIVED" ? (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setShowArchiveConfirm(true)}
-                data-testid="club-archive-btn"
-                className="gap-1.5 border-destructive/40 text-destructive hover:bg-destructive/10"
-              >
-                <Archive className="w-4 h-4" />
-                <span>{t("archiveButton")}</span>
               </Button>
             ) : null}
           </div>
@@ -628,44 +657,8 @@ export const ClubDetailClient: React.FC<ClubDetailClientProps> = ({
         </Card>
       ) : null}
 
-      {showArchiveConfirm ? (
-        <Card
-          className="border-destructive/40 bg-destructive/5 p-5"
-          data-testid="club-archive-confirm-box"
-        >
-          <h2 className="font-semibold text-foreground">
-            {t("archiveConfirmTitle")}
-          </h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {t("archiveConfirmDescription")}
-          </p>
-          <div className="mt-4 flex flex-wrap gap-2">
-            <Button
-              type="button"
-              variant="destructive"
-              size="sm"
-              disabled={isArchiving}
-              onClick={() => void handleArchiveClub()}
-              data-testid="club-archive-confirm-btn"
-            >
-              {isArchiving ? t("archiving") : t("archiveConfirmAction")}
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={isArchiving}
-              onClick={() => setShowArchiveConfirm(false)}
-              data-testid="club-archive-cancel-btn"
-            >
-              {t("cancelAction")}
-            </Button>
-          </div>
-        </Card>
-      ) : null}
-
       {showEditForm ? (
-        <Card className="p-6 sm:p-8">
+        <Card className="overflow-hidden p-5 sm:p-8">
           <h2 className="font-semibold text-foreground text-xl">
             {t("editTitle")}
           </h2>
@@ -674,8 +667,40 @@ export const ClubDetailClient: React.FC<ClubDetailClientProps> = ({
             className="mt-4 space-y-5"
             data-testid="club-edit-form"
           >
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-1.5 sm:col-span-2">
+            {club.status !== "ACTIVE" ? (
+              <div
+                className="space-y-2 rounded-xl border border-amber-500/50 bg-amber-500/10 p-4"
+                data-testid="club-edit-reactivate-callout"
+              >
+                <p className="text-xs font-medium text-amber-200">
+                  {t("reactivateCalloutHint")}
+                </p>
+                <label className="block min-w-0 space-y-1.5">
+                  <span className="text-sm font-semibold text-foreground">
+                    {t("statusLabel")}
+                  </span>
+                  <select
+                    value={editStatus}
+                    onChange={(e) =>
+                      setEditStatus(
+                        e.target.value as "ACTIVE" | "INACTIVE" | "ARCHIVED"
+                      )
+                    }
+                    className="flex h-10 w-full rounded-lg border border-amber-500/50 bg-background px-3 py-2 text-sm"
+                    data-testid="club-edit-status-select"
+                  >
+                    <option value="ACTIVE">{t("statusActive")}</option>
+                    <option value="INACTIVE">{t("inactiveBadge")}</option>
+                    {club.status === "ARCHIVED" ? (
+                      <option value="ARCHIVED">{t("archivedBadge")}</option>
+                    ) : null}
+                  </select>
+                </label>
+              </div>
+            ) : null}
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="min-w-0 space-y-1.5 sm:col-span-2">
                 <span className="text-sm font-medium">{t("logoLabel")}</span>
                 <ClubImageUpload
                   endpoint="clubLogo"
@@ -685,7 +710,7 @@ export const ClubDetailClient: React.FC<ClubDetailClientProps> = ({
                 />
               </div>
 
-              <div className="space-y-2 sm:col-span-2">
+              <div className="min-w-0 space-y-2 sm:col-span-2">
                 <span className="text-sm font-medium">{t("coverLabel")}</span>
                 <div className="flex items-center gap-4 text-sm">
                   <label className="inline-flex items-center gap-2 cursor-pointer">
@@ -742,7 +767,7 @@ export const ClubDetailClient: React.FC<ClubDetailClientProps> = ({
                 )}
               </div>
 
-              <label className="space-y-1.5">
+              <label className="min-w-0 space-y-1.5">
                 <span className="text-sm font-medium">{t("nameLabel")}</span>
                 <Input
                   required
@@ -754,7 +779,7 @@ export const ClubDetailClient: React.FC<ClubDetailClientProps> = ({
                 />
               </label>
 
-              <label className="space-y-1.5">
+              <label className="min-w-0 space-y-1.5">
                 <span className="text-sm font-medium">{t("emailLabel")}</span>
                 <Input
                   required
@@ -765,7 +790,7 @@ export const ClubDetailClient: React.FC<ClubDetailClientProps> = ({
                 />
               </label>
 
-              <label className="space-y-1.5">
+              <label className="min-w-0 space-y-1.5">
                 <span className="text-sm font-medium">{t("phoneLabel")}</span>
                 <Input
                   maxLength={30}
@@ -775,7 +800,7 @@ export const ClubDetailClient: React.FC<ClubDetailClientProps> = ({
                 />
               </label>
 
-              <label className="space-y-1.5">
+              <label className="min-w-0 space-y-1.5">
                 <span className="text-sm font-medium">
                   {t("instagramLabel")}
                 </span>
@@ -801,7 +826,7 @@ export const ClubDetailClient: React.FC<ClubDetailClientProps> = ({
                 </div>
               </label>
 
-              <label className="space-y-1.5">
+              <label className="min-w-0 space-y-1.5">
                 <span className="text-sm font-medium">
                   {t("otherContactsLabel")}
                 </span>
@@ -812,20 +837,7 @@ export const ClubDetailClient: React.FC<ClubDetailClientProps> = ({
                 />
               </label>
 
-              <label className="space-y-1.5">
-                <span className="text-sm font-medium">{t("tierLabel")}</span>
-                <select
-                  value={tier}
-                  onChange={(e) => setTier(e.target.value as ClubTier)}
-                  className="flex h-10 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm"
-                >
-                  <option value="FREE">{t("tierFreeSubtitle")}</option>
-                  <option value="STANDARD">{t("tierStandardSubtitle")}</option>
-                  <option value="SUPER">{t("tierSuperSubtitle")}</option>
-                </select>
-              </label>
-
-              <label className="space-y-1.5">
+              <label className="min-w-0 space-y-1.5">
                 <span className="text-sm font-medium">{t("countryLabel")}</span>
                 <Input
                   required
@@ -1061,7 +1073,10 @@ export const ClubDetailClient: React.FC<ClubDetailClientProps> = ({
                 {
                   key: "members",
                   label: `${t("tabMembers")} (${club.members.length})`
-                }
+                },
+                ...(canEditOrArchive
+                  ? [{ key: "plan" as const, label: t("tabPlan") }]
+                  : [])
               ] as const
             ).map((tab) => (
               <Button
@@ -1079,7 +1094,7 @@ export const ClubDetailClient: React.FC<ClubDetailClientProps> = ({
         </div>
       </Card>
 
-      {activeTab === "overview" ? (
+      {activeTab === "overview" || (activeTab === "plan" && !canEditOrArchive) ? (
         <div className="grid gap-6 md:grid-cols-[2fr_1fr]">
           <Card className="space-y-6 p-6 sm:p-8">
             {pinnedAnnouncement ? (
@@ -1466,6 +1481,271 @@ export const ClubDetailClient: React.FC<ClubDetailClientProps> = ({
           </div>
         </Card>
       ) : null}
+
+      {activeTab === "plan" && canEditOrArchive ? (() => {
+        const tierOrder: Record<ClubTier, number> = {
+          FREE: 0,
+          STANDARD: 1,
+          SUPER: 2
+        };
+        const currentTier: ClubTier = club.tier ?? "FREE";
+        const currentRank = tierOrder[currentTier];
+        const formattedNextBill = club.nextBillingAt
+          ? new Intl.DateTimeFormat(locale === "pt-BR" ? "pt-BR" : "en-US", {
+              dateStyle: "medium"
+            }).format(new Date(club.nextBillingAt))
+          : null;
+
+        const getImmediateCharge = (target: ClubTier): number => {
+          if (tierOrder[target] <= currentRank) return 0;
+          if (currentTier === "FREE") {
+            return CLUB_TIER_META[target].monthlyCoinCost;
+          }
+          return Math.max(
+            0,
+            CLUB_TIER_META[target].monthlyCoinCost -
+              CLUB_TIER_META[currentTier].monthlyCoinCost
+          );
+        };
+
+        return (
+          <Card className="space-y-6 p-5 sm:p-8" data-testid="club-plan-panel">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <h2 className="flex items-center gap-2 font-semibold text-foreground text-xl">
+                  <Crown className="h-5 w-5 text-amber-400" />
+                  <span>{t("planPanelTitle")}</span>
+                </h2>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {t("planPanelSubtitle")}
+                </p>
+              </div>
+              <Badge variant="default" className="self-start text-xs">
+                {t("currentPlanLabel")}: {t(`tierBadge${currentTier}`)}
+              </Badge>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="rounded-xl border border-border bg-muted p-4">
+                <p className="text-xs text-muted-foreground">{t("membersCapacityLabel")}</p>
+                <p className="mt-1 font-display text-2xl font-bold tabular-nums text-foreground">
+                  {club.memberCount} / {club.maxMembers ?? CLUB_TIER_META[currentTier].maxMembers}
+                </p>
+              </div>
+              <div className="rounded-xl border border-border bg-muted p-4">
+                <p className="text-xs text-muted-foreground">{t("nextBillingLabel")}</p>
+                <p className="mt-1 flex items-center gap-2 font-semibold text-foreground">
+                  <CalendarClock className="h-4 w-4 text-primary" />
+                  <span>
+                    {formattedNextBill
+                      ? `${formattedNextBill} (${CLUB_TIER_META[club.pendingTier ?? currentTier].monthlyCoinCost} ${t("coinsUnit")})`
+                      : t("noBillingScheduled")}
+                  </span>
+                </p>
+              </div>
+            </div>
+
+            {club.pendingTier ? (
+              <div
+                className="flex flex-col gap-3 rounded-xl border border-amber-500/50 bg-amber-500/10 p-4 sm:flex-row sm:items-center sm:justify-between"
+                data-testid="club-pending-downgrade-banner"
+              >
+                <p className="text-sm text-amber-200">
+                  {t("planPendingDowngradeBanner", {
+                    tier: t(`tierBadge${club.pendingTier}`),
+                    date: formattedNextBill ?? "—",
+                    maxMembers: CLUB_TIER_META[club.pendingTier].maxMembers
+                  })}
+                </p>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={isChangingPlan}
+                  onClick={() => void handleChangeClubPlan(currentTier)}
+                  className="shrink-0"
+                  data-testid="club-cancel-downgrade-btn"
+                >
+                  {t("keepCurrentPlanCta")}
+                </Button>
+              </div>
+            ) : null}
+
+            {planSuccess ? (
+              <p className="flex items-center gap-2 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-300">
+                <CheckCircle2 className="h-4 w-4 shrink-0" />
+                {planSuccess}
+              </p>
+            ) : null}
+
+            {planError ? (
+              <div className="space-y-1.5 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+                <p>{planError}</p>
+                {planInsufficientCoins ? (
+                  <Link href="/wallet" className="font-semibold underline">
+                    {t("goToWallet")}
+                  </Link>
+                ) : null}
+              </div>
+            ) : null}
+
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+              {(["FREE", "STANDARD", "SUPER"] as ClubTier[]).map((optionTier) => {
+                const meta = CLUB_TIER_META[optionTier];
+                const isCurrent = optionTier === currentTier;
+                const isPending = optionTier === club.pendingTier;
+                const isUpgrade = tierOrder[optionTier] > currentRank;
+                const immediateCharge = getImmediateCharge(optionTier);
+
+                return (
+                  <div
+                    key={optionTier}
+                    className={cn(
+                      "flex flex-col justify-between rounded-xl border p-5",
+                      isCurrent
+                        ? "border-primary bg-primary/5"
+                        : isPending
+                          ? "border-amber-500/50 bg-amber-500/5"
+                          : "border-border bg-card"
+                    )}
+                    data-testid={`club-plan-card-${optionTier}`}
+                  >
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <h3 className="font-semibold text-foreground text-base">
+                          {t(`tierBadge${optionTier}`)}
+                        </h3>
+                        {isCurrent ? (
+                          <Badge variant="default">{t("planCurrentBadge")}</Badge>
+                        ) : isPending ? (
+                          <Badge variant="secondary">{t("planScheduledBadge")}</Badge>
+                        ) : null}
+                      </div>
+                      <p className="font-display text-2xl font-bold tabular-nums text-foreground">
+                        {meta.monthlyCoinCost === 0
+                          ? t("planFreePrice")
+                          : `${meta.monthlyCoinCost} ${t("coinsPerMonth")}`}
+                      </p>
+                      <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                        <Check className="h-3.5 w-3.5 text-emerald-400" />
+                        <span>{t("planMembersLimit", { max: meta.maxMembers })}</span>
+                      </p>
+                      {optionTier === "SUPER" ? (
+                        <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                          <Sparkles className="h-3.5 w-3.5 text-amber-400" />
+                          <span>{t("planExtraVisibility")}</span>
+                        </p>
+                      ) : null}
+                    </div>
+
+                    <div className="mt-5">
+                      {isCurrent ? (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          disabled={!club.pendingTier || isChangingPlan}
+                          onClick={() => void handleChangeClubPlan(optionTier)}
+                          className="w-full"
+                        >
+                          {club.pendingTier ? t("keepCurrentPlanCta") : t("planCurrentBadge")}
+                        </Button>
+                      ) : isPending ? (
+                        <Button type="button" variant="outline" size="sm" disabled className="w-full">
+                          {t("planScheduledBadge")}
+                        </Button>
+                      ) : (
+                        <Button
+                          type="button"
+                          variant={isUpgrade ? "default" : "outline"}
+                          size="sm"
+                          disabled={club.status !== "ACTIVE" || isChangingPlan}
+                          onClick={() => {
+                            setPlanError(null);
+                            setPlanInsufficientCoins(false);
+                            setPendingPlanTarget(optionTier);
+                          }}
+                          className="w-full"
+                          data-testid={`club-plan-select-${optionTier}`}
+                        >
+                          {isUpgrade
+                            ? t("planUpgradeCta", { coins: immediateCharge })
+                            : t("planDowngradeCta")}
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {pendingPlanTarget ? (() => {
+              const isUpgrade = tierOrder[pendingPlanTarget] > currentRank;
+              const immediateCharge = getImmediateCharge(pendingPlanTarget);
+              const nextLimit = CLUB_TIER_META[pendingPlanTarget].maxMembers;
+              const nextCost = CLUB_TIER_META[pendingPlanTarget].monthlyCoinCost;
+
+              return (
+                <div
+                  className="fixed inset-0 z-[100] flex items-center justify-center bg-background/80 p-4 backdrop-blur-sm"
+                  role="dialog"
+                  aria-modal="true"
+                  data-testid="club-plan-confirm-modal"
+                >
+                  <Card className="w-full max-w-md space-y-4 p-6">
+                    <h3 className="font-semibold text-foreground text-lg">
+                      {t("planConfirmTitle", {
+                        tier: t(`tierBadge${pendingPlanTarget}`)
+                      })}
+                    </h3>
+                    <p className="text-sm text-muted-foreground">
+                      {isUpgrade
+                        ? currentTier === "STANDARD" && pendingPlanTarget === "SUPER"
+                          ? t("planConfirmUpgradeDiff", {
+                              diff: immediateCharge,
+                              fullPrice: nextCost
+                            })
+                          : t("planConfirmUpgradeFull", {
+                              coins: immediateCharge
+                            })
+                        : pendingPlanTarget === "FREE"
+                          ? t("planConfirmDowngradeFree", {
+                              date: formattedNextBill ?? "—",
+                              maxMembers: nextLimit
+                            })
+                          : t("planConfirmDowngradePaid", {
+                              date: formattedNextBill ?? "—",
+                              maxMembers: nextLimit,
+                              coins: nextCost
+                            })}
+                    </p>
+                    <div className="flex flex-wrap justify-end gap-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={isChangingPlan}
+                        onClick={() => setPendingPlanTarget(null)}
+                      >
+                        {t("cancelAction")}
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        disabled={isChangingPlan}
+                        onClick={() => void handleChangeClubPlan(pendingPlanTarget)}
+                        data-testid="club-plan-confirm-btn"
+                      >
+                        {isChangingPlan ? t("planSaving") : t("planConfirmAction")}
+                      </Button>
+                    </div>
+                  </Card>
+                </div>
+              );
+            })() : null}
+          </Card>
+        );
+      })() : null}
     </div>
   );
 };

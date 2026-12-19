@@ -119,7 +119,7 @@ export const ClubImageUpload: React.FC<ClubImageUploadProps> = ({
           </div>
         ) : null}
 
-        <div className="flex flex-1 flex-wrap items-center gap-2">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
           <input
             ref={inputRef}
             type="file"
@@ -134,11 +134,11 @@ export const ClubImageUpload: React.FC<ClubImageUploadProps> = ({
             disabled={disabled || isUploading}
             onClick={() => inputRef.current?.click()}
             className={cn(
-              "flex flex-1 min-w-[200px] items-center justify-between gap-2 rounded-lg border border-input bg-background px-3.5 py-2.5 text-left text-sm transition-colors hover:border-primary/60",
+              "flex min-w-0 max-w-full flex-1 items-center justify-between gap-2 overflow-hidden rounded-lg border border-input bg-background px-3 py-2.5 text-left text-sm transition-colors hover:border-primary/60",
               (disabled || isUploading) && "opacity-60 cursor-not-allowed"
             )}
           >
-            <span className="truncate text-muted-foreground">
+            <span className="min-w-0 flex-1 truncate text-muted-foreground">
               {isUploading
                 ? t("uploadingFile")
                 : selectedFileName ?? (value ? value : t("noFileSelected"))}

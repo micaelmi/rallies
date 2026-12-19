@@ -14,7 +14,7 @@ import type {
   TournamentStatus
 } from "@/components/leagues/league-types";
 
-export const STANDALONE_TOURNAMENT_CREATE_COIN_COST = 100;
+export const STANDALONE_TOURNAMENT_CREATE_COIN_COST = 150;
 export const STANDALONE_TOURNAMENT_INCLUDED_CATEGORIES = 3;
 export const STANDALONE_TOURNAMENT_EXTRA_CATEGORY_COIN_COST = 25;
 export const STANDALONE_TOURNAMENT_CATEGORY_WINDOW_DAYS = 7;

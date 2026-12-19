@@ -231,7 +231,8 @@ export function TournamentMatchScoreModal<T extends BracketEngineView = Tourname
           playerANames,
           playerBNames,
           bestOf: match.bestOfSets,
-          isPrivate: false
+          isPrivate: false,
+          tournamentMatchId: match.id
         })
       });
 

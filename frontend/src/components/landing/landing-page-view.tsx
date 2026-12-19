@@ -171,7 +171,7 @@ export async function LandingPageView({ locale, events, clubs }: LandingPageView
             {visibleEvents.map((event) => (
               <Link
                 key={event.id}
-                href={`/events/${event.id}`}
+                href={`/sign-up?redirect_url=/${locale}/events/${event.id}`}
                 className="block h-full rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <Card
@@ -245,7 +245,7 @@ export async function LandingPageView({ locale, events, clubs }: LandingPageView
             {visibleClubs.map((club) => (
               <Link
                 key={club.id}
-                href={`/clubs/${encodeURIComponent(club.slug)}`}
+                href={`/sign-up?redirect_url=/${locale}/clubs/${encodeURIComponent(club.slug)}`}
                 className="block h-full rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <Card

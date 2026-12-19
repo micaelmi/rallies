@@ -1,9 +1,25 @@
-import { clerkMiddleware } from "@clerk/nextjs/server";
+import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
 import createIntlMiddleware from "next-intl/middleware";
-import type { NextFetchEvent, NextRequest } from "next/server";
+import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server";
 import { routing } from "./i18n/routing";
 
 const intlMiddleware = createIntlMiddleware(routing);
+
+const isPublicRoute = createRouteMatcher([
+  "/",
+  "/(en|pt-BR)",
+  "/sign-in(.*)",
+  "/sign-up(.*)",
+  "/terms",
+  "/privacy",
+  "/scoreboard/watch(.*)",
+  "/(en|pt-BR)/sign-in(.*)",
+  "/(en|pt-BR)/sign-up(.*)",
+  "/(en|pt-BR)/terms",
+  "/(en|pt-BR)/privacy",
+  "/(en|pt-BR)/scoreboard/watch(.*)"
+]);
+
 const isStaticPwaPath = (pathname: string): boolean =>
   pathname === "/manifest.json" ||
   pathname === "/manifest.webmanifest" ||
@@ -15,9 +31,23 @@ const isStaticPwaOrApiPath = (pathname: string): boolean =>
   pathname.startsWith("/trpc") ||
   isStaticPwaPath(pathname);
 
-const clerkHandler = clerkMiddleware((_auth, req) => {
+const resolveLocaleFromPath = (pathname: string): "en" | "pt-BR" =>
+  pathname === "/pt-BR" || pathname.startsWith("/pt-BR/") ? "pt-BR" : "en";
+
+const clerkHandler = clerkMiddleware(async (auth, req) => {
   if (isStaticPwaOrApiPath(req.nextUrl.pathname)) {
     return;
+  }
+
+  if (!isPublicRoute(req)) {
+    const { userId } = await auth();
+    if (!userId) {
+      const locale = resolveLocaleFromPath(req.nextUrl.pathname);
+      const redirectTarget = `${req.nextUrl.pathname}${req.nextUrl.search}`;
+      const signUpUrl = new URL(`/${locale}/sign-up`, req.url);
+      signUpUrl.searchParams.set("redirect_url", redirectTarget);
+      return NextResponse.redirect(signUpUrl);
+    }
   }
 
   return intlMiddleware(req);

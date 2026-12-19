@@ -5,6 +5,10 @@ import { History, Lock, Play, Radio, Users } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Link, useRouter } from "@/i18n/navigation";
 import { useOptionalAuthToken } from "@/components/shared/client-auth-token";
+import {
+  dispatchWalletUpdated,
+  WALLET_UPDATED_EVENT
+} from "@/components/wallet/wallet-balance-badge";
 import { TactileButton, tactileButtonClasses } from "@/components/shared/tactile-button";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -37,15 +41,17 @@ export function ScoreboardLobbyClient() {
   const [bestOf, setBestOf] = useState<BestOfSets>(5);
   const [playerAInput, setPlayerAInput] = useState("");
   const [playerBInput, setPlayerBInput] = useState("");
-  const [isPrivate, setIsPrivate] = useState(false);
+  const [isPrivate, setIsPrivate] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [insufficientCoins, setInsufficientCoins] = useState(false);
 
   const [watchSessionId, setWatchSessionId] = useState("");
 
   async function handleCreateMatch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setErrorMessage(null);
+    setInsufficientCoins(false);
     setIsSubmitting(true);
 
     try {
@@ -74,13 +80,38 @@ export function ScoreboardLobbyClient() {
           playerBIds,
           playerANames,
           playerBNames,
-          isPrivate
+          isPrivate,
+          ...(!isPrivate ? { idempotencyKey: crypto.randomUUID() } : {})
         })
       });
 
       if (!response.ok) {
-        setErrorMessage(t("unknownError"));
+        if (response.status === 409) {
+          setInsufficientCoins(true);
+          setErrorMessage(t("insufficientCoinsBroadcast"));
+        } else {
+          setErrorMessage(t("unknownError"));
+        }
         return;
+      }
+
+      if (!isPrivate) {
+        const balanceRes = await fetch(`${getApiBaseUrl()}/wallet/balance`, {
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+          cache: "no-store"
+        }).catch(() => null);
+        if (balanceRes?.ok) {
+          const data = (await balanceRes.json().catch(() => null)) as {
+            balance?: number;
+          } | null;
+          if (typeof data?.balance === "number") {
+            dispatchWalletUpdated(data.balance);
+          } else {
+            window.dispatchEvent(new Event(WALLET_UPDATED_EVENT));
+          }
+        } else {
+          window.dispatchEvent(new Event(WALLET_UPDATED_EVENT));
+        }
       }
 
       const room = (await response.json()) as EphemeralRoomView;
@@ -193,8 +224,13 @@ export function ScoreboardLobbyClient() {
                 <input
                   type="checkbox"
                   checked={isPrivate}
-                  onChange={(event) => setIsPrivate(event.target.checked)}
+                  onChange={(event) => {
+                    setIsPrivate(event.target.checked);
+                    setInsufficientCoins(false);
+                    setErrorMessage(null);
+                  }}
                   className="mt-1 h-4 w-4 accent-primary"
+                  data-testid="private-session-checkbox"
                 />
                 <div className="space-y-0.5">
                   <div className="flex items-center gap-1.5 text-sm font-medium text-foreground">
@@ -205,10 +241,28 @@ export function ScoreboardLobbyClient() {
                 </div>
               </label>
 
+              {!isPrivate ? (
+                <div
+                  className="flex items-start gap-2.5 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-200"
+                  data-testid="public-broadcast-cost-notice"
+                >
+                  <Radio className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
+                  <p>{t("publicBroadcastCreateNotice")}</p>
+                </div>
+              ) : null}
+
               {errorMessage ? (
-                <p className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-                  {errorMessage}
-                </p>
+                <div className="space-y-2 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+                  <p>{errorMessage}</p>
+                  {insufficientCoins ? (
+                    <Link
+                      href="/wallet"
+                      className="inline-flex items-center font-semibold underline hover:opacity-90"
+                    >
+                      {t("goToWallet")}
+                    </Link>
+                  ) : null}
+                </div>
               ) : null}
 
               <TactileButton

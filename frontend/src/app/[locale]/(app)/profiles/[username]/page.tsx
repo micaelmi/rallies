@@ -228,7 +228,7 @@ export default async function PublicProfilePage({ params }: ProfilePageProps) {
 
   if (result.kind === "club_mates_only") {
     return (
-      <div className="mx-auto max-w-2xl py-12 text-center">
+      <div className="mx-auto max-w-2xl px-4 py-12 text-center sm:px-6">
         <Card className="p-8 sm:p-12" data-testid="profile-club-mates-only-card">
           <div className="mx-auto mb-6 flex h-16 w-16 items-center justify-center rounded-full bg-amber-500/15 text-amber-500">
             <Lock className="h-8 w-8" />
@@ -254,7 +254,7 @@ export default async function PublicProfilePage({ params }: ProfilePageProps) {
 
   if (result.kind === "not_found") {
     return (
-      <div className="mx-auto max-w-2xl py-12 text-center">
+      <div className="mx-auto max-w-2xl px-4 py-12 text-center sm:px-6">
         <Card className="flex flex-col items-center p-8 sm:p-12">
           <MascotLottie variant="emptyTable" alt={t("notFoundTitle")} className="mb-4 h-24 w-24" />
           <h1 className="font-bold text-foreground text-2xl tracking-tight">
@@ -337,17 +337,17 @@ export default async function PublicProfilePage({ params }: ProfilePageProps) {
   };
 
   return (
-    <div className="mx-auto max-w-4xl py-8 space-y-8">
+    <div className="mx-auto max-w-4xl space-y-8 px-4 py-8 sm:px-6">
       {/* Navigation & Action Header */}
       <div className="flex items-center justify-between gap-3">
-        <Link href={`/${locale}/profiles`}>
+        <Link href={isOwnProfile ? `/${locale}/profiles/me` : `/${locale}/profiles`}>
           <Button
             variant="ghost"
             size="sm"
             className="gap-2 text-muted-foreground hover:text-foreground"
           >
             <ArrowLeft className="h-4 w-4" />
-            {t("backToDirectory")}
+            {isOwnProfile ? t("backToMyProfile") : t("backToDirectory")}
           </Button>
         </Link>
         <ProfileShareButton

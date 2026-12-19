@@ -1464,7 +1464,7 @@ export function OrganizerSetupPanel({
           </div>
         </CollapsibleOrganizerCard>
 
-        {/* Stages Creation (100 coins) & Management List */}
+        {/* Stages Creation (150 coins) & Management List */}
         <CollapsibleOrganizerCard
           testId="organizer-card-stages"
           title={t("stagesTitle")}

@@ -14,6 +14,7 @@ export type ClubSummaryView = {
   city: string | null;
   address: string;
   tier: ClubTier;
+  pendingTier?: ClubTier | null;
   maxMembers: number | null;
   monthlyCoinCost: number;
   ownerId: string;

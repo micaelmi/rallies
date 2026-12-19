@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   Check,
   Coins,
@@ -36,7 +36,7 @@ import {
 } from "./club-types";
 
 type CreateClubWizardProps = {
-  onSuccess: () => Promise<void> | void;
+  onSuccess: (createdSlug?: string) => Promise<void> | void;
   onCancel: () => void;
 };
 
@@ -50,6 +50,12 @@ export const CreateClubWizard: React.FC<CreateClubWizardProps> = ({
   const getToken = useOptionalAuthToken();
 
   const [step, setStep] = useState<1 | 2 | 3>(1);
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  }, [step]);
 
   // Step 1: Club Info
   const [logoUrl, setLogoUrl] = useState("");
@@ -180,6 +186,10 @@ export const CreateClubWizard: React.FC<CreateClubWizardProps> = ({
         return;
       }
 
+      const created = (await response.json().catch(() => null)) as {
+        slug?: string;
+      } | null;
+
       const balanceRes = await fetch(`${getApiBaseUrl()}/wallet/balance`, {
         headers: {
           ...(token ? { Authorization: `Bearer ${token}` } : {})
@@ -191,7 +201,7 @@ export const CreateClubWizard: React.FC<CreateClubWizardProps> = ({
         dispatchWalletUpdated(balanceData.balance);
       }
 
-      await onSuccess();
+      await onSuccess(created?.slug);
     } catch {
       setErrorMessage(t("createError"));
     } finally {
@@ -200,7 +210,7 @@ export const CreateClubWizard: React.FC<CreateClubWizardProps> = ({
   };
 
   return (
-    <Card className="mx-auto max-w-2xl border-border bg-card p-6 sm:p-8 shadow-xl">
+    <Card className="mx-auto max-w-2xl overflow-hidden border-border bg-card p-5 shadow-xl sm:p-8">
       <div className="text-center">
         <h2 className="font-bold text-foreground text-2xl sm:text-3xl tracking-tight">
           {t("wizardTitle")}

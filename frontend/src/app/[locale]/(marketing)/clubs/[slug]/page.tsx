@@ -16,7 +16,7 @@ type ClubDetailPageProps = {
   }>;
 };
 
-const VALID_TABS = new Set(["overview", "announcements", "location", "members"]);
+const VALID_TABS = new Set(["overview", "announcements", "location", "members", "plan"]);
 
 export default async function ClubDetailPage({
   params,
@@ -25,7 +25,7 @@ export default async function ClubDetailPage({
   const [{ locale, slug }, query] = await Promise.all([params, searchParams]);
   const initialTab =
     query.tab && VALID_TABS.has(query.tab)
-      ? (query.tab as "overview" | "announcements" | "location" | "members")
+      ? (query.tab as "overview" | "announcements" | "location" | "members" | "plan")
       : "overview";
   const initialAnnouncementId = query.announcementId?.trim() || null;
 

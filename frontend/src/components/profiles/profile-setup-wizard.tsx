@@ -110,6 +110,13 @@ const ProfileSetupWizardInner: React.FC<
   const [isSuccess, setIsSuccess] = useState(false);
   const [coinsAwarded, setCoinsAwarded] = useState(0);
 
+  // Scroll back to top whenever the wizard step changes
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  }, [step]);
+
   // Prefill Display Name from Clerk/Google profile until the user edits it
   useEffect(() => {
     if (!hasEditedDisplayNameRef.current && initialDisplayName) {
@@ -198,7 +205,11 @@ const ProfileSetupWizardInner: React.FC<
 
     const payload = {
       username: username.trim(),
-      ...(displayName.trim() ? { fullName: displayName.trim() } : {}),
+      ...(displayName.trim()
+        ? { fullName: displayName.trim() }
+        : hasEditedDisplayNameRef.current
+          ? { fullName: null }
+          : {}),
       city: city.trim() || undefined,
       state: stateRegion.trim() || undefined,
       country: country.trim() || "Brazil",

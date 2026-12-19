@@ -1,5 +1,5 @@
-export const LEAGUE_MONTHLY_COIN_COST = 200;
-export const TOURNAMENT_CREATE_COIN_COST = 100;
+export const LEAGUE_MONTHLY_COIN_COST = 300;
+export const TOURNAMENT_CREATE_COIN_COST = 150;
 
 export type LeagueVisibility = "PUBLIC" | "PRIVATE";
 export type LeagueBillingStatus = "ACTIVE" | "EXPIRED";

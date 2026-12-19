@@ -40,8 +40,8 @@ export type EventsMarketplaceData = {
   finished: EventRecordView[];
 };
 
-export const EVENT_PUBLISH_COST = 100;
-export const EVENT_BOOST_COST = 200;
+export const EVENT_PUBLISH_COST = 80;
+export const EVENT_BOOST_COST = 150;
 export const EVENT_DESCRIPTION_MAX_LENGTH = 2000;
 
 export function getEventTagLabel(tag: EventTagItem, locale: string): string {

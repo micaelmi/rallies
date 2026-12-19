@@ -4,12 +4,12 @@ import React, { useCallback, useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import {
   Plus,
-  Search,
-  X
+  Search
 } from "lucide-react";
+import { Link } from "@/i18n/navigation";
 import { useOptionalAuthToken } from "@/components/shared/client-auth-token";
 import { MascotLottie } from "@/components/shared/mascot-lottie";
-import { TactileButton } from "@/components/shared/tactile-button";
+import { TactileButton, tactileButtonClasses } from "@/components/shared/tactile-button";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -21,7 +21,6 @@ import type {
   MyClubMembershipSummaryView,
   MyClubMembershipsResponseView
 } from "./club-types";
-import { CreateClubWizard } from "./create-club-wizard";
 
 export type { ClubSummaryView };
 
@@ -47,8 +46,6 @@ export const ClubsDirectoryClient: React.FC<ClubsDirectoryClientProps> = ({
     location: string;
   }>({ name: "", location: "" });
   const [isSearching, setIsSearching] = useState(false);
-
-  const [showCreateForm, setShowCreateForm] = useState(false);
 
   const refreshMyClubs = useCallback(async () => {
     try {
@@ -172,21 +169,14 @@ export const ClubsDirectoryClient: React.FC<ClubsDirectoryClientProps> = ({
                   {t("description")}
                 </p>
               </div>
-              <TactileButton
-                onClick={() => setShowCreateForm((prev) => !prev)}
-                tone={showCreateForm ? "slate" : "blue"}
-                className="gap-2"
+              <Link
+                href="/clubs/create"
+                className={tactileButtonClasses("blue", "default", "gap-2")}
                 data-testid="clubs-create-toggle-btn"
               >
-                {showCreateForm ? (
-                  <X className="h-4 w-4" />
-                ) : (
-                  <Plus className="h-4 w-4" />
-                )}
-                <span>
-                  {showCreateForm ? t("closeCreate") : t("createToggle")}
-                </span>
-              </TactileButton>
+                <Plus className="h-4 w-4" />
+                <span>{t("createToggle")}</span>
+              </Link>
             </div>
 
             <form
@@ -233,19 +223,6 @@ export const ClubsDirectoryClient: React.FC<ClubsDirectoryClientProps> = ({
             )}
           </div>
         </Card>
-
-        {showCreateForm ? (
-          <CreateClubWizard
-            onCancel={() => setShowCreateForm(false)}
-            onSuccess={async () => {
-              setShowCreateForm(false);
-              await Promise.all([
-                refreshMyClubs(),
-                runSearch(activeFilters.name, activeFilters.location)
-              ]);
-            }}
-          />
-        ) : null}
 
         {discoverClubs.length === 0 ? (
           <Card className="flex flex-col items-center border-dashed p-8 text-center">

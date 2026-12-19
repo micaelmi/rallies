@@ -37,6 +37,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { getApiBaseUrl } from "@/lib/api/config";
+import { cn } from "@/lib/utils";
 
 const PREFERRED_LOCATION_STORAGE_KEY = "rallies:preferred-location";
 
@@ -251,7 +252,10 @@ export function AppDashboardClient({
       {/* My Clubs (Emerald Top Accent) + Latest Announcements (Crimson Top Accent) */}
       <section className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <Card
-          className="relative flex flex-col overflow-hidden rounded-2xl border-border bg-card p-5 pt-6 lg:col-span-5"
+          className={cn(
+            "relative flex flex-col overflow-hidden rounded-2xl border-border bg-card p-5 pt-6",
+            myClubs.length > 0 ? "lg:col-span-5" : "lg:col-span-12"
+          )}
           data-testid="app-my-clubs-section"
         >
           <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-emerald-400 via-emerald-500 to-teal-400" />
@@ -371,6 +375,7 @@ export function AppDashboardClient({
           )}
         </Card>
 
+        {myClubs.length > 0 ? (
         <Card
           className="relative flex flex-col overflow-hidden rounded-2xl border-border bg-card p-5 pt-6 lg:col-span-7"
           data-testid="app-club-announcements-section"
@@ -441,6 +446,7 @@ export function AppDashboardClient({
             </div>
           )}
         </Card>
+        ) : null}
       </section>
 
       {/* Preferred Area / Location Filter (Browser-persisted) */}

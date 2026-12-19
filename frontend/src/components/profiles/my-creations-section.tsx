@@ -137,7 +137,6 @@ export function MyCreationsSection() {
   const [clubComplement, setClubComplement] = useState("");
   const [clubMapsUrl, setClubMapsUrl] = useState("");
   const [clubDescription, setClubDescription] = useState("");
-  const [clubTier, setClubTier] = useState<ClubTier>("FREE");
   const [clubStatus, setClubStatus] = useState<"ACTIVE" | "INACTIVE" | "ARCHIVED">("ACTIVE");
 
   // Event editor fields
@@ -217,7 +216,6 @@ export function MyCreationsSection() {
     setClubComplement(club.addressComplement ?? "");
     setClubMapsUrl(club.mapsUrl ?? "");
     setClubDescription(club.description);
-    setClubTier(club.tier ?? "FREE");
     setClubStatus(club.status);
     setBannerMessage(null);
   }
@@ -291,7 +289,6 @@ export function MyCreationsSection() {
               : null,
             mapsUrl: clubMapsUrl.trim() ? clubMapsUrl.trim() : null,
             description: clubDescription.trim(),
-            tier: clubTier,
             status: clubStatus,
             idempotencyKey: crypto.randomUUID()
           })
@@ -432,24 +429,43 @@ export function MyCreationsSection() {
     { dateStyle: "medium" }
   );
 
+  const getClubStatusLabel = (status: OwnedClubItem["status"]) => {
+    if (status === "ACTIVE") return tClubs("statusActive");
+    if (status === "ARCHIVED") return tClubs("archivedBadge");
+    return tClubs("inactiveBadge");
+  };
+
+  const getEventStatusLabel = (status: OwnedEventItem["status"]) => {
+    if (status === "PUBLISHED") return t("eventStatusPublished");
+    if (status === "CANCELLED") return t("eventStatusCancelled");
+    if (status === "ARCHIVED") return t("eventStatusArchived");
+    return t("eventStatusDraft");
+  };
+
   return (
     <Card data-testid="profile-my-creations-section">
       <CardHeader>
-        <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <CardTitle>{t("creationsTitle")}</CardTitle>
             <CardDescription>{t("creationsDescription")}</CardDescription>
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto">
             <Link
-              href="/clubs"
-              className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
+              href="/clubs/create"
+              className={cn(
+                buttonVariants({ variant: "outline", size: "sm" }),
+                "w-full justify-center sm:w-auto"
+              )}
             >
               {t("createClubCta")}
             </Link>
             <Link
               href="/events/create"
-              className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
+              className={cn(
+                buttonVariants({ variant: "outline", size: "sm" }),
+                "w-full justify-center sm:w-auto"
+              )}
             >
               {t("createEventCta")}
             </Link>
@@ -457,8 +473,8 @@ export function MyCreationsSection() {
         </div>
 
         {/* Tabs & Active/Inactive filter */}
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-4">
-          <div className="flex gap-2">
+        <div className="flex flex-col gap-2.5 pt-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto">
             <Button
               type="button"
               size="sm"
@@ -467,11 +483,11 @@ export function MyCreationsSection() {
                 setActiveTab("clubs");
                 setEditingEvent(null);
               }}
-              className="gap-1.5"
+              className="w-full justify-center gap-1.5 sm:w-auto"
               data-testid="creations-tab-clubs"
             >
-              <Users className="h-4 w-4" />
-              <span>
+              <Users className="h-4 w-4 shrink-0" />
+              <span className="truncate">
                 {t("clubsTab")} ({clubs.length})
               </span>
             </Button>
@@ -483,17 +499,17 @@ export function MyCreationsSection() {
                 setActiveTab("events");
                 setEditingClub(null);
               }}
-              className="gap-1.5"
+              className="w-full justify-center gap-1.5 sm:w-auto"
               data-testid="creations-tab-events"
             >
-              <Calendar className="h-4 w-4" />
-              <span>
+              <Calendar className="h-4 w-4 shrink-0" />
+              <span className="truncate">
                 {t("eventsTab")} ({events.length})
               </span>
             </Button>
           </div>
 
-          <div className="flex gap-1.5">
+          <div className="grid w-full grid-cols-3 gap-1.5 sm:flex sm:w-auto">
             {(["all", "active", "inactive"] as StatusFilter[]).map((filter) => (
               <Button
                 key={filter}
@@ -501,6 +517,7 @@ export function MyCreationsSection() {
                 size="sm"
                 variant={statusFilter === filter ? "secondary" : "ghost"}
                 onClick={() => setStatusFilter(filter)}
+                className="w-full justify-center sm:w-auto"
                 data-testid={`creations-filter-${filter}`}
               >
                 {filter === "all"
@@ -541,11 +558,11 @@ export function MyCreationsSection() {
             {editingClub ? (
               <form
                 onSubmit={handleSaveClub}
-                className="space-y-4 rounded-xl border border-primary/30 bg-muted p-4"
+                className="space-y-4 overflow-hidden rounded-xl border border-primary/30 bg-muted p-4"
                 data-testid="creations-club-edit-form"
               >
-                <div className="flex items-center justify-between">
-                  <p className="font-semibold text-foreground text-sm">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="min-w-0 truncate font-semibold text-foreground text-sm">
                     {t("editItem")}: {editingClub.name}
                   </p>
                   <Button
@@ -558,8 +575,40 @@ export function MyCreationsSection() {
                   </Button>
                 </div>
 
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <label className="space-y-1">
+                {editingClub.status !== "ACTIVE" ? (
+                  <div
+                    className="space-y-2 rounded-lg border border-amber-500/50 bg-amber-500/10 p-3"
+                    data-testid="creations-club-reactivate-callout"
+                  >
+                    <p className="text-xs font-medium text-amber-200">
+                      {tClubs("reactivateCalloutHint")}
+                    </p>
+                    <label className="block min-w-0 space-y-1">
+                      <span className="font-semibold text-xs text-foreground">
+                        {t("clubStatusLabel")}
+                      </span>
+                      <select
+                        value={clubStatus}
+                        onChange={(e) =>
+                          setClubStatus(
+                            e.target.value as "ACTIVE" | "INACTIVE" | "ARCHIVED"
+                          )
+                        }
+                        className="flex h-10 w-full rounded-lg border border-amber-500/50 bg-background px-3 py-2 text-sm"
+                        data-testid="creations-club-status-select"
+                      >
+                        <option value="ACTIVE">{tClubs("statusActive")}</option>
+                        <option value="INACTIVE">{tClubs("inactiveBadge")}</option>
+                        {editingClub.status === "ARCHIVED" ? (
+                          <option value="ARCHIVED">{tClubs("archivedBadge")}</option>
+                        ) : null}
+                      </select>
+                    </label>
+                  </div>
+                ) : null}
+
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <label className="min-w-0 space-y-1">
                     <span className="font-medium text-xs">{tClubs("nameLabel")}</span>
                     <Input
                       required
@@ -568,7 +617,7 @@ export function MyCreationsSection() {
                       onChange={(e) => setClubName(e.target.value)}
                     />
                   </label>
-                  <label className="space-y-1">
+                  <label className="min-w-0 space-y-1">
                     <span className="font-medium text-xs">{tClubs("emailLabel")}</span>
                     <Input
                       required
@@ -577,14 +626,14 @@ export function MyCreationsSection() {
                       onChange={(e) => setClubEmail(e.target.value)}
                     />
                   </label>
-                  <label className="space-y-1">
+                  <label className="min-w-0 space-y-1">
                     <span className="font-medium text-xs">{tClubs("phoneLabel")}</span>
                     <Input
                       value={clubPhone}
                       onChange={(e) => setClubPhone(e.target.value)}
                     />
                   </label>
-                  <label className="space-y-1">
+                  <label className="min-w-0 space-y-1">
                     <span className="font-medium text-xs">{tClubs("instagramLabel")}</span>
                     <div className="relative">
                       <span className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5 text-sm font-medium text-muted-foreground">
@@ -606,42 +655,32 @@ export function MyCreationsSection() {
                       />
                     </div>
                   </label>
-                  <label className="space-y-1">
+                  <label className="min-w-0 space-y-1">
                     <span className="font-medium text-xs">{tClubs("otherContactsLabel")}</span>
                     <Input
                       value={clubOtherContacts}
                       onChange={(e) => setClubOtherContacts(e.target.value)}
                     />
                   </label>
-                  <label className="space-y-1">
-                    <span className="font-medium text-xs">{tClubs("tierLabel")}</span>
-                    <select
-                      value={clubTier}
-                      onChange={(e) => setClubTier(e.target.value as ClubTier)}
-                      className="flex h-10 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm"
-                    >
-                      <option value="FREE">{tClubs("tierFreeSubtitle")}</option>
-                      <option value="STANDARD">{tClubs("tierStandardSubtitle")}</option>
-                      <option value="SUPER">{tClubs("tierSuperSubtitle")}</option>
-                    </select>
-                  </label>
-                  <label className="space-y-1">
-                    <span className="font-medium text-xs">{t("clubStatusLabel")}</span>
-                    <select
-                      value={clubStatus}
-                      onChange={(e) =>
-                        setClubStatus(
-                          e.target.value as "ACTIVE" | "INACTIVE" | "ARCHIVED"
-                        )
-                      }
-                      className="flex h-10 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm"
-                    >
-                      <option value="ACTIVE">ACTIVE</option>
-                      <option value="INACTIVE">INACTIVE</option>
-                      <option value="ARCHIVED">ARCHIVED</option>
-                    </select>
-                  </label>
-                  <label className="space-y-1">
+                  {editingClub.status === "ACTIVE" ? (
+                    <label className="min-w-0 space-y-1">
+                      <span className="font-medium text-xs">{t("clubStatusLabel")}</span>
+                      <select
+                        value={clubStatus}
+                        onChange={(e) =>
+                          setClubStatus(
+                            e.target.value as "ACTIVE" | "INACTIVE" | "ARCHIVED"
+                          )
+                        }
+                        className="flex h-10 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm"
+                        data-testid="creations-club-status-select"
+                      >
+                        <option value="ACTIVE">{tClubs("statusActive")}</option>
+                        <option value="INACTIVE">{tClubs("inactiveBadge")}</option>
+                      </select>
+                    </label>
+                  ) : null}
+                  <label className="min-w-0 space-y-1">
                     <span className="font-medium text-xs">{tClubs("countryLabel")}</span>
                     <Input
                       required
@@ -650,7 +689,7 @@ export function MyCreationsSection() {
                     />
                   </label>
                   {isBrazilCountry(clubCountry) ? (
-                    <label className="space-y-1">
+                    <label className="min-w-0 space-y-1">
                       <span className="font-medium text-xs">{tClubs("cepLabel")}</span>
                       <Input
                         value={clubCep}
@@ -659,21 +698,21 @@ export function MyCreationsSection() {
                       />
                     </label>
                   ) : null}
-                  <label className="space-y-1">
+                  <label className="min-w-0 space-y-1">
                     <span className="font-medium text-xs">{tClubs("stateLabel")}</span>
                     <Input
                       value={clubState}
                       onChange={(e) => setClubState(e.target.value)}
                     />
                   </label>
-                  <label className="space-y-1">
+                  <label className="min-w-0 space-y-1">
                     <span className="font-medium text-xs">{tClubs("cityLabel")}</span>
                     <Input
                       value={clubCity}
                       onChange={(e) => setClubCity(e.target.value)}
                     />
                   </label>
-                  <label className="space-y-1">
+                  <label className="min-w-0 space-y-1">
                     <span className="font-medium text-xs">{tClubs("addressLabel")}</span>
                     <Input
                       required
@@ -681,14 +720,14 @@ export function MyCreationsSection() {
                       onChange={(e) => setClubAddress(e.target.value)}
                     />
                   </label>
-                  <label className="space-y-1">
+                  <label className="min-w-0 space-y-1">
                     <span className="font-medium text-xs">{tClubs("complementLabel")}</span>
                     <Input
                       value={clubComplement}
                       onChange={(e) => setClubComplement(e.target.value)}
                     />
                   </label>
-                  <label className="space-y-1">
+                  <label className="min-w-0 space-y-1">
                     <span className="font-medium text-xs">{tClubs("mapsUrlLabel")}</span>
                     <Input
                       type="url"
@@ -696,6 +735,21 @@ export function MyCreationsSection() {
                       onChange={(e) => setClubMapsUrl(e.target.value)}
                     />
                   </label>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card px-3 py-2 text-xs text-muted-foreground">
+                  <span>
+                    {tClubs("currentPlanLabel")}:{" "}
+                    <strong className="text-foreground">
+                      {tClubs(`tierBadge${editingClub.tier ?? "FREE"}`)}
+                    </strong>
+                  </span>
+                  <Link
+                    href={`/clubs/${encodeURIComponent(editingClub.slug)}?tab=plan`}
+                    className="font-semibold text-primary underline underline-offset-2"
+                  >
+                    {tClubs("managePlanCta")}
+                  </Link>
                 </div>
 
                 <label className="block space-y-1">
@@ -783,7 +837,7 @@ export function MyCreationsSection() {
                             club.status === "ACTIVE" ? "success" : "secondary"
                           }
                         >
-                          {club.status}
+                          {getClubStatusLabel(club.status)}
                         </Badge>
                       </div>
                       <p className="mt-1 flex items-center gap-1.5 text-muted-foreground text-xs">
@@ -988,7 +1042,7 @@ export function MyCreationsSection() {
                               : "secondary"
                           }
                         >
-                          {event.status}
+                          {getEventStatusLabel(event.status)}
                         </Badge>
                       </div>
                       <p className="mt-1 text-muted-foreground text-xs">

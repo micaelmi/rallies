@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { auth, currentUser } from "@clerk/nextjs/server";
+import { auth } from "@clerk/nextjs/server";
 import { redirect } from "next/navigation";
 import {
   AppDashboardClient,
@@ -22,6 +22,7 @@ type AppHomePageProps = {
 
 type OwnProfileSummary = {
   username: string;
+  fullName?: string | null;
   country: string;
   city: string | null;
   state: string | null;
@@ -50,10 +51,7 @@ async function AuthenticatedAppHome({ locale }: { locale: string }) {
 
   if (process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY) {
     const { getToken } = await auth.protect();
-    const [token, clerkUser] = await Promise.all([
-      getToken(),
-      currentUser().catch(() => null)
-    ]);
+    const token = await getToken();
     ssrToken = token;
 
     let profile: OwnProfileSummary | null = null;
@@ -81,7 +79,7 @@ async function AuthenticatedAppHome({ locale }: { locale: string }) {
     }
 
     username = profile.username;
-    firstName = clerkUser?.firstName?.trim() || profile.username;
+    firstName = profile.fullName?.trim() || profile.username;
     defaultLocation = [profile.city, profile.state, profile.country]
       .filter(Boolean)
       .join(", ");

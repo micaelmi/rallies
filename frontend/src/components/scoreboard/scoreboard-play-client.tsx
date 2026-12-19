@@ -940,7 +940,7 @@ export function ScoreboardPlayClient({ sessionId }: Props) {
               <div className="flex items-center justify-between rounded-xl border border-amber-500/40 bg-muted px-3 py-2 text-sm">
                 <span>{t("spectatorsPublicBadge")}</span>
                 <span className="font-display text-base font-bold text-amber-400">
-                  {BROADCAST_UPGRADE_COST} credits
+                  {t("coinsCostBadge", { count: BROADCAST_UPGRADE_COST })}
                 </span>
               </div>
               <div className="flex flex-wrap justify-end gap-2">
