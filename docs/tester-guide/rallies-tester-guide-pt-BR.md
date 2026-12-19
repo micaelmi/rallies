@@ -14,7 +14,7 @@ Muito obrigado por ajudar a testar a primeira versão do **Rallies** — uma pla
 Antes de começar, lembre-se de três regras de ouro:
 
 1. **Quem está sendo testado é o app, não você.** Não existe clique errado. Se um botão estiver difícil de achar, uma palavra parecer confusa ou uma tela parecer lenta ou estranha, **isso é uma falha nossa que queremos corrigir**, nunca culpa sua.
-2. **Teste como na vida real.** Use nomes reais de atletas, horários reais de treino ou seu próprio celular na beira da mesa sempre que puder.
+2. **Teste como na vida real.** Use nomes reais de atletas, horários reais de treino e imagine um árbitro (ou quem estiver marcando) operando o placar durante a partida.
 3. **Seja sincero(a) nos detalhes.** *"Achei legal"* ajuda pouco; já *"Eu esperava acontecer X quando toquei em Y, e fiquei perdido na etapa 2"* é ouro puro para melhorarmos o app.
 
 ### Escolha Sua Trilha de Testes
@@ -30,8 +30,8 @@ Você não precisa testar tudo de uma vez. Escolha a trilha que cabe no seu temp
 
 ## Mapa Rápido de Navegação
 
-- **No Computador:** Use a **barra lateral esquerda** retrátil (`App`, `Clubes`, `Eventos`, `Placar`, `Meu Perfil`, além de `Ligas`, `Torneios`, `Perfis`, `Histórico`, `Carteira`, `Suporte`) e os seletores de **Idioma (`EN` / `PT-BR`)** e **Tema Claro/Escuro** no rodapé da barra. No topo direito ficam o **Sino de Notificações**, seu **Saldo de Moedas** e sua **Foto de Conta**.
-- **No Celular:** Use a **barra inferior** (`App`, `Clubes`, `Eventos`, `Placar`, `Meu Perfil`) para o dia a dia e toque no **botão `☰`** (topo direito) para abrir `Ligas`, `Torneios`, `Perfis`, `Histórico`, `Carteira`, `Suporte`, Idioma e Tema.
+- **No Computador:** Use a **barra lateral esquerda** retrátil (`App`, `Clubes`, `Eventos`, `Placar`, `Meu Perfil`, além de `Ligas`, `Torneios`, `Perfis`, `Histórico`, `Carteira`, `Suporte`) e o seletor de **Idioma (`EN` / `PT-BR`)** no rodapé da barra. No topo direito ficam o **Sino de Notificações**, seu **Saldo de Moedas** e sua **Foto de Conta**.
+- **No Celular:** Use a **barra inferior** (`App`, `Clubes`, `Eventos`, `Placar`, `Meu Perfil`) para o dia a dia e toque no **botão `☰`** (topo direito) para abrir `Ligas`, `Torneios`, `Perfis`, `Histórico`, `Carteira`, `Suporte` e Idioma.
 
 ---
 
@@ -39,16 +39,16 @@ Você não precisa testar tudo de uma vez. Escolha a trilha que cabe no seu temp
 **Tempo estimado:** ~2 minutos · **Onde ir:** `/` (Página inicial, antes de entrar na conta)
 
 - [ ] Abra a página inicial do Rallies no celular ou computador e observe a primeira tela por 20 segundos.
-- [ ] Alterne entre **Português (`PT-BR`)** e **Inglês (`EN`)** na barra superior e teste a troca de tema **Escuro / Claro**.
+- [ ] Alterne entre **Português (`PT-BR`)** e **Inglês (`EN`)** na barra superior.
 - [ ] Role a página para ver as prévias de **Próximos Eventos** e **Clubes em Destaque**.
-- [ ] Chegue até a seção **PLACAR GRÁTIS** (`Marque pontos e sets direto pelo celular`):
+- [ ] Chegue até a seção **PLACAR GRÁTIS**:
   - [ ] Toque em **Lado A** ou **Lado B** (`Toque para marcar +1`) para marcar pontos e observe o indicador de **Saque** alternar a cada 2 pontos (e a cada 1 ponto no **Vai a 2** / 10–10).
   - [ ] Jogue até 11 pontos (ou 2 de diferença) para ver os avisos de **Set Point**, **Match Point** e **Sets Concluídos**.
   - [ ] Teste **Desfazer -1**, o seletor **Melhor de** sets e **Reiniciar Demo**.
 
 > **Reflita e Anote**
 > - Em uma frase, o que você entendeu que o Rallies faz nos primeiros 10 segundos?
-> - A demonstração do Placar Grátis foi confortável de usar segurando o celular perto da mesa?
+> - A demonstração do Placar Grátis pareceu clara e fácil de operar por um árbitro ou jogador durante uma partida?
 > - Alguma parte da página inicial pareceu confusa ou poluída?
 
 ---
@@ -78,7 +78,7 @@ Você não precisa testar tudo de uma vez. Escolha a trilha que cabe no seu temp
 - [ ] Abra a ficha de outro jogador (se houver algum listado) e teste **Seguir** / **Deixar de seguir**, além de abrir as listas de **Seguidores** e **Seguindo**.
 - [ ] Abra **Meu Perfil** (`/profiles/me`) e clique em **Editar Perfil**:
   - [ ] Adicione um rating oficial em **Ratings** (*CBTM*, *ITTF*, *Ratings Central*, *USATT*, *TTR* ou *Outro*) ou marque **Ainda não tenho rating oficial**.
-  - [ ] Adicione uma conquista em **Melhores Resultados** (ex.: *2x Campeão Liga Nipo SUB 21 B, 2024*) e veja a pré-visualização.
+  - [ ] Adicione uma conquista em **Melhores Resultados** (ex.: *Campeão Paulista Adulto, 2026*) e veja a pré-visualização.
   - [ ] Confira **Visibilidade do Perfil** (*Público para todos* vs. *Apenas colegas de clube*) e as opções **Importar automaticamente resultados de ligas e torneios** e **Exibir meus clubes e equipes no perfil público**.
   - [ ] Salve as alterações, teste **Compartilhar Perfil** e role até **Meus Clubes e Eventos**.
 
@@ -92,19 +92,19 @@ Você não precisa testar tudo de uma vez. Escolha a trilha que cabe no seu temp
 ## Missão 4 — Placar ao Vivo, Transmissão Pública e Histórico
 **Tempo estimado:** ~4 minutos · **Onde ir:** `Placar` (`/scoreboard`) → `Histórico` (`/profiles/history`)
 
-- [ ] Abra **Placar** (`/scoreboard`). Inicie uma partida escolhendo **Simples (1v1)** ou **Duplas (2v2)**, **Melhor de Sets** (ex.: 3 ou 5) e os nomes dos lados. Mantenha **Sessão Privada** ativada inicialmente.
+- [ ] Abra **Placar** (`/scoreboard`). Inicie uma partida escolhendo **Simples (1v1)** ou **Duplas (2v2)**, **Melhor de Sets** (ex.: 3 ou 5) e os nomes dos lados. **Sessão Privada** já vem marcada por padrão (ao desmarcar, a transmissão pública é ativada na hora por **20 moedas**).
 - [ ] Clique em **Iniciar Placar ao Vivo**:
   - [ ] Toque em cada lado para somar pontos (`+1`) e teste **Desfazer -1** (ou deslizar para baixo no celular), **Trocar Lados** e **Trocar Saque**.
   - [ ] Feche um set para ver a janela de confirmação — teste **Negar e Remover Último Ponto** uma vez e depois **Confirmar e Iniciar Próximo Set**.
 - [ ] Teste a **Transmissão Pública** usando 20 das suas 50 Moedas grátis:
-  - [ ] Clique em **Liberar Transmissão (20 créditos)** e confirme **Desbloquear por 20 Créditos**.
-  - [ ] Clique em **Copiar Link de Espectador** e abra esse link em uma **aba anônima** (ou em outro celular).
+  - [ ] Clique em **Liberar Transmissão (20 moedas)** e confirme **Desbloquear por 20 Moedas** (ou inicie uma nova partida com **Sessão Privada** desmarcada).
+  - [ ] Clique em **Copiar Link de Espectador** e abra esse link em uma **aba anônima** (não precisa ter conta para assistir!) ou em outro dispositivo.
   - [ ] Marque alguns pontos na tela principal e confirme que o modo espectador atualiza ao vivo!
 - [ ] Conclua a partida (ou clique em **Encerrar Partida**) e abra **Histórico** (`/profiles/history`) para verificar se o jogo ficou salvo.
 
 > **Reflita e Anote**
-> - Imagine arbitrar um jogo rápido segurando o celular na mesa: os botões têm bom tamanho e a confirmação de set ajuda ou atrapalha?
-> - A diferença entre **Sessão Privada** e **Transmissão Pública (20 créditos)** ficou clara?
+> - Imagine um árbitro (ou alguém marcando a partida) operando o placar em um jogo rápido: os botões têm bom tamanho e a confirmação de set ajuda ou atrapalha?
+> - A diferença entre **Sessão Privada** e **Transmissão Pública (20 moedas)** ficou clara?
 > - Jogadores, técnicos ou familiares usariam esse link de espectador durante um torneio?
 
 ---
@@ -117,23 +117,20 @@ Você não precisa testar tudo de uma vez. Escolha a trilha que cabe no seu temp
 
 Você vai precisar de moedas de teste extras para criar clubes pagos, eventos, torneios e ligas nas Missões 6 a 9. Vamos recarregar sua Carteira com o cartão fictício:
 
-- [ ] Abra **Carteira** (`/wallet`) e confira seu **Saldo Atual** e os 3 pacotes disponíveis:
-  - **100 Moedas** (`Pacote Avulso` — `$5.00`)
-  - **500 Moedas** (`Pacote Avulso` — `$20.00`)
-  - **300 Moedas** (`Passe Mensal` — `$9.99`)
-- [ ] Clique em **Selecionar Pacote** no pacote de **500 Moedas** para abrir o formulário **Finalizar Pagamento**.
-- [ ] Preencha com os dados do cartão de teste do Stripe:
-  - **Número do Cartão:** `4242 4242 4242 4242`
-  - **Validade:** Qualquer data futura (ex.: `12/28`)
-  - **CVC:** Qualquer sequência de 3 dígitos (ex.: `123`)
-  - **Nome / E-mail / CEP:** Qualquer dado fictício válido (ex.: `Jogador Teste`, `01000-000`)
-- [ ] Envie o pagamento e aguarde alguns segundos até aparecer **Confirmando pagamento e atualizando seu saldo...** → **Pagamento confirmado!**. Confira se o saldo no topo subiu `+500`.
-- [ ] *(Teste opcional)* Quer ver como o app trata erros? Tente pagar com o cartão recusado de teste `4000 0000 0000 0002` e veja se a mensagem de recusa é clara.
+- [ ] Abra **Carteira** (`/wallet`) e confira seu **Saldo Atual** e os 4 pacotes disponíveis (escolha **qualquer um** para testar a compra!):
+  - **Saque Inicial** — **100 Moedas** (`Avulso` — `R$ 15,00`)
+  - **Topspin Pack** — **350 Moedas** (`Avulso` — `R$ 42,00`, `-20%`)
+  - **Smash de Ouro** — **800 Moedas** (`Avulso` — `R$ 80,00`, `-33%`)
+  - **Passe Lendário** — **500 Moedas/mês** (`Assinatura` — `R$ 45,00/mês`, `-40%`)
+- [ ] Clique em **Selecionar Pacote** no pacote que quiser testar para abrir o formulário **Finalizar Pagamento**.
+- [ ] Como estamos no **Modo de Teste do Stripe**, observe o **botão do Stripe no canto inferior direito** ao abrir o formulário — por ele você consegue testar/simular diferentes opções e resultados de pagamento (aprovado, recusado, etc.). Se preferir, também pode preencher o cartão de teste `4242 4242 4242 4242` (validade futura como `12/28`, CVC `123`, nome/CEP fictícios).
+- [ ] Envie o pagamento e aguarde alguns segundos até aparecer **Confirmando pagamento e atualizando seu saldo...** → **Pagamento confirmado!**. Confira se o saldo no topo e o **Histórico de Transações** atualizaram corretamente.
+- [ ] *(Teste opcional)* Simule uma recusa pelo botão de teste do Stripe (ou cartão `4000 0000 0000 0002`) e veja se a mensagem de recusa é clara.
 
 > **Reflita e Anote**
 > - O fluxo de pagamento pareceu simples e confiável? Ficou claro para que servem as Moedas Rallies?
 > - Após finalizar, o saldo atualizou rápido sem deixar você na dúvida?
-> - Os pacotes (100 / 300 / 500 moedas) parecem equilibrados para jogadores e organizadores?
+> - Os 4 pacotes e preços em reais parecem equilibrados para jogadores e organizadores?
 
 ---
 
@@ -142,13 +139,13 @@ Você vai precisar de moedas de teste extras para criar clubes pagos, eventos, t
 
 - [ ] Em **Descobrir Clubes de Tênis de Mesa**, teste os filtros por **nome do clube** e **cidade, estado ou país**.
 - [ ] Abra um clube existente (se houver) e navegue pelas 4 abas: **Visão Geral**, **Avisos**, **Localização** e **Membros do Clube**. Experimente clicar em **Solicitar Entrada**.
-- [ ] Volte para `/clubs`, clique em **Criar Clube** e complete o assistente de 3 etapas:
+- [ ] Volte para `/clubs`, clique em **Criar Clube** (abre a página dedicada `/clubs/create`) e complete o assistente de 3 etapas:
   - [ ] **Etapa 1 — Dados do Clube:** Envie um Logo (ou escolha *Criar sem um logo*), defina **Imagem** ou **Cor** de capa, texto, contatos/Instagram/preços e cadastre pelo menos 1 faixa em **Horários de Treino** (Dia, Início, Fim e descrição opcional).
   - [ ] **Etapa 2 — Endereço:** Preencha País, Estado, Cidade, Rua/Número e link do Maps *(Dica: teste preencher um **CEP** brasileiro para ver o preenchimento automático pelo ViaCEP!)*.
   - [ ] **Etapa 3 — Plano:** Compare **Grátis** (`0 moedas` · até 5 membros), **Padrão** (`250 moedas/mês` · até 35 membros) e **Super** (`600 moedas/mês` · até 150 membros + visibilidade extra). Escolha **Grátis** ou **Padrão** (usando suas moedas de teste) e clique em **Finalizar**.
 - [ ] Dentro do seu clube criado:
-  - [ ] Vá em **Avisos** → publique um aviso (*Somente Membros* ou *Público*), teste **Fixar** (máx. 3) e **Notificar membros ativos**.
-  - [ ] Teste **Editar Clube**, confira os controles em **Membros do Clube** (*Aceitar / Recusar*, *Promover a Admin / Rebaixar / Remover*) e observe as opções de **Desativar Clube** / **Arquivar Clube**.
+  - [ ] Vá em **Avisos** → abra o formulário recolhível de avisos, publique um aviso (*Somente Membros* ou *Público*), teste **Fixar** (máx. 3) e **Notificar membros ativos**.
+  - [ ] Teste **Editar Clube**, abra a aba exclusiva do dono **Plano** (upgrades, downgrades agendados e próxima cobrança), confira os controles em **Membros do Clube** (*Aceitar / Recusar*, *Promover a Admin / Rebaixar / Remover*) e observe a opção de **Desativar Clube**.
 
 > **Reflita e Anote**
 > - Se alguém novo procurasse seu clube hoje, a página mostraria tudo o que importa (horários, valores, endereço, contato)?
@@ -165,12 +162,12 @@ Você vai precisar de moedas de teste extras para criar clubes pagos, eventos, t
   - [ ] Envie uma **Imagem de Capa (Banner)** horizontal, preencha Título, Descrição, Tags, Endereço/Local, Datas de Início e Término, Link do Google Maps e Site / Link de Inscrição.
   - [ ] Em **Contato e WhatsApp (Opcional)**, informe um telefone com DDD/DDI e ative **Chamar no WhatsApp** com uma mensagem padrão.
 - [ ] Clique em **Salvar Rascunho e Continuar** (gratuito!).
-- [ ] Revise o custo e clique em **Publicar Evento (100 Moedas)** — e, se quiser, teste **Impulsionar Evento (200 Moedas)** (7 dias de destaque *Impulsionado*).
+- [ ] Revise o custo e clique em **Publicar Evento (80 Moedas)** — e, se quiser, teste **Impulsionar Evento (150 Moedas)** (7 dias de destaque *Impulsionado*).
 - [ ] Abra a página do evento publicado e teste **Abrir no Google Maps** e **Chamar no WhatsApp**.
 
 > **Reflita e Anote**
 > - Como atleta procurando um torneio para jogar, foi fácil filtrar e achar eventos interessantes?
-> - Como organizador, salvar como rascunho antes de gastar **100 Moedas** para publicar passou segurança?
+> - Como organizador, salvar como rascunho antes de gastar **80 Moedas** para publicar passou segurança?
 > - O botão **Chamar no WhatsApp** ajuda no dia a dia das inscrições?
 
 ---
@@ -179,7 +176,7 @@ Você vai precisar de moedas de teste extras para criar clubes pagos, eventos, t
 **Tempo estimado:** ~5 minutos · **Onde ir:** `Torneios` (`/tournaments`)
 
 - [ ] Abra **Torneios** (`/tournaments`), veja os torneios públicos e clique em **Criar Torneio**.
-  - *(Obs.: Criar um torneio independente custa **100 Moedas** e já inclui até **3 categorias**; categorias extras custam **25 Moedas** cada dentro de 7 dias após a data de início.)*
+  - *(Obs.: Criar um torneio independente custa **150 Moedas** e já inclui até **3 categorias**; categorias extras custam **25 Moedas** cada dentro de 7 dias após a data de início.)*
 - [ ] Preencha nome, local, data de início, visibilidade e categoria inicial (`Simples` ou `Duplas`) e crie o torneio.
 - [ ] Dentro do torneio, teste adicionar uma 2ª categoria (inclusa grátis até 3) e siga o assistente **Configuração da Categoria**:
   - [ ] **1. Formato e Regras de Sets:** Escolha *Fase de Grupos + Mata-Mata*, *Eliminatória Simples* ou *Apenas Grupos*, critério de sorteio (*Cabeças de Chave — Serpentina + Proteção de Clube* ou *Sorteio Aleatório*), quantidade de sets por fase e **Disputa de 3º Lugar**. Clique em **Salvar Formato e Regras**.
@@ -202,11 +199,11 @@ Você vai precisar de moedas de teste extras para criar clubes pagos, eventos, t
 **Tempo estimado:** ~5 minutos · **Onde ir:** `Ligas` (`/leagues`)
 
 - [ ] Abra **Ligas** (`/leagues`) e explore uma liga pública (se houver): alterne Temporada, Etapa e Categoria, veja o **Pódio Top 3**, busque por atleta/clube, toque em uma linha para expandir os pontos por etapa e leia os **Critérios de Desempate da Temporada**.
-- [ ] Em `/leagues`, clique em **Criar Liga** (**200 Moedas** pelos primeiros 30 dias), preencha nome, descrição e temporada inicial e crie a liga.
+- [ ] Em `/leagues`, clique em **Criar Liga** (**300 Moedas** pelos primeiros 30 dias), preencha nome, descrição e temporada inicial e crie a liga.
 - [ ] Abra a aba **Painel do Organizador** dentro da sua liga:
   - [ ] Adicione uma **Categoria** (código, nome, Individual/Duplas e opção *Concorre a premiação anual*).
   - [ ] Em **Elenco de Jogadores**, cadastre 2–3 atletas (testando buscar `@username` para convidar/vincular um perfil real) e conheça a ferramenta **Mesclar Atletas Duplicados**.
-  - [ ] Crie uma **Etapa do Torneio** (**100 Moedas**) no modo **Lançamento Manual de Resultados** ou **Chave e Grupos Automáticos**.
+  - [ ] Crie uma **Etapa do Torneio** (**150 Moedas**) no modo **Lançamento Manual de Resultados** ou **Chave e Grupos Automáticos**.
   - [ ] Lance e clique em **Publicar Resultados e Atualizar Ranking**, depois volte na aba **Classificação** para ver o pódio e a tabela atualizados na hora!
 
 > **Reflita e Anote**
@@ -247,7 +244,6 @@ Você vai precisar de moedas de teste extras para criar clubes pagos, eventos, t
 
 - [ ] **Uso no Celular:** Se você testou mais no computador, abra 2 ou 3 telas (como **Placar** e **Torneios**) no celular para testar o tamanho dos botões e a rolagem.
 - [ ] **Troca de Idioma:** Alterne entre `PT-BR` e `EN` em páginas cheias de texto (como Clubes ou Ligas) e veja se apareceu algo sem tradução ou estranho.
-- [ ] **Tema Escuro vs. Claro:** Troque o tema e confira se algum texto, etiqueta ou tabela ficou difícil de ler.
 
 ---
 

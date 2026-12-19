@@ -132,7 +132,7 @@ Keep the survey under **5 minutes**. A short form with clear, specific prompts g
 > - **Tester Guide (PDF attached):** Follow the *Quick Player Track* (or *Full Organizer Track* if you run clubs/tournaments).
 > - **Final Feedback (5 min):** https://forms.gle/FXmi2P3Nqe8iqiYVA — and you can also send bugs/ideas straight inside the app's **Support** tab!
 >
-> Note: The Wallet uses **Stripe Test Mode** (card `4242 4242 4242 4242`), so zero real money is ever charged. Thanks a ton for helping shape V1!
+> Note: The Wallet uses **Stripe Test Mode** (use the Stripe test button in the bottom-right corner of the checkout form, or card `4242 4242 4242 4242`), so zero real money is ever charged. Thanks a ton for helping shape V1!
 
 ### WhatsApp / DM Invite — Português (Brasil)
 
@@ -144,4 +144,4 @@ Keep the survey under **5 minutes**. A short form with clear, specific prompts g
 > - **Guia de Testes (PDF em anexo):** É só seguir a *Trilha Rápida do Jogador* (ou a *Trilha Completa do Organizador* se você organiza torneios/clubes).
 > - **Formulário Final (5 min):** https://forms.gle/FXmi2P3Nqe8iqiYVA — e você também pode mandar sugestões ou bugs direto na aba **Suporte** dentro do app!
 >
-> Obs.: A Carteira está em **Modo de Teste do Stripe** (cartão `4242 4242 4242 4242`), então nada é cobrado de verdade. Valeu demais pela ajuda!
+> Obs.: A Carteira está em **Modo de Teste do Stripe** (use o botão de simulação do Stripe no canto inferior direito do formulário ou o cartão `4242 4242 4242 4242`), então nada é cobrado de verdade. Valeu demais pela ajuda!
