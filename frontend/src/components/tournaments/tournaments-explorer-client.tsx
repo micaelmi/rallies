@@ -1,23 +1,12 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
-import {
-  ArrowRight,
-  Calendar,
-  Coins,
-  GitMerge,
-  MapPin,
-  Plus,
-  Search,
-  Trash2
-} from "lucide-react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { Coins, GitMerge, Plus, Search } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { useOptionalAuthToken } from "@/components/shared/client-auth-token";
 import { ConfirmDeleteModal } from "@/components/shared/confirm-delete-modal";
-import { MascotLottie } from "@/components/shared/mascot-lottie";
 import { TactileButton } from "@/components/shared/tactile-button";
-import { tactileButtonClasses } from "@/components/shared/tactile-button-styles";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -26,10 +15,13 @@ import { Input } from "@/components/ui/input";
 import { dispatchWalletUpdated } from "@/components/wallet/wallet-balance-badge";
 import type {
   LeagueMatchFormat,
-  LeagueVisibility
+  LeagueVisibility,
+  TournamentStatus
 } from "@/components/leagues/league-types";
 import { getApiBaseUrl } from "@/lib/api/config";
 import { cn } from "@/lib/utils";
+import { TournamentCarousel } from "./tournament-carousel";
+import { TournamentImageUpload } from "./tournament-image-upload";
 import {
   STANDALONE_TOURNAMENT_CATEGORY_WINDOW_DAYS,
   STANDALONE_TOURNAMENT_CREATE_COIN_COST,
@@ -38,12 +30,33 @@ import {
   type StandaloneTournamentSummaryView
 } from "./tournament-types";
 
+type StatusFilterValue = "ALL" | Exclude<TournamentStatus, "DRAFT" | "ARCHIVED">;
+
 function getDefaultStartsAtLocal(): string {
   const nextDay = new Date(Date.now() + 24 * 60 * 60 * 1000);
   const yyyy = nextDay.getFullYear();
   const mm = String(nextDay.getMonth() + 1).padStart(2, "0");
   const dd = String(nextDay.getDate()).padStart(2, "0");
   return `${yyyy}-${mm}-${dd}T09:00`;
+}
+
+function sortByMostRecentDate(
+  items: StandaloneTournamentSummaryView[]
+): StandaloneTournamentSummaryView[] {
+  return [...items].sort((a, b) => {
+    const startDiff =
+      new Date(b.startsAt).getTime() - new Date(a.startsAt).getTime();
+    if (startDiff !== 0) return startDiff;
+    return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+  });
+}
+
+function isPastTournament(item: StandaloneTournamentSummaryView): boolean {
+  const startOfToday = new Date();
+  startOfToday.setHours(0, 0, 0, 0);
+  const effectiveDate = new Date(item.endsAt ?? item.startsAt);
+  if (Number.isNaN(effectiveDate.getTime())) return false;
+  return effectiveDate.getTime() < startOfToday.getTime();
 }
 
 type TournamentsExplorerClientProps = {
@@ -57,18 +70,28 @@ export function TournamentsExplorerClient({
   const locale = useLocale();
   const getToken = useOptionalAuthToken();
 
-  const [publicTournaments, setPublicTournaments] =
-    useState<StandaloneTournamentSummaryView[]>(initialTournaments);
+  const [publicTournaments, setPublicTournaments] = useState<
+    StandaloneTournamentSummaryView[]
+  >(() =>
+    sortByMostRecentDate(
+      initialTournaments.filter(
+        (item) => item.status !== "DRAFT" && item.status !== "ARCHIVED"
+      )
+    )
+  );
   const [myTournaments, setMyTournaments] = useState<
     StandaloneTournamentSummaryView[]
   >([]);
   const [searchQuery, setSearchQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState<StatusFilterValue>("ALL");
   const [showCreateForm, setShowCreateForm] = useState(false);
 
   // Create form state
   const [name, setName] = useState("");
   const [location, setLocation] = useState("");
   const [startsAt, setStartsAt] = useState(getDefaultStartsAtLocal);
+  const [endsAt, setEndsAt] = useState("");
+  const [imageUrl, setImageUrl] = useState<string | null>(null);
   const [description, setDescription] = useState("");
   const [visibility, setVisibility] = useState<LeagueVisibility>("PUBLIC");
   const [initialCatName, setInitialCatName] = useState("Open Singles");
@@ -87,9 +110,12 @@ export function TournamentsExplorerClient({
   const [isDeleting, setIsDeleting] = useState(false);
 
   const loadTournaments = useCallback(
-    async (queryText: string) => {
+    async (queryText: string, selectedStatus: StatusFilterValue) => {
       const params = new URLSearchParams();
       if (queryText.trim()) params.set("name", queryText.trim());
+      if (selectedStatus !== "ALL") params.set("status", selectedStatus);
+      params.set("limit", "50");
+
       const res = await fetch(
         `${getApiBaseUrl()}/tournaments?${params.toString()}`,
         {
@@ -101,7 +127,13 @@ export function TournamentsExplorerClient({
         const data = (await res.json()) as {
           items: StandaloneTournamentSummaryView[];
         };
-        setPublicTournaments(data.items ?? []);
+        setPublicTournaments(
+          sortByMostRecentDate(
+            (data.items ?? []).filter(
+              (item) => item.status !== "DRAFT" && item.status !== "ARCHIVED"
+            )
+          )
+        );
       }
 
       const token = await getToken();
@@ -116,7 +148,7 @@ export function TournamentsExplorerClient({
         const mineData = (await mineRes.json()) as {
           items: StandaloneTournamentSummaryView[];
         };
-        setMyTournaments(mineData.items ?? []);
+        setMyTournaments(sortByMostRecentDate(mineData.items ?? []));
       }
     },
     [getToken, locale]
@@ -124,14 +156,54 @@ export function TournamentsExplorerClient({
 
   useEffect(() => {
     const timer = setTimeout(() => {
-      void loadTournaments(searchQuery);
+      void loadTournaments(searchQuery, statusFilter);
     }, 200);
     return () => clearTimeout(timer);
-  }, [loadTournaments, searchQuery]);
+  }, [loadTournaments, searchQuery, statusFilter]);
+
+  const filteredMyTournaments = useMemo(() => {
+    const trimmed = searchQuery.trim().toLowerCase();
+    return sortByMostRecentDate(
+      myTournaments.filter((item) => {
+        if (statusFilter !== "ALL" && item.status !== statusFilter) return false;
+        if (!trimmed) return true;
+        return (
+          item.name.toLowerCase().includes(trimmed) ||
+          (item.location ?? "").toLowerCase().includes(trimmed) ||
+          (item.description ?? "").toLowerCase().includes(trimmed)
+        );
+      })
+    );
+  }, [myTournaments, searchQuery, statusFilter]);
+
+  const { activePublicTournaments, pastPublicTournaments } = useMemo(() => {
+    const sorted = sortByMostRecentDate(
+      publicTournaments.filter(
+        (item) => item.status !== "DRAFT" && item.status !== "ARCHIVED"
+      )
+    );
+    const active: StandaloneTournamentSummaryView[] = [];
+    const past: StandaloneTournamentSummaryView[] = [];
+    for (const item of sorted) {
+      if (isPastTournament(item)) {
+        past.push(item);
+      } else {
+        active.push(item);
+      }
+    }
+    return {
+      activePublicTournaments: active,
+      pastPublicTournaments: past
+    };
+  }, [publicTournaments]);
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) return;
+    if (endsAt && new Date(endsAt).getTime() < new Date(startsAt).getTime()) {
+      setErrorMessage(t("endsAtBeforeStartsAtError"));
+      return;
+    }
     setIsCreating(true);
     setErrorMessage(null);
     setInsufficientCoins(false);
@@ -150,6 +222,8 @@ export function TournamentsExplorerClient({
           ...(location.trim() ? { location: location.trim() } : {}),
           ...(description.trim() ? { description: description.trim() } : {}),
           startsAt: new Date(startsAt).toISOString(),
+          ...(endsAt ? { endsAt: new Date(endsAt).toISOString() } : {}),
+          ...(imageUrl ? { imageUrl } : {}),
           visibility,
           initialCategoryName: initialCatName.trim() || "Open Singles",
           initialCategoryCode:
@@ -184,6 +258,8 @@ export function TournamentsExplorerClient({
       setName("");
       setLocation("");
       setDescription("");
+      setEndsAt("");
+      setImageUrl(null);
 
       const balRes = await fetch(`${getApiBaseUrl()}/wallet/balance`, {
         headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}) },
@@ -194,9 +270,30 @@ export function TournamentsExplorerClient({
         dispatchWalletUpdated(bal.balance);
       }
 
-      await loadTournaments(searchQuery);
+      await loadTournaments(searchQuery, statusFilter);
     } finally {
       setIsCreating(false);
+    }
+  };
+
+  const handleArchiveToggle = async (item: StandaloneTournamentSummaryView) => {
+    const token = await getToken();
+    const nextStatus: TournamentStatus =
+      item.status === "ARCHIVED" ? "IN_PROGRESS" : "ARCHIVED";
+    const res = await fetch(
+      `${getApiBaseUrl()}/tournaments/${encodeURIComponent(item.id)}`,
+      {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          "x-locale": locale,
+          ...(token ? { Authorization: `Bearer ${token}` } : {})
+        },
+        body: JSON.stringify({ status: nextStatus })
+      }
+    );
+    if (res.ok) {
+      await loadTournaments(searchQuery, statusFilter);
     }
   };
 
@@ -217,20 +314,15 @@ export function TournamentsExplorerClient({
       );
       if (res.ok) {
         setPendingDelete(null);
-        await loadTournaments(searchQuery);
+        await loadTournaments(searchQuery, statusFilter);
       }
     } finally {
       setIsDeleting(false);
     }
   };
 
-  const dateFormatter = new Intl.DateTimeFormat(
-    locale === "pt-BR" ? "pt-BR" : "en-US",
-    { dateStyle: "medium" }
-  );
-
   return (
-    <div className="space-y-8">
+    <div className="space-y-10">
       <ConfirmDeleteModal
         open={Boolean(pendingDelete)}
         title={t("deleteTournamentConfirmTitle")}
@@ -265,7 +357,12 @@ export function TournamentsExplorerClient({
             data-testid="toggle-create-tournament-btn"
             className="gap-1.5"
           >
-            <Plus className="h-4 w-4" />
+            <Plus
+              className={cn(
+                "h-4 w-4 transition-transform duration-200",
+                showCreateForm && "rotate-45"
+              )}
+            />
             <span>{showCreateForm ? t("cancelCreate") : t("createToggle")}</span>
           </TactileButton>
         </div>
@@ -369,6 +466,29 @@ export function TournamentsExplorerClient({
               />
             </div>
 
+            <div className="space-y-1">
+              <span className="text-xs font-medium text-muted-foreground">
+                {t("endsAtLabel")}
+              </span>
+              <DateTimePickerInput
+                value={endsAt}
+                onChange={setEndsAt}
+                min={startsAt || undefined}
+                defaultDate={startsAt}
+                testId="create-tournament-ends-input"
+              />
+            </div>
+
+            <div className="sm:col-span-2">
+              <TournamentImageUpload
+                label={t("imageLabel")}
+                hint={t("imageHint")}
+                value={imageUrl}
+                onChange={setImageUrl}
+                testId="create-tournament-image-input"
+              />
+            </div>
+
             <label className="space-y-1">
               <span className="text-xs font-medium text-muted-foreground">
                 {t("visibilityLabel")}
@@ -386,7 +506,7 @@ export function TournamentsExplorerClient({
               </select>
             </label>
 
-            <label className="space-y-1 sm:col-span-2">
+            <label className="space-y-1">
               <span className="text-xs font-medium text-muted-foreground">
                 {t("descriptionLabel")}
               </span>
@@ -456,209 +576,67 @@ export function TournamentsExplorerClient({
         </Card>
       ) : null}
 
-      <div className="relative max-w-md">
-        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-        <Input
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          placeholder={t("searchPlaceholder")}
-          className="pl-9"
-          data-testid="tournaments-search-input"
-        />
+      {/* Search + Status Filter */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+        <div className="relative flex-1 max-w-md">
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder={t("searchPlaceholder")}
+            className="pl-9"
+            data-testid="tournaments-search-input"
+          />
+        </div>
+
+        <select
+          aria-label={t("statusFilterLabel")}
+          value={statusFilter}
+          onChange={(e) => setStatusFilter(e.target.value as StatusFilterValue)}
+          className="flex h-10 w-full rounded-lg border border-input bg-background px-3 text-sm sm:w-52"
+          data-testid="tournaments-status-filter"
+        >
+          <option value="ALL">{t("statusFilterAll")}</option>
+          <option value="IN_PROGRESS">{t("statusLabels.IN_PROGRESS")}</option>
+          <option value="COMPLETED">{t("statusLabels.COMPLETED")}</option>
+          <option value="CANCELLED">{t("statusLabels.CANCELLED")}</option>
+        </select>
       </div>
 
-      {myTournaments.length > 0 ? (
-        <section className="space-y-3" data-testid="my-tournaments-section">
-          <h2 className="font-semibold text-foreground text-lg">
-            {t("myTournamentsTitle")}
-          </h2>
-          <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-            {myTournaments.map((item) => {
-              const startDate = new Date(item.startsAt);
-              const dayStr = String(startDate.getDate());
-              const monthStr = new Intl.DateTimeFormat(
-                locale === "pt-BR" ? "pt-BR" : "en-US",
-                { month: "short" }
-              )
-                .format(startDate)
-                .replace(".", "")
-                .toUpperCase();
+      {/* Tournament Carousel Rows */}
+      <div className="space-y-10">
+        {filteredMyTournaments.length > 0 ? (
+          <TournamentCarousel
+            title={t("myTournamentsTitle")}
+            items={filteredMyTournaments}
+            locale={locale}
+            emptyLabel={t("emptyPublic")}
+            sectionTestId="my-tournaments-section"
+            variant="mine"
+            onArchive={(item) => void handleArchiveToggle(item)}
+            onDelete={setPendingDelete}
+          />
+        ) : null}
 
-              return (
-                <Card
-                  key={item.id}
-                  className="group relative flex h-full cursor-pointer flex-col justify-between overflow-visible rounded-2xl border border-primary/40 bg-card shadow-md transition-all hover:-translate-y-0.5 hover:border-primary"
-                  data-testid={`my-tournament-card-${item.id}`}
-                >
-                  <div>
-                    <div className="relative h-16 w-full overflow-hidden rounded-t-2xl bg-[linear-gradient(135deg,#0B3B60_0%,#152847_55%,#1D4ED8_100%)] px-4 pt-3">
-                      <Badge
-                        variant="outline"
-                        className="border-white/25 bg-black/35 text-[10px] font-semibold text-white"
-                      >
-                        {t(`statusLabels.${item.status}`)}
-                      </Badge>
-                    </div>
+        <TournamentCarousel
+          title={t("activePublicTournamentsTitle")}
+          items={activePublicTournaments}
+          locale={locale}
+          emptyLabel={t("emptyActivePublic")}
+          sectionTestId="public-tournaments-section"
+          variant="public"
+        />
 
-                    <div className="pointer-events-none absolute -top-2.5 right-3 z-10 rotate-2 rounded-xl border-2 border-background bg-[#FF9F1C] px-2.5 py-1 text-center text-slate-950 shadow-lg">
-                      <p className="font-display text-base font-extrabold leading-none tabular-nums">
-                        {dayStr}
-                      </p>
-                      <p className="font-display text-[10px] font-extrabold uppercase leading-tight">
-                        {monthStr}
-                      </p>
-                    </div>
-
-                    <div className="space-y-2.5 p-5">
-                      <h3 className="font-heading line-clamp-2 text-lg font-bold text-foreground transition-colors group-hover:text-primary">
-                        {item.name}
-                      </h3>
-                      <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
-                        <span className="inline-flex items-center gap-1 tabular-nums">
-                          <Calendar className="h-3.5 w-3.5 text-primary" />
-                          {dateFormatter.format(startDate)}
-                        </span>
-                        {item.location ? (
-                          <span className="inline-flex items-center gap-1">
-                            <MapPin className="h-3.5 w-3.5 text-primary" />
-                            {item.location}
-                          </span>
-                        ) : null}
-                      </div>
-                      <div className="pt-1">
-                        <Badge variant="outline" className="gap-1.5 border-border bg-muted text-xs tabular-nums">
-                          <GitMerge className="h-3 w-3 text-primary" />
-                          <span>{t("categoriesCount", { count: item.categoriesCount })}</span>
-                        </Badge>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-2 border-t border-dashed border-border px-5 py-4">
-                    <Link
-                      href={`/tournaments/${encodeURIComponent(item.id)}`}
-                      className={tactileButtonClasses(
-                        "blue",
-                        "sm",
-                        "flex-1 after:absolute after:inset-0 after:z-0"
-                      )}
-                      data-testid={`open-tournament-btn-${item.id}`}
-                    >
-                      <span>{t("openTournamentCta")}</span>
-                      <ArrowRight className="h-3.5 w-3.5" />
-                    </Link>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => setPendingDelete(item)}
-                      className="relative z-10 text-muted-foreground hover:text-destructive"
-                      data-testid={`delete-my-tournament-btn-${item.id}`}
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </Button>
-                  </div>
-                </Card>
-              );
-            })}
-          </div>
-        </section>
-      ) : null}
-
-      <section className="space-y-3" data-testid="public-tournaments-section">
-        <h2 className="font-semibold text-foreground text-lg">
-          {t("publicTournamentsTitle")}
-        </h2>
-        {publicTournaments.length === 0 ? (
-          <Card className="flex flex-col items-center border-dashed p-8 text-center">
-            <MascotLottie variant="emptyTable" alt={t("publicTournamentsTitle")} className="mb-3 h-24 w-24" />
-            <p className="text-sm text-muted-foreground">{t("emptyPublic")}</p>
-          </Card>
-        ) : (
-          <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-            {publicTournaments.map((item) => {
-              const startDate = new Date(item.startsAt);
-              const dayStr = String(startDate.getDate());
-              const monthStr = new Intl.DateTimeFormat(
-                locale === "pt-BR" ? "pt-BR" : "en-US",
-                { month: "short" }
-              )
-                .format(startDate)
-                .replace(".", "")
-                .toUpperCase();
-
-              return (
-                <Link
-                  key={item.id}
-                  href={`/tournaments/${encodeURIComponent(item.id)}`}
-                  data-testid={`tournament-card-${item.id}`}
-                  className="block h-full"
-                >
-                  <Card className="group relative flex h-full cursor-pointer flex-col justify-between overflow-visible rounded-2xl border border-border bg-card shadow-md transition-all hover:-translate-y-0.5 hover:border-primary">
-                    <div>
-                      <div className="relative h-16 w-full overflow-hidden rounded-t-2xl bg-[linear-gradient(135deg,#0B3B60_0%,#152847_55%,#4A1021_100%)] px-4 pt-3">
-                        <Badge
-                          variant="outline"
-                          className="border-white/25 bg-black/35 text-[10px] font-semibold text-white"
-                        >
-                          {t(`statusLabels.${item.status}`)}
-                        </Badge>
-                      </div>
-
-                      <div className="pointer-events-none absolute -top-2.5 right-3 z-10 rotate-2 rounded-xl border-2 border-background bg-[#FF9F1C] px-2.5 py-1 text-center text-slate-950 shadow-lg">
-                        <p className="font-display text-base font-extrabold leading-none tabular-nums">
-                          {dayStr}
-                        </p>
-                        <p className="font-display text-[10px] font-extrabold uppercase leading-tight">
-                          {monthStr}
-                        </p>
-                      </div>
-
-                      <div className="space-y-2.5 p-5">
-                        <h3 className="font-heading line-clamp-2 text-lg font-bold text-foreground transition-colors group-hover:text-primary">
-                          {item.name}
-                        </h3>
-                        {item.description ? (
-                          <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">
-                            {item.description}
-                          </p>
-                        ) : null}
-
-                        <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
-                          <span className="inline-flex items-center gap-1 tabular-nums">
-                            <Calendar className="h-3.5 w-3.5 text-primary" />
-                            {dateFormatter.format(startDate)}
-                          </span>
-                          {item.location ? (
-                            <span className="inline-flex items-center gap-1">
-                              <MapPin className="h-3.5 w-3.5 text-primary" />
-                              {item.location}
-                            </span>
-                          ) : null}
-                        </div>
-
-                        <div className="pt-1">
-                          <Badge variant="outline" className="gap-1.5 border-border bg-muted text-xs tabular-nums">
-                            <GitMerge className="h-3 w-3 text-primary" />
-                            <span>{t("categoriesCount", { count: item.categoriesCount })}</span>
-                          </Badge>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="border-t border-dashed border-border px-5 py-4">
-                      <span className={tactileButtonClasses("blue", "sm", "w-full")}>
-                        <span>{t("openTournamentCta")}</span>
-                        <ArrowRight className="h-3.5 w-3.5" />
-                      </span>
-                    </div>
-                  </Card>
-                </Link>
-              );
-            })}
-          </div>
-        )}
-      </section>
+        <TournamentCarousel
+          title={t("pastTournamentsTitle")}
+          subtitle={t("pastTournamentsSubtitle")}
+          items={pastPublicTournaments}
+          locale={locale}
+          emptyLabel={t("emptyPast")}
+          sectionTestId="past-tournaments-section"
+          variant="past"
+        />
+      </div>
     </div>
   );
 }

@@ -23,8 +23,23 @@ import type {
   LeagueDetailView,
   LeaguePlayerWithHintsView,
   TournamentBracketResponseView,
-  TournamentMatchView
+  TournamentMatchView,
+  TournamentStageView
 } from "./league-types";
+
+function getLatestStageId(stageList: TournamentStageView[]): string {
+  if (stageList.length === 0) return "";
+  let best = stageList[stageList.length - 1]!;
+  let bestTime = best.createdAt ? Date.parse(best.createdAt) : Number.NaN;
+  for (const s of stageList) {
+    const t = s.createdAt ? Date.parse(s.createdAt) : Number.NaN;
+    if (!Number.isNaN(t) && (Number.isNaN(bestTime) || t > bestTime)) {
+      best = s;
+      bestTime = t;
+    }
+  }
+  return best.id;
+}
 import { TournamentStandingsView } from "@/components/tournaments/tournament-standings-view";
 import { TournamentBracketTree } from "./tournament-bracket-tree";
 import { TournamentCompetitorsView } from "./tournament-competitors-view";
@@ -69,9 +84,19 @@ export function TournamentBracketWorkspace({
     return managed.length > 0 ? managed : filtered;
   }, [league.stages, season]);
 
-  const categories = season?.categories ?? [];
+  const categories = useMemo(
+    () =>
+      [...(season?.categories ?? [])].sort((a, b) =>
+        a.name.localeCompare(b.name, locale, { sensitivity: "base" })
+      ),
+    [locale, season?.categories]
+  );
 
-  const [stageId, setStageId] = useState<string>(stages[0]?.id ?? "");
+  const [stageId, setStageId] = useState<string>(() =>
+    initialStageId && stages.some((s) => s.id === initialStageId)
+      ? initialStageId
+      : getLatestStageId(stages)
+  );
   const [categoryId, setCategoryId] = useState<string>(categories[0]?.id ?? "");
   const [bracket, setBracket] = useState<TournamentBracketResponseView | null>(
     null
@@ -99,7 +124,7 @@ export function TournamentBracketWorkspace({
 
   useEffect(() => {
     if (stages.length > 0 && !stages.some((s) => s.id === stageId)) {
-      setStageId(stages[0]!.id);
+      setStageId(getLatestStageId(stages));
     }
   }, [stages, stageId]);
 
@@ -552,6 +577,11 @@ export function TournamentBracketWorkspace({
                     onAdvanceKnockout={handleAdvanceKnockout}
                     searchQuery={athleteSearch}
                     onSelectMatch={(m) => setSelectedMatchId(m.id)}
+                    placementPreview={bracket.placementPreview}
+                    participants={bracket.participants}
+                    isFinished={Boolean(
+                      bracket.config.publishedAt || bracket.readyToPublish
+                    )}
                   />
                 ) : (
                   <Card className="flex flex-wrap items-center justify-between gap-3 p-6 text-sm text-muted-foreground">
@@ -601,6 +631,7 @@ export function TournamentBracketWorkspace({
         matchFormat={bracket?.category.matchFormat ?? "SINGLES"}
         match={activeMatch}
         participants={bracket?.participants ?? []}
+        tournamentStartsAt={bracket?.stage.startsAt}
         onClose={() => setSelectedMatchId(null)}
         onUpdated={(next) => setBracket(next)}
       />

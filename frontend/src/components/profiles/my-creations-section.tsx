@@ -28,6 +28,7 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { getApiBaseUrl } from "@/lib/api/config";
+import { formatLocaleDate } from "@/lib/date-format";
 import {
   EventArchiveConfirmModal,
   EventDeleteDraftConfirmModal
@@ -376,11 +377,6 @@ export function MyCreationsSection() {
     if (statusFilter === "inactive") return event.status !== "PUBLISHED";
     return true;
   });
-
-  const dateFormatter = new Intl.DateTimeFormat(
-    locale === "pt-BR" ? "pt-BR" : "en-US",
-    { dateStyle: "medium" }
-  );
 
   const getClubStatusLabel = (status: OwnedClubItem["status"]) => {
     if (status === "ACTIVE") return tClubs("statusActive");
@@ -872,7 +868,7 @@ export function MyCreationsSection() {
                           </div>
                         </div>
                         <p className="mt-1 text-muted-foreground text-xs">
-                          {dateFormatter.format(new Date(event.startAt))}
+                          {formatLocaleDate(event.startAt, locale)}
                         </p>
                         <p className="mt-1 flex items-center gap-1.5 text-muted-foreground text-xs">
                           <MapPin className="h-3.5 w-3.5 shrink-0" />

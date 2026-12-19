@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
+  Archive,
   ArrowLeft,
   ArrowRight,
   Calendar,
@@ -28,11 +29,13 @@ import { ConfirmDeleteModal } from "@/components/shared/confirm-delete-modal";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { DateTimePickerInput } from "@/components/ui/date-picker";
 import { Input } from "@/components/ui/input";
 import type {
   LeagueMatchFormat,
   LeagueVisibility,
-  TournamentMatchView
+  TournamentMatchView,
+  TournamentParticipantView
 } from "@/components/leagues/league-types";
 import { TournamentBracketTree } from "@/components/leagues/tournament-bracket-tree";
 import { TournamentCompetitorsView } from "@/components/leagues/tournament-competitors-view";
@@ -40,8 +43,11 @@ import { TournamentGroupsView } from "@/components/leagues/tournament-groups-vie
 import { TournamentMatchScoreModal } from "@/components/leagues/tournament-match-score-modal";
 import { dispatchWalletUpdated } from "@/components/wallet/wallet-balance-badge";
 import { getApiBaseUrl } from "@/lib/api/config";
+import { formatLocaleDate } from "@/lib/date-format";
 import { cn } from "@/lib/utils";
+import { CompetitorEditModal } from "./competitor-edit-modal";
 import { StandaloneSetupWizard } from "./standalone-setup-wizard";
+import { TournamentImageUpload } from "./tournament-image-upload";
 import { TournamentStandingsView } from "./tournament-standings-view";
 import {
   STANDALONE_TOURNAMENT_CATEGORY_WINDOW_DAYS,
@@ -60,6 +66,18 @@ type PendingDeleteTarget =
   | { type: "TOURNAMENT"; id: string; name: string }
   | { type: "CATEGORY"; id: string; name: string }
   | null;
+
+function toLocalDateTimeInput(iso: string | null | undefined): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const yyyy = d.getFullYear();
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  const dd = String(d.getDate()).padStart(2, "0");
+  const hh = String(d.getHours()).padStart(2, "0");
+  const min = String(d.getMinutes()).padStart(2, "0");
+  return `${yyyy}-${mm}-${dd}T${hh}:${min}`;
+}
 
 export function TournamentDetailClient({
   initialTournament
@@ -104,7 +122,24 @@ export function TournamentDetailClient({
   const [editVisibility, setEditVisibility] = useState<LeagueVisibility>(
     initialTournament.visibility
   );
+  const [editStartsAt, setEditStartsAt] = useState(() =>
+    toLocalDateTimeInput(initialTournament.startsAt)
+  );
+  const [editEndsAt, setEditEndsAt] = useState(() =>
+    toLocalDateTimeInput(initialTournament.endsAt)
+  );
+  const [editImageUrl, setEditImageUrl] = useState<string | null>(
+    initialTournament.imageUrl ?? null
+  );
+  const [editTournamentError, setEditTournamentError] = useState<string | null>(
+    null
+  );
   const [isSavingTournament, setIsSavingTournament] = useState(false);
+  const [isArchivingTournament, setIsArchivingTournament] = useState(false);
+
+  // Competitor Edit Modal State
+  const [editingParticipant, setEditingParticipant] =
+    useState<TournamentParticipantView | null>(null);
 
   // Category CRUD State
   const [newCatName, setNewCatName] = useState("");
@@ -221,13 +256,22 @@ export function TournamentDetailClient({
     prevHasFinalStandingsRef.current = hasFinalStandings;
   }, [bracket, hasFinalStandings]);
 
-  const handleSaveTournament = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!editName.trim()) return;
-    setIsSavingTournament(true);
+  const isTournamentClosed =
+    tournament.status === "COMPLETED" ||
+    tournament.status === "CANCELLED" ||
+    tournament.status === "ARCHIVED";
+  const hasFinishedCategory = tournament.categories.some(
+    (c) => c.engineStatus === "COMPLETED" || c.publishedAt !== null
+  );
+  const canEditDates = !isTournamentClosed && !hasFinishedCategory;
+
+  const handleArchiveTournament = async () => {
+    setIsArchivingTournament(true);
     setActionError(null);
     try {
       const token = await getToken();
+      const nextStatus =
+        tournament.status === "ARCHIVED" ? "IN_PROGRESS" : "ARCHIVED";
       const res = await fetch(
         `${getApiBaseUrl()}/tournaments/${encodeURIComponent(tournament.id)}`,
         {
@@ -237,26 +281,103 @@ export function TournamentDetailClient({
             "x-locale": locale,
             ...(token ? { Authorization: `Bearer ${token}` } : {})
           },
-          body: JSON.stringify({
-            name: editName.trim(),
-            location: editLocation.trim() || null,
-            description: editDescription.trim() || null,
-            visibility: editVisibility
-          })
+          body: JSON.stringify({ status: nextStatus })
+        }
+      );
+      if (res.ok) {
+        const updated = (await res.json()) as StandaloneTournamentDetailView;
+        setTournament(updated);
+      }
+    } finally {
+      setIsArchivingTournament(false);
+    }
+  };
+
+  const sortedCategories = [...tournament.categories].sort((a, b) =>
+    a.name.localeCompare(b.name, locale, { sensitivity: "base" })
+  );
+
+  const openEditTournament = () => {
+    setEditName(tournament.name);
+    setEditLocation(tournament.location ?? "");
+    setEditDescription(tournament.description ?? "");
+    setEditVisibility(tournament.visibility);
+    setEditStartsAt(toLocalDateTimeInput(tournament.startsAt));
+    setEditEndsAt(toLocalDateTimeInput(tournament.endsAt));
+    setEditImageUrl(tournament.imageUrl ?? null);
+    setEditTournamentError(null);
+    setIsEditingTournament((prev) => !prev);
+  };
+
+  const formatTournamentDateRange = (
+    startIso: string,
+    endIso: string | null | undefined
+  ) => {
+    const startLabel = formatLocaleDate(startIso, locale);
+    if (!endIso) return startLabel;
+    const endLabel = formatLocaleDate(endIso, locale);
+    if (endLabel === startLabel) return startLabel;
+    return `${startLabel} – ${endLabel}`;
+  };
+
+  const handleSaveTournament = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editName.trim()) return;
+    setEditTournamentError(null);
+    if (
+      canEditDates &&
+      editStartsAt &&
+      editEndsAt &&
+      new Date(editEndsAt).getTime() < new Date(editStartsAt).getTime()
+    ) {
+      setEditTournamentError(t("endsAtBeforeStartsAtError"));
+      return;
+    }
+    setIsSavingTournament(true);
+    setActionError(null);
+    try {
+      const token = await getToken();
+      const payload: Record<string, unknown> = {
+        name: editName.trim(),
+        location: editLocation.trim() || null,
+        description: editDescription.trim() || null,
+        visibility: editVisibility,
+        imageUrl: editImageUrl
+      };
+      if (canEditDates && editStartsAt) {
+        payload.startsAt = new Date(editStartsAt).toISOString();
+        payload.endsAt = editEndsAt ? new Date(editEndsAt).toISOString() : null;
+      }
+      const res = await fetch(
+        `${getApiBaseUrl()}/tournaments/${encodeURIComponent(tournament.id)}`,
+        {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            "x-locale": locale,
+            ...(token ? { Authorization: `Bearer ${token}` } : {})
+          },
+          body: JSON.stringify(payload)
         }
       );
       if (res.ok) {
         const updated = (await res.json()) as StandaloneTournamentDetailView;
         setTournament(updated);
         setIsEditingTournament(false);
+      } else {
+        const err = (await res.json().catch(() => null)) as {
+          error?: { code?: string; details?: { message?: string } };
+        } | null;
+        setEditTournamentError(
+          err?.error?.details?.message ??
+            err?.error?.code ??
+            t("editTournamentCta")
+        );
       }
     } finally {
       setIsSavingTournament(false);
     }
   };
-
-  const isTournamentClosed =
-    tournament.status === "COMPLETED" || tournament.status === "CANCELLED";
   const isCategoryWindowExpired =
     Date.now() >
     new Date(tournament.startsAt).getTime() +
@@ -540,54 +661,70 @@ export function TournamentDetailClient({
       {/* Tournament Hero & Edit/Delete */}
       <Card className="border-border bg-card p-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="space-y-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge variant="outline" className="gap-1">
-                <GitMerge className="h-3 w-3 text-primary" />
-                {t(`statusLabels.${tournament.status}`)}
-              </Badge>
-              <Badge variant="secondary">{tournament.visibility}</Badge>
-              {bracket?.config.publishedAt ? (
-                <Badge
-                  className="bg-emerald-500/15 text-emerald-400"
-                  data-testid="standalone-completed-badge"
-                >
-                  {t("completedBadge")}
-                </Badge>
-              ) : null}
-            </div>
-            <h1
-              className="font-bold text-2xl text-foreground sm:text-3xl"
-              data-testid="tournament-detail-title"
-            >
-              {tournament.name}
-            </h1>
-            {tournament.description ? (
-              <p className="max-w-2xl text-muted-foreground text-sm">
-                {tournament.description}
-              </p>
+          <div className="flex min-w-0 flex-1 items-start gap-4">
+            {tournament.imageUrl ? (
+              <img
+                src={tournament.imageUrl}
+                alt={tournament.name}
+                className="h-16 w-16 shrink-0 rounded-2xl border border-border object-cover sm:h-20 sm:w-20"
+              />
             ) : null}
-            <div className="flex flex-wrap items-center gap-4 text-muted-foreground text-xs">
-              {tournament.location ? (
-                <span className="flex items-center gap-1">
-                  <MapPin className="h-3.5 w-3.5" />
-                  {tournament.location}
-                </span>
+            <div className="min-w-0 space-y-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge variant="outline" className="gap-1">
+                  <GitMerge className="h-3 w-3 text-primary" />
+                  {t(`statusLabels.${tournament.status}`)}
+                </Badge>
+                <Badge variant="secondary">
+                  {tournament.visibility === "PUBLIC"
+                    ? t("visibilityPublic")
+                    : t("visibilityPrivate")}
+                </Badge>
+                {bracket?.config.publishedAt ? (
+                  <Badge
+                    className="bg-emerald-500/15 text-emerald-400"
+                    data-testid="standalone-completed-badge"
+                  >
+                    {t("completedBadge")}
+                  </Badge>
+                ) : null}
+              </div>
+              <h1
+                className="font-bold text-2xl text-foreground sm:text-3xl"
+                data-testid="tournament-detail-title"
+              >
+                {tournament.name}
+              </h1>
+              {tournament.description ? (
+                <p className="max-w-2xl text-muted-foreground text-sm">
+                  {tournament.description}
+                </p>
               ) : null}
-              <span className="flex items-center gap-1">
-                <Calendar className="h-3.5 w-3.5" />
-                {new Date(tournament.startsAt).toLocaleDateString(locale)}
-              </span>
+              <div className="flex flex-wrap items-center gap-4 text-muted-foreground text-xs">
+                {tournament.location ? (
+                  <span className="flex items-center gap-1">
+                    <MapPin className="h-3.5 w-3.5" />
+                    {tournament.location}
+                  </span>
+                ) : null}
+                <span className="flex items-center gap-1 tabular-nums">
+                  <Calendar className="h-3.5 w-3.5" />
+                  {formatTournamentDateRange(
+                    tournament.startsAt,
+                    tournament.endsAt
+                  )}
+                </span>
+              </div>
             </div>
           </div>
 
           {tournament.canManage ? (
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <Button
                 type="button"
                 size="sm"
                 variant="outline"
-                onClick={() => setIsEditingTournament((prev) => !prev)}
+                onClick={openEditTournament}
                 className="gap-1.5"
                 data-testid="edit-tournament-toggle-btn"
               >
@@ -597,7 +734,34 @@ export function TournamentDetailClient({
               <Button
                 type="button"
                 size="sm"
+                variant="outline"
+                disabled={isArchivingTournament}
+                onClick={() => void handleArchiveTournament()}
+                className="gap-1.5"
+                data-testid="archive-tournament-btn"
+              >
+                {tournament.status === "ARCHIVED" ? (
+                  <>
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    {t("unarchiveTournamentCta")}
+                  </>
+                ) : (
+                  <>
+                    <Archive className="h-3.5 w-3.5" />
+                    {t("archiveTournamentCta")}
+                  </>
+                )}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
                 variant="destructive"
+                disabled={hasFinishedCategory}
+                title={
+                  hasFinishedCategory
+                    ? t("cannotDeleteCompletedTournamentHint")
+                    : undefined
+                }
                 onClick={() =>
                   setPendingDelete({
                     type: "TOURNAMENT",
@@ -650,6 +814,49 @@ export function TournamentDetailClient({
               <option value="PUBLIC">{t("visibilityPublic")}</option>
               <option value="PRIVATE">{t("visibilityPrivate")}</option>
             </select>
+            <div className="space-y-1">
+              <span className="text-xs font-medium text-muted-foreground">
+                {t("startsAtLabel")}
+              </span>
+              <DateTimePickerInput
+                required
+                disabled={!canEditDates}
+                value={editStartsAt}
+                onChange={setEditStartsAt}
+                testId="edit-tournament-starts-input"
+              />
+            </div>
+            <div className="space-y-1">
+              <span className="text-xs font-medium text-muted-foreground">
+                {t("endsAtLabel")}
+              </span>
+              <DateTimePickerInput
+                disabled={!canEditDates}
+                value={editEndsAt}
+                onChange={setEditEndsAt}
+                defaultDate={editStartsAt}
+                testId="edit-tournament-ends-input"
+              />
+            </div>
+            {!canEditDates ? (
+              <p className="text-xs text-amber-300/90 sm:col-span-2">
+                {t("datesLockedHint")}
+              </p>
+            ) : null}
+            <div className="sm:col-span-2">
+              <TournamentImageUpload
+                label={t("imageLabel")}
+                hint={t("imageHint")}
+                value={editImageUrl}
+                onChange={setEditImageUrl}
+                testId="edit-tournament-image-input"
+              />
+            </div>
+            {editTournamentError ? (
+              <p className="text-xs text-destructive sm:col-span-2">
+                {editTournamentError}
+              </p>
+            ) : null}
             <div className="flex justify-end gap-2 sm:col-span-2">
               <Button
                 type="button"
@@ -692,7 +899,7 @@ export function TournamentDetailClient({
                 className="flex h-10 w-full rounded-lg border border-input bg-background px-3 text-sm"
                 data-testid="tournament-category-select"
               >
-                {tournament.categories.map((cat) => (
+                {sortedCategories.map((cat) => (
                   <option key={cat.id} value={cat.id}>
                     {cat.name} ({cat.code})
                   </option>
@@ -866,7 +1073,7 @@ export function TournamentDetailClient({
             ) : null}
 
             <div className="space-y-2">
-              {tournament.categories.map((cat) => (
+              {sortedCategories.map((cat) => (
                 <div
                   key={cat.id}
                   className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-muted px-3 py-2 text-xs"
@@ -921,7 +1128,11 @@ export function TournamentDetailClient({
                           {cat.name}
                         </span>
                         <Badge variant="outline">{cat.code}</Badge>
-                        <Badge variant="secondary">{cat.matchFormat}</Badge>
+                        <Badge variant="secondary">
+                          {cat.matchFormat === "DOUBLES"
+                            ? t("formatDoubles")
+                            : t("formatSingles")}
+                        </Badge>
                       </div>
                       <div className="flex items-center gap-1.5">
                         <Button
@@ -1143,6 +1354,11 @@ export function TournamentDetailClient({
                 onAdvanceKnockout={handleAdvanceKnockout}
                 searchQuery={athleteSearch}
                 onSelectMatch={(m) => setSelectedMatchId(m.id)}
+                placementPreview={bracket.placementPreview}
+                participants={bracket.participants}
+                isFinished={Boolean(
+                  bracket.config.publishedAt || bracket.readyToPublish
+                )}
               />
             ) : (
               <Card className="flex flex-wrap items-center justify-between gap-3 p-6 text-sm text-muted-foreground">
@@ -1178,6 +1394,10 @@ export function TournamentDetailClient({
             <TournamentCompetitorsView
               bracket={bracket}
               searchQuery={athleteSearch}
+              canManage={bracket.canManage}
+              onEditParticipant={
+                bracket.canManage ? (p) => setEditingParticipant(p) : undefined
+              }
             />
           ) : null}
         </div>
@@ -1192,8 +1412,24 @@ export function TournamentDetailClient({
           matchFormat={bracket.category.matchFormat}
           match={selectedMatch}
           participants={bracket.participants}
+          tournamentStartsAt={tournament.startsAt}
           onClose={() => setSelectedMatchId(null)}
           onUpdated={setBracket}
+        />
+      ) : null}
+
+      {bracket && editingParticipant ? (
+        <CompetitorEditModal
+          open={Boolean(editingParticipant)}
+          tournamentId={tournament.id}
+          entryId={selectedCategoryId}
+          matchFormat={bracket.category.matchFormat}
+          participant={editingParticipant}
+          onClose={() => setEditingParticipant(null)}
+          onUpdated={(next) => {
+            setBracket(next);
+            setEditingParticipant(null);
+          }}
         />
       ) : null}
 

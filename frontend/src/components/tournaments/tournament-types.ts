@@ -24,7 +24,9 @@ export type StandaloneTournamentSummaryView = {
   name: string;
   description: string | null;
   location: string | null;
+  imageUrl: string | null;
   startsAt: string;
+  endsAt: string | null;
   status: TournamentStatus;
   mode: TournamentMode;
   visibility: LeagueVisibility;

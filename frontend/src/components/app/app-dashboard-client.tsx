@@ -21,7 +21,10 @@ import type {
   MyClubMembershipsResponseView
 } from "@/components/clubs/club-types";
 import { EventPassCard } from "@/components/events/event-pass-card";
-import type { EventRecordView } from "@/components/events/event-types";
+import {
+  isEventFinished,
+  type EventRecordView
+} from "@/components/events/event-types";
 import type {
   LandingClubItem,
   LandingEventItem
@@ -196,6 +199,7 @@ export function AppDashboardClient({
   const visibleEvents = useMemo(
     () =>
       initialEvents
+        .filter((event) => !event.endAt || !isEventFinished({ endAt: event.endAt }))
         .filter((event) => matchesLocationFilter(event, preferredLocation))
         .slice(0, 4),
     [initialEvents, preferredLocation]

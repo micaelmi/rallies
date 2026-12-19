@@ -18,7 +18,7 @@ export default async function TournamentsPage({ params }: TournamentsPageProps) 
 
   let initialTournaments: StandaloneTournamentSummaryView[] = [];
   try {
-    const res = await fetch(`${getApiBaseUrl()}/tournaments`, {
+    const res = await fetch(`${getApiBaseUrl()}/tournaments?limit=50`, {
       headers: { "x-locale": locale },
       cache: "no-store"
     });

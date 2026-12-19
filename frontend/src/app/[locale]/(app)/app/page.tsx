@@ -86,7 +86,33 @@ async function AuthenticatedAppHome({ locale }: { locale: string }) {
   }
 
   const [events, clubs, clubAnnouncements, myClubs] = await Promise.all([
-    fetchPublicDashboardList<DashboardEventItem>("/events?page=1&limit=24"),
+    fetch(`${getApiBaseUrl()}/events/marketplace?limitPerSection=12`, {
+      cache: "no-store"
+    })
+      .then(async (res) => {
+        if (!res.ok) return [] as DashboardEventItem[];
+        const payload = (await res.json()) as {
+          promoted?: DashboardEventItem[];
+          ongoing?: DashboardEventItem[];
+          upcoming?: DashboardEventItem[];
+        };
+        const merged = [
+          ...(Array.isArray(payload.promoted) ? payload.promoted : []),
+          ...(Array.isArray(payload.ongoing) ? payload.ongoing : []),
+          ...(Array.isArray(payload.upcoming) ? payload.upcoming : [])
+        ];
+        const nowMs = Date.now();
+        const seen = new Set<string>();
+        const activeEvents: DashboardEventItem[] = [];
+        for (const item of merged) {
+          if (seen.has(item.id)) continue;
+          if (item.endAt && new Date(item.endAt).getTime() < nowMs) continue;
+          seen.add(item.id);
+          activeEvents.push(item);
+        }
+        return activeEvents;
+      })
+      .catch(() => [] as DashboardEventItem[]),
     fetchPublicDashboardList<DashboardClubItem>("/clubs?page=1&limit=24"),
     ssrToken
       ? fetch(`${getApiBaseUrl()}/clubs/announcements/feed?page=1&limit=10`, {

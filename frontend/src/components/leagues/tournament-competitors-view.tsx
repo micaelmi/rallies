@@ -1,22 +1,32 @@
 "use client";
 
 import React, { useMemo } from "react";
-import { Users } from "lucide-react";
+import { Pencil, Users } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { Link } from "@/i18n/navigation";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
-import type { BracketEngineView, TournamentGroupStandingRow } from "./league-types";
+import type {
+  BracketEngineView,
+  TournamentGroupStandingRow,
+  TournamentParticipantView
+} from "./league-types";
 import { matchesAthleteQuery } from "./tournament-search-utils";
 
 type TournamentCompetitorsViewProps = {
   bracket: BracketEngineView;
   searchQuery?: string | undefined;
+  canManage?: boolean | undefined;
+  onEditParticipant?: ((participant: TournamentParticipantView) => void) | undefined;
 };
 
 export function TournamentCompetitorsView({
   bracket,
-  searchQuery
+  searchQuery,
+  canManage = false,
+  onEditParticipant
 }: TournamentCompetitorsViewProps) {
   const t = useTranslations("leagues.bracket");
   const trimmedSearch = searchQuery?.trim() ?? "";
@@ -111,6 +121,9 @@ export function TournamentCompetitorsView({
                 <th className="py-2 pr-3 text-left">{t("colClub")}</th>
                 <th className="py-2 pr-3 text-left">{t("colGroup")}</th>
                 <th className="py-2 text-right">{t("colStatus")}</th>
+                {canManage && onEditParticipant ? (
+                  <th className="py-2 pl-2 text-right w-10" />
+                ) : null}
               </tr>
             </thead>
             <tbody>
@@ -148,7 +161,24 @@ export function TournamentCompetitorsView({
                         <span className="font-medium text-foreground">
                           {athleteLabel}
                         </span>
-                        {p.seedNumber !== null ? (
+                        {p.linkedUsername ? (
+                          <Link
+                            href={`/profiles/${encodeURIComponent(p.linkedUsername)}`}
+                            className="text-[11px] font-medium text-primary hover:underline"
+                          >
+                            @{p.linkedUsername}
+                          </Link>
+                        ) : null}
+                        {p.partnerLinkedUsername ? (
+                          <Link
+                            href={`/profiles/${encodeURIComponent(p.partnerLinkedUsername)}`}
+                            className="text-[11px] font-medium text-primary hover:underline"
+                          >
+                            @{p.partnerLinkedUsername}
+                          </Link>
+                        ) : null}
+                        {p.seedNumber !== null &&
+                        bracket.config.format !== "ROUND_ROBIN_ONLY" ? (
                           <Badge
                             variant="secondary"
                             className="h-4 px-1.5 text-[10px]"
@@ -190,6 +220,20 @@ export function TournamentCompetitorsView({
                         <span className="text-muted-foreground">—</span>
                       )}
                     </td>
+                    {canManage && onEditParticipant ? (
+                      <td className="py-2.5 pl-2 text-right">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          className="h-7 w-7 p-0"
+                          onClick={() => onEditParticipant(p)}
+                          data-testid={`edit-competitor-btn-${p.id}`}
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </Button>
+                      </td>
+                    ) : null}
                   </tr>
                 );
               })}

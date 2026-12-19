@@ -220,9 +220,20 @@ function drawPodiumSlotCard(
   ctx.restore();
 }
 
+function loadCanvasImage(src: string): Promise<HTMLImageElement | null> {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = src;
+  });
+}
+
 export function renderPodiumCardCanvas(
   data: PodiumShareData,
-  format: PodiumShareFormat
+  format: PodiumShareFormat,
+  logoImage?: HTMLImageElement | null
 ): HTMLCanvasElement {
   const width = 1080;
   const height = format === "story" ? 1920 : 1350;
@@ -295,7 +306,7 @@ export function renderPodiumCardCanvas(
   ctx.fillStyle = "#7dd3fc";
   ctx.textBaseline = "middle";
   ctx.fillText(brandPillText, marginX + 22, cursorY + 23);
-  cursorY += 86;
+  cursorY += isStory ? 124 : 114;
 
   // Tournament Name
   ctx.font = `800 ${isStory ? 60 : 54}px Inter, system-ui, -apple-system, sans-serif`;
@@ -405,18 +416,21 @@ export function renderPodiumCardCanvas(
   ctx.lineTo(width - marginX, footerY - 38);
   ctx.stroke();
 
-  ctx.font = "700 26px Inter, system-ui, -apple-system, sans-serif";
-  ctx.fillStyle = "#f8fafc";
-  ctx.fillText("rallies", marginX, footerY);
-
-  let displayUrl = data.shareUrl.replace(/^https?:\/\//i, "");
-  if (displayUrl.length > 52) {
-    displayUrl = `${displayUrl.slice(0, 49)}...`;
+  if (logoImage && logoImage.naturalWidth > 0 && logoImage.naturalHeight > 0) {
+    const targetH = 42;
+    const ratio = logoImage.naturalWidth / logoImage.naturalHeight;
+    const targetW = targetH * ratio;
+    ctx.drawImage(logoImage, marginX, footerY - targetH + 10, targetW, targetH);
+  } else {
+    ctx.font = "700 26px Inter, system-ui, -apple-system, sans-serif";
+    ctx.fillStyle = "#f8fafc";
+    ctx.fillText("rallies", marginX, footerY);
   }
+
   ctx.font = "500 22px Inter, system-ui, -apple-system, sans-serif";
   ctx.fillStyle = "#94a3b8";
   ctx.textAlign = "right";
-  ctx.fillText(displayUrl, width - marginX, footerY);
+  ctx.fillText("playrallies.com", width - marginX, footerY);
   ctx.textAlign = "left";
 
   return canvas;
@@ -426,7 +440,8 @@ export async function renderPodiumCardAsset(
   data: PodiumShareData,
   format: PodiumShareFormat
 ): Promise<{ blob: Blob | null; dataUrl: string }> {
-  const canvas = renderPodiumCardCanvas(data, format);
+  const logoImage = await loadCanvasImage("/logo.svg");
+  const canvas = renderPodiumCardCanvas(data, format, logoImage);
   const dataUrl = canvas.toDataURL("image/png");
   const blob = await new Promise<Blob | null>((resolve) => {
     canvas.toBlob((result) => resolve(result), "image/png");

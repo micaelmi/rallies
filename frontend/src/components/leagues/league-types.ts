@@ -1,10 +1,15 @@
 export const LEAGUE_MONTHLY_COIN_COST = 300;
-export const TOURNAMENT_CREATE_COIN_COST = 150;
+export const TOURNAMENT_CREATE_COIN_COST = 100;
 
 export type LeagueVisibility = "PUBLIC" | "PRIVATE";
 export type LeagueBillingStatus = "ACTIVE" | "EXPIRED";
 export type LeagueMatchFormat = "SINGLES" | "DOUBLES";
-export type TournamentStatus = "DRAFT" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED";
+export type TournamentStatus =
+  | "DRAFT"
+  | "IN_PROGRESS"
+  | "COMPLETED"
+  | "CANCELLED"
+  | "ARCHIVED";
 export type TournamentMode = "MANUAL_RESULTS" | "MANAGED_BRACKET";
 export type TournamentCategoryEntryStatus = "ACTIVE" | "CANCELLED_NO_QUORUM";
 export type MergeConflictResolution = "KEEP_HIGHER_POINTS" | "KEEP_TARGET";
@@ -53,9 +58,11 @@ export type TournamentParticipantView = {
   partnerClubName: string | null;
   userId?: string | null | undefined;
   linkedUsername?: string | null | undefined;
+  avatarUrl?: string | null | undefined;
   linkStatus?: LeaguePlayerLinkStatus | undefined;
   partnerUserId?: string | null | undefined;
   partnerLinkedUsername?: string | null | undefined;
+  partnerAvatarUrl?: string | null | undefined;
   partnerLinkStatus?: LeaguePlayerLinkStatus | undefined;
   seedNumber: number | null;
   groupId: string | null;
@@ -292,6 +299,7 @@ export type TournamentStageView = {
   status: TournamentStatus;
   mode: "MANUAL_RESULTS" | "MANAGED_BRACKET";
   categoryEntries: TournamentCategoryEntrySummaryView[];
+  createdAt?: string;
 };
 
 export type LeagueDetailView = {
@@ -315,6 +323,7 @@ export type LeagueDetailView = {
   updatedAt: string;
 };
 
+export type LeaguePlayerGender = "M" | "F";
 export type LeaguePlayerLinkStatus = "UNLINKED" | "PENDING" | "ACCEPTED" | "DECLINED";
 export type LeaguePlayerInviteStatus = "PENDING" | "ACCEPTED" | "DECLINED" | "CANCELLED";
 
@@ -326,6 +335,9 @@ export type LeaguePlayerWithHintsView = {
   clubName: string | null;
   affiliation: string | null;
   countryCode: string | null;
+  birthDate?: string | null;
+  gender?: LeaguePlayerGender | null;
+  rating?: number | null;
   userId: string | null;
   linkStatus: LeaguePlayerLinkStatus;
   linkedUsername: string | null;

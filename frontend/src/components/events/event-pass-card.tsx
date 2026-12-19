@@ -13,6 +13,7 @@ import { PaddleIcon, ThreeStarBallIcon } from "@/components/shared/sport-svgs";
 import { tactileButtonClasses } from "@/components/shared/tactile-button";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
+import { formatLocaleDate } from "@/lib/date-format";
 import { cn } from "@/lib/utils";
 
 export type EventPassCardItem = Pick<
@@ -96,14 +97,6 @@ export function EventPassCard({
   const tLanding = useTranslations("landing");
 
   const stamp = getDateStampParts(event.startAt, event.endAt, locale);
-  const dateFormatter = new Intl.DateTimeFormat(
-    locale === "pt-BR" ? "pt-BR" : "en-US",
-    {
-      month: "short",
-      day: "numeric",
-      year: "numeric"
-    }
-  );
   const locationParts = [event.city, event.state, event.country].filter(Boolean);
   const visibleTags = (event.tags ?? []).slice(0, 3);
   const extraTagCount = Math.max(0, (event.tags ?? []).length - 3);
@@ -176,9 +169,9 @@ export function EventPassCard({
             <p className="flex items-center gap-1.5">
               <Calendar className="h-3.5 w-3.5 shrink-0 text-primary" />
               <span className="truncate tabular-nums">
-                {dateFormatter.format(new Date(event.startAt))}
+                {formatLocaleDate(event.startAt, locale)}
                 {event.endAt && event.endAt !== event.startAt
-                  ? ` — ${dateFormatter.format(new Date(event.endAt))}`
+                  ? ` — ${formatLocaleDate(event.endAt, locale)}`
                   : ""}
               </span>
             </p>

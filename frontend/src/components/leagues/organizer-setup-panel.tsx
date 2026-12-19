@@ -28,6 +28,7 @@ import { DateTimePickerInput } from "@/components/ui/date-picker";
 import { Input } from "@/components/ui/input";
 import { dispatchWalletUpdated } from "@/components/wallet/wallet-balance-badge";
 import { getApiBaseUrl } from "@/lib/api/config";
+import { formatLocaleDate } from "@/lib/date-format";
 import { cn } from "@/lib/utils";
 import { CollapsibleOrganizerCard } from "./collapsible-organizer-card";
 import { UsernameAutocompleteInput } from "./username-autocomplete-input";
@@ -36,6 +37,7 @@ import {
   type LeagueCategoryView,
   type LeagueDetailView,
   type LeagueMatchFormat,
+  type LeaguePlayerGender,
   type LeaguePlayerWithHintsView,
   type LeagueSeasonView,
   type LeagueVisibility,
@@ -73,6 +75,14 @@ const toLocalDatetimeValue = (iso: string): string => {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 };
 
+function getTodayLocalDateTime(): string {
+  const now = new Date();
+  const yyyy = now.getFullYear();
+  const mm = String(now.getMonth() + 1).padStart(2, "0");
+  const dd = String(now.getDate()).padStart(2, "0");
+  return `${yyyy}-${mm}-${dd}T09:00`;
+}
+
 export function OrganizerSetupPanel({
   league,
   players,
@@ -84,6 +94,7 @@ export function OrganizerSetupPanel({
   onRefreshLeague
 }: OrganizerSetupPanelProps) {
   const t = useTranslations("leagues");
+  const tTournaments = useTranslations("tournaments");
   const locale = useLocale();
   const getToken = useOptionalAuthToken();
 
@@ -158,7 +169,7 @@ export function OrganizerSetupPanel({
   );
   const [stageName, setStageName] = useState("");
   const [stageLocation, setStageLocation] = useState("");
-  const [stageStartsAt, setStageStartsAt] = useState("2026-08-15T09:00");
+  const [stageStartsAt, setStageStartsAt] = useState(getTodayLocalDateTime);
   const [stageMode, setStageMode] = useState<TournamentMode>("MANUAL_RESULTS");
   const [isCreatingStage, setIsCreatingStage] = useState(false);
   const [stageFeedback, setStageFeedback] = useState<string | null>(null);
@@ -168,7 +179,7 @@ export function OrganizerSetupPanel({
   const [stageNumEdit, setStageNumEdit] = useState("");
   const [stageNameEdit, setStageNameEdit] = useState("");
   const [stageLocEdit, setStageLocEdit] = useState("");
-  const [stageStartsEdit, setStageStartsEdit] = useState("2026-08-15T09:00");
+  const [stageStartsEdit, setStageStartsEdit] = useState(getTodayLocalDateTime);
   const [stageModeEdit, setStageModeEdit] =
     useState<TournamentMode>("MANUAL_RESULTS");
   const [stageStatusEdit, setStageStatusEdit] =
@@ -179,12 +190,18 @@ export function OrganizerSetupPanel({
   const [rosterSearch, setRosterSearch] = useState("");
   const [newPlayerName, setNewPlayerName] = useState("");
   const [newPlayerClub, setNewPlayerClub] = useState("");
+  const [newPlayerBirthDate, setNewPlayerBirthDate] = useState("");
+  const [newPlayerGender, setNewPlayerGender] = useState<"" | LeaguePlayerGender>("");
+  const [newPlayerRating, setNewPlayerRating] = useState("");
   const [newPlayerUsername, setNewPlayerUsername] = useState("");
   const [isCreatingPlayer, setIsCreatingPlayer] = useState(false);
   const [editingPlayerId, setEditingPlayerId] = useState<string | null>(null);
   const [playerNameEdit, setPlayerNameEdit] = useState("");
   const [playerClubEdit, setPlayerClubEdit] = useState("");
   const [playerAffilEdit, setPlayerAffilEdit] = useState("");
+  const [playerBirthDateEdit, setPlayerBirthDateEdit] = useState("");
+  const [playerGenderEdit, setPlayerGenderEdit] = useState<"" | LeaguePlayerGender>("");
+  const [playerRatingEdit, setPlayerRatingEdit] = useState("");
   const [isSavingPlayer, setIsSavingPlayer] = useState(false);
 
   const [inviteUsernames, setInviteUsernames] = useState<Record<string, string>>(
@@ -541,6 +558,13 @@ export function OrganizerSetupPanel({
     setPlayerNameEdit(player.displayName);
     setPlayerClubEdit(player.clubName ?? "");
     setPlayerAffilEdit(player.affiliation ?? "");
+    setPlayerBirthDateEdit(player.birthDate ?? "");
+    setPlayerGenderEdit(player.gender ?? "");
+    setPlayerRatingEdit(
+      player.rating !== null && player.rating !== undefined
+        ? String(player.rating)
+        : ""
+    );
   };
 
   const handleSavePlayer = async (playerId: string) => {
@@ -550,6 +574,9 @@ export function OrganizerSetupPanel({
     setRosterError(null);
     try {
       const token = await getToken();
+      const parsedRating = playerRatingEdit.trim()
+        ? Math.max(0, Math.min(9999, Math.trunc(Number(playerRatingEdit))))
+        : null;
       const res = await fetch(
         `${getApiBaseUrl()}/leagues/${encodeURIComponent(league.id)}/players/${encodeURIComponent(playerId)}`,
         {
@@ -562,7 +589,13 @@ export function OrganizerSetupPanel({
           body: JSON.stringify({
             displayName: playerNameEdit.trim(),
             clubName: playerClubEdit.trim() || null,
-            affiliation: playerAffilEdit.trim() || null
+            affiliation: playerAffilEdit.trim() || null,
+            birthDate: playerBirthDateEdit.trim() || null,
+            gender: playerGenderEdit || null,
+            rating:
+              parsedRating !== null && Number.isFinite(parsedRating)
+                ? parsedRating
+                : null
           })
         }
       );
@@ -752,6 +785,19 @@ export function OrganizerSetupPanel({
           body: JSON.stringify({
             displayName: newPlayerName.trim(),
             ...(newPlayerClub.trim() ? { clubName: newPlayerClub.trim() } : {}),
+            ...(newPlayerBirthDate.trim()
+              ? { birthDate: newPlayerBirthDate.trim() }
+              : {}),
+            ...(newPlayerGender ? { gender: newPlayerGender } : {}),
+            ...(newPlayerRating.trim() &&
+            Number.isFinite(Number(newPlayerRating))
+              ? {
+                  rating: Math.max(
+                    0,
+                    Math.min(9999, Math.trunc(Number(newPlayerRating)))
+                  )
+                }
+              : {}),
             ...(cleanUser ? { username: cleanUser } : {})
           })
         }
@@ -767,6 +813,9 @@ export function OrganizerSetupPanel({
 
       setNewPlayerName("");
       setNewPlayerClub("");
+      setNewPlayerBirthDate("");
+      setNewPlayerGender("");
+      setNewPlayerRating("");
       setNewPlayerUsername("");
       setRosterFeedback(
         cleanUser
@@ -1474,8 +1523,13 @@ export function OrganizerSetupPanel({
             <div className="flex items-center gap-1.5">
               <Badge variant="secondary">{league.stages.length}</Badge>
               <Badge variant="outline">
-                {TOURNAMENT_CREATE_COIN_COST}{" "}
-                {t("pointsUnit").replace("pts", "Coins")}
+                {t("stageCostBadge", { cost: TOURNAMENT_CREATE_COIN_COST })}
+              </Badge>
+              <Badge
+                variant="secondary"
+                className="border border-emerald-500/40 bg-emerald-500/15 text-emerald-300 text-[10px]"
+              >
+                {t("stageDiscountBadge")}
               </Badge>
             </div>
           }
@@ -1647,10 +1701,21 @@ export function OrganizerSetupPanel({
                               }
                               className="h-8 rounded-lg border border-input bg-background px-2 text-xs"
                             >
-                              <option value="DRAFT">DRAFT</option>
-                              <option value="IN_PROGRESS">IN_PROGRESS</option>
-                              <option value="COMPLETED">COMPLETED</option>
-                              <option value="CANCELLED">CANCELLED</option>
+                              <option value="DRAFT">
+                                {tTournaments("statusLabels.DRAFT")}
+                              </option>
+                              <option value="IN_PROGRESS">
+                                {tTournaments("statusLabels.IN_PROGRESS")}
+                              </option>
+                              <option value="COMPLETED">
+                                {tTournaments("statusLabels.COMPLETED")}
+                              </option>
+                              <option value="CANCELLED">
+                                {tTournaments("statusLabels.CANCELLED")}
+                              </option>
+                              <option value="ARCHIVED">
+                                {tTournaments("statusLabels.ARCHIVED")}
+                              </option>
                             </select>
                           </div>
                           <div className="flex items-center gap-1">
@@ -1690,7 +1755,7 @@ export function OrganizerSetupPanel({
                                 : t("stageModeManual")}
                             </Badge>
                             <Badge variant="secondary" className="text-[10px]">
-                              {st.status}
+                              {tTournaments(`statusLabels.${st.status}`)}
                             </Badge>
                           </div>
                           <p className="text-muted-foreground">
@@ -1781,54 +1846,105 @@ export function OrganizerSetupPanel({
 
         <form
           onSubmit={handleCreatePlayer}
-          className="grid gap-2 rounded-xl border border-border bg-muted p-3.5 sm:grid-cols-[1.2fr_1fr_1.2fr_auto] sm:items-end"
+          className="space-y-2.5 rounded-xl border border-border bg-muted p-3.5"
           data-testid="add-roster-player-form"
         >
-          <label className="space-y-1">
-            <span className="text-[11px] font-medium text-muted-foreground">
-              {t("playerNameLabel")}
-            </span>
-            <Input
-              required
-              value={newPlayerName}
-              onChange={(e) => setNewPlayerName(e.target.value)}
-              placeholder={t("quickCreatePlayerName")}
-              data-testid="roster-new-player-name-input"
-            />
-          </label>
-          <label className="space-y-1">
-            <span className="text-[11px] font-medium text-muted-foreground">
-              {t("playerClubLabel")}
-            </span>
-            <Input
-              value={newPlayerClub}
-              onChange={(e) => setNewPlayerClub(e.target.value)}
-              placeholder={t("quickCreatePlayerClub")}
-              data-testid="roster-new-player-club-input"
-            />
-          </label>
-          <div className="space-y-1">
-            <span className="text-[11px] font-medium text-muted-foreground">
-              {t("usernameAutocompleteLabel")}
-            </span>
-            <UsernameAutocompleteInput
-              value={newPlayerUsername}
-              onChange={setNewPlayerUsername}
-              testIdPrefix="roster-new-player-username"
-            />
+          <div className="grid gap-2 sm:grid-cols-3">
+            <label className="space-y-1">
+              <span className="text-[11px] font-medium text-muted-foreground">
+                {t("playerNameLabel")}
+              </span>
+              <Input
+                required
+                value={newPlayerName}
+                onChange={(e) => setNewPlayerName(e.target.value)}
+                placeholder={t("quickCreatePlayerName")}
+                data-testid="roster-new-player-name-input"
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="text-[11px] font-medium text-muted-foreground">
+                {t("playerClubLabel")}
+              </span>
+              <Input
+                value={newPlayerClub}
+                onChange={(e) => setNewPlayerClub(e.target.value)}
+                placeholder={t("quickCreatePlayerClub")}
+                data-testid="roster-new-player-club-input"
+              />
+            </label>
+            <div className="space-y-1">
+              <span className="text-[11px] font-medium text-muted-foreground">
+                {t("usernameAutocompleteLabel")}
+              </span>
+              <UsernameAutocompleteInput
+                value={newPlayerUsername}
+                onChange={setNewPlayerUsername}
+                testIdPrefix="roster-new-player-username"
+              />
+            </div>
           </div>
-          <Button
-            type="submit"
-            size="sm"
-            disabled={isCreatingPlayer || !newPlayerName.trim()}
-            className="gap-1.5"
-            data-testid="roster-add-player-btn"
-          >
-            <UserPlus className="h-3.5 w-3.5" />
-            <span>
-              {isCreatingPlayer ? t("creatingPlayer") : t("createPlayerSubmit")}
-            </span>
-          </Button>
+
+          <div className="grid gap-2 sm:grid-cols-[1fr_0.8fr_1fr_auto] sm:items-end">
+            <div className="space-y-1">
+              <span className="text-[11px] font-medium text-muted-foreground">
+                {t("playerBirthDateLabel")}
+              </span>
+              <DateTimePickerInput
+                showTime={false}
+                value={newPlayerBirthDate}
+                onChange={setNewPlayerBirthDate}
+                max={new Date().toISOString().slice(0, 10)}
+                captionLayout="dropdown"
+                startMonth={new Date(1920, 0)}
+                endMonth={new Date()}
+                testId="roster-new-player-birthdate-input"
+              />
+            </div>
+            <label className="space-y-1">
+              <span className="text-[11px] font-medium text-muted-foreground">
+                {t("playerGenderLabel")}
+              </span>
+              <select
+                value={newPlayerGender}
+                onChange={(e) =>
+                  setNewPlayerGender(e.target.value as "" | LeaguePlayerGender)
+                }
+                className="flex h-10 w-full rounded-lg border border-input bg-background px-2.5 text-sm"
+                data-testid="roster-new-player-gender-select"
+              >
+                <option value="">{t("playerGenderNone")}</option>
+                <option value="M">{t("playerGenderM")}</option>
+                <option value="F">{t("playerGenderF")}</option>
+              </select>
+            </label>
+            <label className="space-y-1">
+              <span className="text-[11px] font-medium text-muted-foreground">
+                {t("playerRatingLabel")}
+              </span>
+              <Input
+                type="number"
+                min={0}
+                max={9999}
+                value={newPlayerRating}
+                onChange={(e) => setNewPlayerRating(e.target.value)}
+                placeholder={t("playerRatingPlaceholder")}
+                data-testid="roster-new-player-rating-input"
+              />
+            </label>
+            <Button
+              type="submit"
+              size="sm"
+              disabled={isCreatingPlayer || !newPlayerName.trim()}
+              className="h-10 gap-1.5"
+              data-testid="roster-add-player-btn"
+            >
+              <UserPlus className="h-3.5 w-3.5" />
+              <span>
+                {isCreatingPlayer ? t("creatingPlayer") : t("createPlayerSubmit")}
+              </span>
+            </Button>
+          </div>
         </form>
 
         {/* Search Player Roster */}
@@ -1918,47 +2034,88 @@ export function OrganizerSetupPanel({
                   className="flex flex-col gap-2.5 rounded-lg border border-border bg-card px-3.5 py-2.5"
                 >
                   {isEditing ? (
-                    <div className="grid gap-2 sm:grid-cols-[1.2fr_1fr_1fr_auto] sm:items-center">
-                      <Input
-                        value={playerNameEdit}
-                        onChange={(e) => setPlayerNameEdit(e.target.value)}
-                        placeholder={t("playerNameLabel")}
-                        className="h-8 text-xs"
-                        data-testid={`roster-edit-name-input-${player.id}`}
-                      />
-                      <Input
-                        value={playerClubEdit}
-                        onChange={(e) => setPlayerClubEdit(e.target.value)}
-                        placeholder={t("playerClubLabel")}
-                        className="h-8 text-xs"
-                        data-testid={`roster-edit-club-input-${player.id}`}
-                      />
-                      <Input
-                        value={playerAffilEdit}
-                        onChange={(e) => setPlayerAffilEdit(e.target.value)}
-                        placeholder="Affiliation"
-                        className="h-8 text-xs"
-                      />
-                      <div className="flex items-center gap-1">
-                        <Button
-                          type="button"
-                          size="sm"
-                          disabled={isSavingPlayer}
-                          onClick={() => void handleSavePlayer(player.id)}
-                          className="h-8 px-2.5 text-xs"
-                          data-testid={`roster-save-btn-${player.id}`}
+                    <div className="space-y-2">
+                      <div className="grid gap-2 sm:grid-cols-3">
+                        <Input
+                          value={playerNameEdit}
+                          onChange={(e) => setPlayerNameEdit(e.target.value)}
+                          placeholder={t("playerNameLabel")}
+                          className="h-8 text-xs"
+                          data-testid={`roster-edit-name-input-${player.id}`}
+                        />
+                        <Input
+                          value={playerClubEdit}
+                          onChange={(e) => setPlayerClubEdit(e.target.value)}
+                          placeholder={t("playerClubLabel")}
+                          className="h-8 text-xs"
+                          data-testid={`roster-edit-club-input-${player.id}`}
+                        />
+                        <Input
+                          value={playerAffilEdit}
+                          onChange={(e) => setPlayerAffilEdit(e.target.value)}
+                          placeholder={t("playerAffiliationLabel")}
+                          className="h-8 text-xs"
+                        />
+                      </div>
+                      <div className="grid gap-2 sm:grid-cols-[1fr_0.8fr_1fr_auto] sm:items-center">
+                        <DateTimePickerInput
+                          showTime={false}
+                          value={playerBirthDateEdit}
+                          onChange={setPlayerBirthDateEdit}
+                          max={new Date().toISOString().slice(0, 10)}
+                          captionLayout="dropdown"
+                          startMonth={new Date(1920, 0)}
+                          endMonth={new Date()}
+                          buttonClassName="h-8 text-xs px-2.5"
+                          testId={`roster-edit-birthdate-input-${player.id}`}
+                        />
+                        <select
+                          aria-label={t("playerGenderLabel")}
+                          value={playerGenderEdit}
+                          onChange={(e) =>
+                            setPlayerGenderEdit(
+                              e.target.value as "" | LeaguePlayerGender
+                            )
+                          }
+                          className="flex h-8 w-full rounded-lg border border-input bg-background px-2 text-xs"
+                          data-testid={`roster-edit-gender-select-${player.id}`}
                         >
-                          {t("savePlayerCta")}
-                        </Button>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => setEditingPlayerId(null)}
-                          className="h-8 px-2 text-xs"
-                        >
-                          {t("cancelCreate")}
-                        </Button>
+                          <option value="">{t("playerGenderNone")}</option>
+                          <option value="M">{t("playerGenderM")}</option>
+                          <option value="F">{t("playerGenderF")}</option>
+                        </select>
+                        <Input
+                          type="number"
+                          min={0}
+                          max={9999}
+                          aria-label={t("playerRatingLabel")}
+                          value={playerRatingEdit}
+                          onChange={(e) => setPlayerRatingEdit(e.target.value)}
+                          placeholder={t("playerRatingPlaceholder")}
+                          className="h-8 text-xs"
+                          data-testid={`roster-edit-rating-input-${player.id}`}
+                        />
+                        <div className="flex items-center gap-1 justify-end">
+                          <Button
+                            type="button"
+                            size="sm"
+                            disabled={isSavingPlayer}
+                            onClick={() => void handleSavePlayer(player.id)}
+                            className="h-8 px-2.5 text-xs"
+                            data-testid={`roster-save-btn-${player.id}`}
+                          >
+                            {t("savePlayerCta")}
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => setEditingPlayerId(null)}
+                            className="h-8 px-2 text-xs"
+                          >
+                            {t("cancelCreate")}
+                          </Button>
+                        </div>
                       </div>
                     </div>
                   ) : (
@@ -1971,6 +2128,31 @@ export function OrganizerSetupPanel({
                           {player.clubName ? (
                             <span className="text-xs text-muted-foreground">
                               ({player.clubName})
+                            </span>
+                          ) : null}
+                          {player.gender ? (
+                            <Badge
+                              variant="outline"
+                              className="text-[10px] font-semibold"
+                            >
+                              {player.gender}
+                            </Badge>
+                          ) : null}
+                          {player.rating !== null &&
+                          player.rating !== undefined ? (
+                            <Badge
+                              variant="outline"
+                              className="border-amber-500/40 bg-amber-500/10 text-[10px] font-semibold text-amber-300 tabular-nums"
+                            >
+                              {t("playerRatingBadge", { rating: player.rating })}
+                            </Badge>
+                          ) : null}
+                          {player.birthDate ? (
+                            <span className="text-[11px] text-muted-foreground tabular-nums">
+                              {formatLocaleDate(
+                                `${player.birthDate}T12:00:00`,
+                                locale
+                              )}
                             </span>
                           ) : null}
                           <Badge

@@ -9,6 +9,7 @@ import {
   type SteppedPodiumSlot
 } from "@/components/leagues/stepped-podium";
 import { useOptionalAuthToken } from "@/components/shared/client-auth-token";
+import { PlayerFallbackAvatar } from "@/components/shared/sport-svgs";
 import { TactileButton } from "@/components/shared/tactile-button";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
@@ -20,6 +21,7 @@ import type {
 } from "@/components/leagues/league-types";
 import { matchesAthleteQuery } from "@/components/leagues/tournament-search-utils";
 import { getApiBaseUrl } from "@/lib/api/config";
+import { formatLocaleDate } from "@/lib/date-format";
 import { cn } from "@/lib/utils";
 import type { PodiumShareData, PodiumShareEntry } from "./podium-share-card";
 import { TournamentPodiumShareModal } from "./tournament-podium-share-modal";
@@ -41,6 +43,8 @@ type TournamentStandingsViewProps = {
 type EnrichedStandingRow = PlacementPreviewItemView & {
   clubName: string | null;
   partnerClubName: string | null;
+  avatarUrl: string | null;
+  partnerAvatarUrl: string | null;
   seedNumber: number | null;
   linkedUsername: string | null;
   partnerLinkedUsername: string | null;
@@ -106,6 +110,8 @@ export function TournamentStandingsView({
           ...item,
           clubName: participant?.clubName ?? null,
           partnerClubName: participant?.partnerClubName ?? null,
+          avatarUrl: participant?.avatarUrl ?? null,
+          partnerAvatarUrl: participant?.partnerAvatarUrl ?? null,
           seedNumber: participant?.seedNumber ?? null,
           linkedUsername: participant?.linkedUsername ?? null,
           partnerLinkedUsername: participant?.partnerLinkedUsername ?? null,
@@ -189,12 +195,8 @@ export function TournamentStandingsView({
 
     let dateLabel: string | null = null;
     if (startsAt) {
-      const parsed = new Date(startsAt);
-      if (!Number.isNaN(parsed.getTime())) {
-        dateLabel = new Intl.DateTimeFormat(locale, {
-          dateStyle: "medium"
-        }).format(parsed);
-      }
+      const formatted = formatLocaleDate(startsAt, locale);
+      dateLabel = formatted === "—" ? null : formatted;
     }
 
     let resolvedUrl = sharePath ?? "";
@@ -277,8 +279,10 @@ export function TournamentStandingsView({
                 id: `${entry.leaguePlayerId}-${entry.partnerPlayerId ?? idx}`,
                 displayName: entry.displayName,
                 clubName: entry.clubName,
+                avatarUrl: entry.avatarUrl,
                 partnerDisplayName: entry.partnerDisplayName,
                 partnerClubName: entry.partnerClubName,
+                partnerAvatarUrl: entry.partnerAvatarUrl,
                 pointsLabel: showPoints
                   ? `+${entry.pointsAwarded} ${tLeagues("pointsUnit")}`
                   : null
@@ -385,6 +389,40 @@ export function TournamentStandingsView({
                       </td>
                       <td className="py-2.5 pr-3">
                         <div className="flex flex-wrap items-center gap-2">
+                          <div className="flex shrink-0 items-center -space-x-1.5">
+                            <div className="h-6 w-6 overflow-hidden rounded-full border border-border bg-muted">
+                              {row.avatarUrl ? (
+                                <img
+                                  src={row.avatarUrl}
+                                  alt={row.displayName}
+                                  className="h-full w-full object-cover"
+                                />
+                              ) : (
+                                <PlayerFallbackAvatar
+                                  seed={row.linkedUsername ?? row.leaguePlayerId}
+                                />
+                              )}
+                            </div>
+                            {row.partnerDisplayName ? (
+                              <div className="h-6 w-6 overflow-hidden rounded-full border border-border bg-muted">
+                                {row.partnerAvatarUrl ? (
+                                  <img
+                                    src={row.partnerAvatarUrl}
+                                    alt={row.partnerDisplayName}
+                                    className="h-full w-full object-cover"
+                                  />
+                                ) : (
+                                  <PlayerFallbackAvatar
+                                    seed={
+                                      row.partnerLinkedUsername ??
+                                      row.partnerPlayerId ??
+                                      `${row.leaguePlayerId}-partner`
+                                    }
+                                  />
+                                )}
+                              </div>
+                            ) : null}
+                          </div>
                           <span className="font-medium text-foreground">
                             {athleteName}
                           </span>

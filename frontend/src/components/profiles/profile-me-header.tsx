@@ -153,6 +153,7 @@ function ProfileMeHeaderInner({
                     />
                   ) : (
                     <PlayerFallbackAvatar
+                      seed={profile.username}
                       playStyle={profile.playStyle}
                       gripStyle={profile.gripStyle}
                     />
@@ -181,6 +182,7 @@ function ProfileMeHeaderInner({
                   />
                 ) : (
                   <PlayerFallbackAvatar
+                    seed={profile.username}
                     playStyle={profile.playStyle}
                     gripStyle={profile.gripStyle}
                   />

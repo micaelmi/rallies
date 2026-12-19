@@ -6,11 +6,14 @@ import { useLocale, useTranslations } from "next-intl";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { formatMatchScheduleLabel } from "@/lib/date-format";
 import { cn } from "@/lib/utils";
 import type {
   KnockoutSlotSource,
+  PlacementPreviewItemView,
   TournamentGroupView,
-  TournamentMatchView
+  TournamentMatchView,
+  TournamentParticipantView
 } from "./league-types";
 import { matchesAthleteQuery } from "./tournament-search-utils";
 
@@ -25,6 +28,9 @@ type TournamentBracketTreeProps = {
   onAdvanceKnockout?: (() => Promise<void>) | undefined;
   searchQuery?: string | undefined;
   onSelectMatch: (match: TournamentMatchView) => void;
+  placementPreview?: PlacementPreviewItemView[] | undefined;
+  participants?: TournamentParticipantView[] | undefined;
+  isFinished?: boolean | undefined;
 };
 
 function formatOrdinal(n: number, locale: string): string {
@@ -55,7 +61,10 @@ export function TournamentBracketTree({
   isAdvancingKnockout = false,
   onAdvanceKnockout,
   searchQuery,
-  onSelectMatch
+  onSelectMatch,
+  placementPreview,
+  participants,
+  isFinished
 }: TournamentBracketTreeProps) {
   const t = useTranslations("leagues.bracket");
   const locale = useLocale();
@@ -78,6 +87,55 @@ export function TournamentBracketTree({
       matches: (byRound.get(r) ?? []).sort((a, b) => a.matchOrder - b.matchOrder)
     }));
   }, [knockoutMatches]);
+
+  const podiumHighlightIds = useMemo(() => {
+    const allPlayable = [
+      ...knockoutMatches,
+      ...(thirdPlaceMatch ? [thirdPlaceMatch] : [])
+    ].filter((m) => m.status !== "BYE");
+    const allDone =
+      allPlayable.length > 0 &&
+      allPlayable.every(
+        (m) => m.status === "COMPLETED" || m.status === "WALKOVER"
+      );
+
+    if (!allDone && !isFinished) {
+      return { championId: null as string | null, runnerUpId: null as string | null };
+    }
+
+    const maxRound = rounds.reduce((acc, r) => Math.max(acc, r.roundNumber), 0);
+    const finalMatch = knockoutMatches.find(
+      (m) => m.roundNumber === maxRound && m.stageType !== "THIRD_PLACE"
+    );
+    if (
+      finalMatch &&
+      (finalMatch.status === "COMPLETED" || finalMatch.status === "WALKOVER") &&
+      finalMatch.winnerId
+    ) {
+      const championId = finalMatch.winnerId;
+      const runnerUpId =
+        finalMatch.player1Id === championId
+          ? finalMatch.player2Id
+          : finalMatch.player1Id;
+      return { championId, runnerUpId };
+    }
+
+    if (placementPreview && participants) {
+      const p1Item = placementPreview.find((p) => p.placement === 1);
+      const p2Item = placementPreview.find((p) => p.placement === 2);
+      const findPid = (item: PlacementPreviewItemView | undefined) =>
+        item
+          ? (participants.find(
+              (p) =>
+                p.leaguePlayerId === item.leaguePlayerId &&
+                (p.partnerPlayerId ?? null) === (item.partnerPlayerId ?? null)
+            )?.id ?? null)
+          : null;
+      return { championId: findPid(p1Item), runnerUpId: findPid(p2Item) };
+    }
+
+    return { championId: null as string | null, runnerUpId: null as string | null };
+  }, [isFinished, knockoutMatches, participants, placementPreview, rounds, thirdPlaceMatch]);
 
   const groupMatchesSearchMap = useMemo(() => {
     const map = new Map<string, boolean>();
@@ -186,14 +244,27 @@ export function TournamentBracketTree({
 
   const renderMatchCard = (m: TournamentMatchView) => {
     const isBye = m.status === "BYE";
+    const isCompleted = m.status === "COMPLETED" || m.status === "WALKOVER";
     const matchIsProjected = isProjected || Boolean(m.isProjected);
-    const playable =
-      !matchIsProjected &&
-      canManage &&
+    const playable = !matchIsProjected && canManage && !isBye;
+    const p1Won = !isBye && m.winnerId !== null && m.winnerId === m.player1Id;
+    const p2Won = !isBye && m.winnerId !== null && m.winnerId === m.player2Id;
+    const p1IsChamp =
       !isBye &&
-      Boolean(m.player1Id && m.player2Id);
-    const p1Won = m.winnerId !== null && m.winnerId === m.player1Id;
-    const p2Won = m.winnerId !== null && m.winnerId === m.player2Id;
+      Boolean(podiumHighlightIds.championId) &&
+      m.player1Id === podiumHighlightIds.championId;
+    const p2IsChamp =
+      !isBye &&
+      Boolean(podiumHighlightIds.championId) &&
+      m.player2Id === podiumHighlightIds.championId;
+    const p1IsRunnerUp =
+      !isBye &&
+      Boolean(podiumHighlightIds.runnerUpId) &&
+      m.player1Id === podiumHighlightIds.runnerUpId;
+    const p2IsRunnerUp =
+      !isBye &&
+      Boolean(podiumHighlightIds.runnerUpId) &&
+      m.player2Id === podiumHighlightIds.runnerUpId;
     const hasSearch = Boolean(trimmedSearch);
     const p1Hit = hasSearch && slotMatchesAthleteSearch(m.player1Name, m.player1Source);
     const p2Hit = hasSearch && slotMatchesAthleteSearch(m.player2Name, m.player2Source);
@@ -207,10 +278,14 @@ export function TournamentBracketTree({
         onClick={() => playable && onSelectMatch(m)}
         data-testid={`bracket-match-card-${m.id}`}
         className={cn(
-          "w-full rounded-xl border border-border bg-card p-3 text-left text-xs shadow-sm transition-all",
-          matchIsProjected && "border-dashed",
-          playable && "hover:border-primary/60 hover:bg-muted cursor-pointer",
-          isBye && "opacity-75 border-dashed",
+          "w-full rounded-xl border p-3 text-left text-xs shadow-sm transition-all",
+          isBye
+            ? "border-dashed border-border/50 bg-muted/25 opacity-60"
+            : isCompleted
+              ? "border-emerald-500/35 border-l-2 border-l-emerald-500 bg-card"
+              : "border-border border-l-2 border-l-blue-500/60 bg-card",
+          matchIsProjected && !isBye && "border-dashed",
+          playable && "hover:border-primary/60 hover:bg-muted/80 cursor-pointer",
           hasSearch &&
             isMatchHit &&
             "border-primary ring-2 ring-primary/40 bg-primary/5",
@@ -232,7 +307,7 @@ export function TournamentBracketTree({
             {m.matchTime ? (
               <span className="inline-flex items-center gap-0.5 tabular-nums">
                 <Clock className="h-2.5 w-2.5" />
-                {m.matchTime}
+                {formatMatchScheduleLabel(m.matchTime, locale)}
               </span>
             ) : null}
           </span>
@@ -244,12 +319,22 @@ export function TournamentBracketTree({
               </Badge>
             ) : null}
             {isBye ? (
-              <Badge variant="outline" className="h-4 px-1.5 text-[10px]">
+              <Badge
+                variant="outline"
+                className="h-4 border-dashed px-1.5 text-[10px] text-muted-foreground"
+              >
                 {t("byeBadge")}
               </Badge>
             ) : m.status === "WALKOVER" ? (
               <Badge variant="outline" className="h-4 px-1.5 text-[10px]">
                 W.O.
+              </Badge>
+            ) : isCompleted ? (
+              <Badge
+                variant="success"
+                className="h-4 px-1.5 text-[9px]"
+              >
+                {t("statusFinishedBadge")}
               </Badge>
             ) : (
               <span>Bo{m.bestOfSets}</span>
@@ -261,7 +346,15 @@ export function TournamentBracketTree({
           <div
             className={cn(
               "flex items-center justify-between gap-2 rounded-md px-2 py-1",
-              p1Won ? "bg-primary/15 font-semibold text-primary" : "bg-muted",
+              isBye
+                ? "bg-muted/40 text-muted-foreground"
+                : p1IsChamp
+                  ? "bg-amber-500/20 font-bold text-amber-200 ring-1 ring-amber-400/60"
+                  : p1IsRunnerUp
+                    ? "bg-slate-400/20 font-bold text-slate-100 ring-1 ring-slate-300/60"
+                    : p1Won
+                      ? "bg-emerald-500/15 font-semibold text-emerald-300"
+                      : "bg-muted",
               p1Hit && "ring-1 ring-primary/60 bg-primary/15 font-semibold"
             )}
           >
@@ -271,16 +364,22 @@ export function TournamentBracketTree({
               isBye && !m.player1Name && !m.player1Source
             )}
             <span className="font-mono font-bold tabular-nums">
-              {m.status === "COMPLETED" || m.status === "WALKOVER"
-                ? m.player1SetsWon
-                : "-"}
+              {isCompleted ? m.player1SetsWon : "-"}
             </span>
           </div>
 
           <div
             className={cn(
               "flex items-center justify-between gap-2 rounded-md px-2 py-1",
-              p2Won ? "bg-primary/15 font-semibold text-primary" : "bg-muted",
+              isBye
+                ? "bg-muted/40 text-muted-foreground"
+                : p2IsChamp
+                  ? "bg-amber-500/20 font-bold text-amber-200 ring-1 ring-amber-400/60"
+                  : p2IsRunnerUp
+                    ? "bg-slate-400/20 font-bold text-slate-100 ring-1 ring-slate-300/60"
+                    : p2Won
+                      ? "bg-emerald-500/15 font-semibold text-emerald-300"
+                      : "bg-muted",
               p2Hit && "ring-1 ring-primary/60 bg-primary/15 font-semibold"
             )}
           >
@@ -290,9 +389,7 @@ export function TournamentBracketTree({
               isBye && !m.player2Name && !m.player2Source
             )}
             <span className="font-mono font-bold tabular-nums">
-              {m.status === "COMPLETED" || m.status === "WALKOVER"
-                ? m.player2SetsWon
-                : "-"}
+              {isCompleted ? m.player2SetsWon : "-"}
             </span>
           </div>
         </div>

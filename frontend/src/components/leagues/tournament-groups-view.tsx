@@ -19,6 +19,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { getApiBaseUrl } from "@/lib/api/config";
+import { formatMatchScheduleLabel } from "@/lib/date-format";
 import { cn } from "@/lib/utils";
 import type {
   BracketEngineView,
@@ -116,6 +117,26 @@ function GroupCard<T extends BracketEngineView = TournamentBracketResponseView>(
       setIsSavingTiebreak(false);
     }
   };
+
+  const isCategoryFinished = Boolean(
+    bracket.readyToPublish || bracket.config.publishedAt
+  );
+  const podiumIds = (() => {
+    if (!isCategoryFinished || !bracket.placementPreview.length) {
+      return { championId: null as string | null, runnerUpId: null as string | null };
+    }
+    const p1Item = bracket.placementPreview.find((p) => p.placement === 1);
+    const p2Item = bracket.placementPreview.find((p) => p.placement === 2);
+    const findPid = (item: (typeof bracket.placementPreview)[number] | undefined) =>
+      item
+        ? (bracket.participants.find(
+            (p) =>
+              p.leaguePlayerId === item.leaguePlayerId &&
+              (p.partnerPlayerId ?? null) === (item.partnerPlayerId ?? null)
+          )?.id ?? null)
+        : null;
+    return { championId: findPid(p1Item), runnerUpId: findPid(p2Item) };
+  })();
 
   const advancingPerGroup =
     bracket.config.format === "GROUPS_AND_KNOCKOUT"
@@ -317,8 +338,22 @@ function GroupCard<T extends BracketEngineView = TournamentBracketResponseView>(
             <div className="mt-2 space-y-1.5">
               {group.matches.map((m) => {
                 const clickable = bracket.canManage;
+                const isCompleted =
+                  m.status === "COMPLETED" || m.status === "WALKOVER";
                 const p1Won = m.winnerId && m.winnerId === m.player1Id;
                 const p2Won = m.winnerId && m.winnerId === m.player2Id;
+                const p1IsChamp =
+                  Boolean(podiumIds.championId) &&
+                  m.player1Id === podiumIds.championId;
+                const p2IsChamp =
+                  Boolean(podiumIds.championId) &&
+                  m.player2Id === podiumIds.championId;
+                const p1IsRunnerUp =
+                  Boolean(podiumIds.runnerUpId) &&
+                  m.player1Id === podiumIds.runnerUpId;
+                const p2IsRunnerUp =
+                  Boolean(podiumIds.runnerUpId) &&
+                  m.player2Id === podiumIds.runnerUpId;
                 const isMatchHit = Boolean(
                   trimmedSearch &&
                     matchesAthleteQuery(trimmedSearch, m.player1Name, m.player2Name)
@@ -331,34 +366,55 @@ function GroupCard<T extends BracketEngineView = TournamentBracketResponseView>(
                     onClick={() => clickable && onSelectMatch(m)}
                     data-testid={`bracket-match-card-${m.id}`}
                     className={cn(
-                      "flex w-full items-center justify-between gap-2 rounded-lg border border-border bg-muted px-3 py-2 text-left text-xs transition-colors",
+                      "flex w-full items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left text-xs transition-colors",
+                      isCompleted
+                        ? "border-emerald-500/35 border-l-2 border-l-emerald-500 bg-card/80"
+                        : "border-border border-l-2 border-l-blue-500/60 bg-muted",
                       clickable &&
                         "hover:border-primary/50 hover:bg-card cursor-pointer",
                       isMatchHit && "border-primary/60 bg-primary/5"
                     )}
                   >
-                    <div className="min-w-0 flex-1 space-y-0.5">
-                      <div className={cn("truncate", p1Won && "font-bold text-primary")}>
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <div
+                        className={cn(
+                          "truncate rounded px-1.5 py-0.5",
+                          p1IsChamp
+                            ? "bg-amber-500/20 font-bold text-amber-200 ring-1 ring-amber-400/60"
+                            : p1IsRunnerUp
+                              ? "bg-slate-400/20 font-bold text-slate-100 ring-1 ring-slate-300/60"
+                              : p1Won && "font-bold text-emerald-300"
+                        )}
+                      >
                         {m.player1Name ?? t("tbdPlayer")}
                       </div>
-                      <div className={cn("truncate", p2Won && "font-bold text-primary")}>
+                      <div
+                        className={cn(
+                          "truncate rounded px-1.5 py-0.5",
+                          p2IsChamp
+                            ? "bg-amber-500/20 font-bold text-amber-200 ring-1 ring-amber-400/60"
+                            : p2IsRunnerUp
+                              ? "bg-slate-400/20 font-bold text-slate-100 ring-1 ring-slate-300/60"
+                              : p2Won && "font-bold text-emerald-300"
+                        )}
+                      >
                         {m.player2Name ?? t("tbdPlayer")}
                       </div>
                       {m.setScores.length > 0 ? (
-                        <div className="pt-0.5 text-[10px] font-mono text-muted-foreground">
+                        <div className="px-1.5 pt-0.5 text-[10px] font-mono text-muted-foreground">
                           {t("partialsLabel")}{" "}
                           {m.setScores.map((s) => `${s.p1}-${s.p2}`).join(" · ")}
                         </div>
                       ) : null}
                       {m.tableNumber || m.matchTime ? (
-                        <div className="flex flex-wrap items-center gap-2 pt-0.5 text-[10px] text-muted-foreground">
+                        <div className="flex flex-wrap items-center gap-2 px-1.5 pt-0.5 text-[10px] text-muted-foreground">
                           {m.tableNumber ? (
                             <span>{t("tableBadge", { table: m.tableNumber })}</span>
                           ) : null}
                           {m.matchTime ? (
                             <span className="inline-flex items-center gap-1 tabular-nums">
                               <Clock className="h-2.5 w-2.5" />
-                              {m.matchTime}
+                              {formatMatchScheduleLabel(m.matchTime, locale)}
                             </span>
                           ) : null}
                         </div>

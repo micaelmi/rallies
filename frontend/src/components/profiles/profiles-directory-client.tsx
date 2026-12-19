@@ -260,6 +260,7 @@ export function ProfilesDirectoryClient({
                         <PlayerFallbackAvatar
                           playStyle={player.playStyle}
                           gripStyle={player.gripStyle}
+                          seed={player.username}
                         />
                       )}
                     </div>

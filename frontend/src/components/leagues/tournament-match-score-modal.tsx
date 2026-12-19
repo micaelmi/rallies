@@ -8,6 +8,7 @@ import { useOptionalAuthToken } from "@/components/shared/client-auth-token";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { DateTimePickerInput } from "@/components/ui/date-picker";
 import { Input } from "@/components/ui/input";
 import { getApiBaseUrl } from "@/lib/api/config";
 import type {
@@ -27,9 +28,19 @@ type TournamentMatchScoreModalProps<T extends BracketEngineView = TournamentBrac
   matchFormat: LeagueMatchFormat;
   match: TournamentMatchView | null;
   participants: TournamentParticipantView[];
+  tournamentStartsAt?: string | null | undefined;
   onClose: () => void;
   onUpdated: (next: T) => void;
 };
+
+function toDatePrefix(iso: string | null | undefined): string {
+  const d = iso ? new Date(iso) : new Date();
+  const valid = Number.isNaN(d.getTime()) ? new Date() : d;
+  const yyyy = valid.getFullYear();
+  const mm = String(valid.getMonth() + 1).padStart(2, "0");
+  const dd = String(valid.getDate()).padStart(2, "0");
+  return `${yyyy}-${mm}-${dd}`;
+}
 
 export function TournamentMatchScoreModal<T extends BracketEngineView = TournamentBracketResponseView>({
   leagueId,
@@ -39,6 +50,7 @@ export function TournamentMatchScoreModal<T extends BracketEngineView = Tourname
   matchFormat,
   match,
   participants,
+  tournamentStartsAt,
   onClose,
   onUpdated
 }: TournamentMatchScoreModalProps<T>) {
@@ -63,7 +75,15 @@ export function TournamentMatchScoreModal<T extends BracketEngineView = Tourname
   useEffect(() => {
     if (!match) return;
     setTableNumber(match.tableNumber ?? "");
-    setMatchTime(match.matchTime ?? "");
+    const rawTime = match.matchTime?.trim() ?? "";
+    if (/^\d{1,2}:\d{2}$/.test(rawTime)) {
+      const [h, m] = rawTime.split(":");
+      setMatchTime(
+        `${toDatePrefix(tournamentStartsAt)}T${String(h).padStart(2, "0")}:${m}`
+      );
+    } else {
+      setMatchTime(rawTime);
+    }
     setIsWalkover(match.status === "WALKOVER");
     setWalkoverWinnerId(match.winnerId ?? match.player1Id ?? "");
     setDownstreamIds(null);
@@ -78,9 +98,11 @@ export function TournamentMatchScoreModal<T extends BracketEngineView = Tourname
         Array.from({ length: initialCount }, () => ({ p1: "", p2: "" }))
       );
     }
-  }, [match]);
+  }, [match, tournamentStartsAt]);
 
   if (!match) return null;
+
+  const hasBothPlayers = Boolean(match.player1Id && match.player2Id);
 
   const bracketRoot =
     bracketBaseUrlOverride ??
@@ -163,10 +185,9 @@ export function TournamentMatchScoreModal<T extends BracketEngineView = Tourname
           ...(token ? { Authorization: `Bearer ${token}` } : {})
         },
         body: JSON.stringify({
-          status: match.status === "IN_PROGRESS" ? "IN_PROGRESS" : "PENDING",
+          scheduleOnly: true,
           tableNumber: tableNumber.trim() || null,
-          matchTime: matchTime.trim() || null,
-          resetDownstream: false
+          matchTime: matchTime.trim() || null
         })
       });
       if (!res.ok) {
@@ -345,76 +366,92 @@ export function TournamentMatchScoreModal<T extends BracketEngineView = Tourname
         </div>
 
         {/* Live Scoreboard integration */}
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-primary/25 bg-primary/5 p-3">
-          {!match.scoreboardSessionId ? (
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              disabled={isLaunchingScoreboard || !match.player1Id || !match.player2Id}
-              onClick={() => void handleLaunchScoreboard()}
-              className="gap-1.5"
-              data-testid="launch-scoreboard-btn"
-            >
-              <Radio className="h-3.5 w-3.5 text-rose-400" />
-              <span>{t("launchScoreboardCta")}</span>
-            </Button>
-          ) : (
-            <div className="flex flex-wrap items-center gap-2 w-full justify-between">
-              <Link
-                href={`/scoreboard/play/${encodeURIComponent(match.scoreboardSessionId)}`}
-                target="_blank"
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline"
-                data-testid="open-live-scoreboard-link"
-              >
-                <Radio className="h-3.5 w-3.5 text-rose-400" />
-                <span>{t("openScoreboardLink")}</span>
-                <ExternalLink className="h-3 w-3" />
-              </Link>
+        {hasBothPlayers ? (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-primary/25 bg-primary/5 p-3">
+            {!match.scoreboardSessionId ? (
               <Button
                 type="button"
                 size="sm"
                 variant="outline"
-                disabled={isSyncingScoreboard}
-                onClick={() => void handleSyncScoreboard(false)}
+                disabled={isLaunchingScoreboard || !match.player1Id || !match.player2Id}
+                onClick={() => void handleLaunchScoreboard()}
                 className="gap-1.5"
-                data-testid="sync-scoreboard-btn"
+                data-testid="launch-scoreboard-btn"
               >
-                <RefreshCw className="h-3.5 w-3.5" />
-                <span>
-                  {isSyncingScoreboard ? t("syncingScoreboard") : t("syncScoreboardCta")}
-                </span>
+                <Radio className="h-3.5 w-3.5 text-rose-400" />
+                <span>{t("launchScoreboardCta")}</span>
               </Button>
-            </div>
-          )}
-        </div>
+            ) : (
+              <div className="flex flex-wrap items-center gap-2 w-full justify-between">
+                <Link
+                  href={`/scoreboard/play/${encodeURIComponent(match.scoreboardSessionId)}`}
+                  target="_blank"
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline"
+                  data-testid="open-live-scoreboard-link"
+                >
+                  <Radio className="h-3.5 w-3.5 text-rose-400" />
+                  <span>{t("openScoreboardLink")}</span>
+                  <ExternalLink className="h-3 w-3" />
+                </Link>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={isSyncingScoreboard}
+                  onClick={() => void handleSyncScoreboard(false)}
+                  className="gap-1.5"
+                  data-testid="sync-scoreboard-btn"
+                >
+                  <RefreshCw className="h-3.5 w-3.5" />
+                  <span>
+                    {isSyncingScoreboard ? t("syncingScoreboard") : t("syncScoreboardCta")}
+                  </span>
+                </Button>
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className="rounded-xl border border-blue-500/30 bg-blue-500/10 px-3 py-2.5 text-xs text-blue-100">
+            {t("scheduleOnlyTbdHint")}
+          </div>
+        )}
 
         {/* Optional Table Number & Match Time */}
-        <div className="grid gap-3 sm:grid-cols-2">
-          <label className="space-y-1">
-            <span className="text-xs font-medium text-muted-foreground">
+        <div className="grid gap-3 sm:grid-cols-2 sm:items-end">
+          <div className="space-y-1.5">
+            <label
+              htmlFor="match-table-number-input"
+              className="flex h-4 items-center text-xs font-medium leading-none text-muted-foreground"
+            >
               {t("tableNumberLabel")}
-            </span>
+            </label>
             <Input
+              id="match-table-number-input"
               value={tableNumber}
               onChange={(e) => setTableNumber(e.target.value)}
               maxLength={32}
               placeholder={t("tableNumberPlaceholder")}
+              className="h-10"
               data-testid="match-table-number-input"
             />
-          </label>
-          <label className="space-y-1">
-            <span className="flex items-center gap-1 text-xs font-medium text-muted-foreground">
-              <Clock className="h-3 w-3" />
+          </div>
+          <div className="space-y-1.5">
+            <label
+              htmlFor="match-time-input"
+              className="flex h-4 items-center gap-1 text-xs font-medium leading-none text-muted-foreground"
+            >
+              <Clock className="h-3 w-3 shrink-0" />
               <span>{t("matchTimeLabel")}</span>
-            </span>
-            <Input
-              type="time"
+            </label>
+            <DateTimePickerInput
+              id="match-time-input"
               value={matchTime}
-              onChange={(e) => setMatchTime(e.target.value)}
-              data-testid="match-time-input"
+              onChange={setMatchTime}
+              min={tournamentStartsAt ?? undefined}
+              defaultDate={tournamentStartsAt ?? undefined}
+              testId="match-time-input"
             />
-          </label>
+          </div>
         </div>
 
         {errorMsg ? (
@@ -449,147 +486,151 @@ export function TournamentMatchScoreModal<T extends BracketEngineView = Tourname
           </div>
         ) : null}
 
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <label className="inline-flex items-center gap-2 text-xs font-medium">
-            <input
-              type="checkbox"
-              checked={isWalkover}
-              onChange={(e) => setIsWalkover(e.target.checked)}
-              data-testid="match-walkover-checkbox"
-            />
-            <span>{t("walkoverToggle")}</span>
-          </label>
+        {hasBothPlayers ? (
+          <>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label className="inline-flex items-center gap-2 text-xs font-medium">
+                <input
+                  type="checkbox"
+                  checked={isWalkover}
+                  onChange={(e) => setIsWalkover(e.target.checked)}
+                  data-testid="match-walkover-checkbox"
+                />
+                <span>{t("walkoverToggle")}</span>
+              </label>
 
-          {!isWalkover ? (
-            <div className="flex items-center gap-1.5">
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                onClick={() => fillQuickWin(1)}
-                className="h-7 px-2 text-xs"
-                data-testid="quick-win-p1-btn"
-              >
-                {setsToWin}-0 P1
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                onClick={() => fillQuickWin(2)}
-                className="h-7 px-2 text-xs"
-                data-testid="quick-win-p2-btn"
-              >
-                0-{setsToWin} P2
-              </Button>
+              {!isWalkover ? (
+                <div className="flex items-center gap-1.5">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => fillQuickWin(1)}
+                    className="h-7 px-2 text-xs"
+                    data-testid="quick-win-p1-btn"
+                  >
+                    {setsToWin}-0 P1
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => fillQuickWin(2)}
+                    className="h-7 px-2 text-xs"
+                    data-testid="quick-win-p2-btn"
+                  >
+                    0-{setsToWin} P2
+                  </Button>
+                </div>
+              ) : null}
             </div>
-          ) : null}
-        </div>
 
-        {isWalkover ? (
-          <label className="block space-y-1">
-            <span className="text-xs font-medium text-muted-foreground">
-              {t("walkoverWinnerLabel")}
-            </span>
-            <select
-              value={walkoverWinnerId}
-              onChange={(e) => setWalkoverWinnerId(e.target.value)}
-              className="flex h-9 w-full rounded-lg border border-input bg-background px-2.5 text-sm"
-              data-testid="walkover-winner-select"
-            >
-              {match.player1Id ? (
-                <option value={match.player1Id}>
-                  {match.player1Name ?? match.player1Id}
-                </option>
-              ) : null}
-              {match.player2Id ? (
-                <option value={match.player2Id}>
-                  {match.player2Name ?? match.player2Id}
-                </option>
-              ) : null}
-            </select>
-          </label>
-        ) : (
-          <div className="space-y-2">
-            <div className="grid grid-cols-[80px_1fr_1fr_40px] gap-2 text-[11px] font-medium text-muted-foreground">
-              <span />
-              <span className="truncate">{match.player1Name ?? "P1"}</span>
-              <span className="truncate">{match.player2Name ?? "P2"}</span>
-              <span />
-            </div>
-            {setRows.map((row, idx) => (
-              <div
-                key={idx}
-                className="grid grid-cols-[80px_1fr_1fr_40px] items-center gap-2"
-              >
-                <span className="text-xs text-muted-foreground">
-                  {t("setColumn", { num: idx + 1 })}
+            {isWalkover ? (
+              <label className="block space-y-1">
+                <span className="text-xs font-medium text-muted-foreground">
+                  {t("walkoverWinnerLabel")}
                 </span>
-                <Input
-                  type="number"
-                  min={0}
-                  max={99}
-                  value={row.p1}
-                  onChange={(e) => {
-                    const val = e.target.value;
-                    setSetRows((prev) =>
-                      prev.map((item, i) => (i === idx ? { ...item, p1: val } : item))
-                    );
-                  }}
-                  data-testid={`set-row-${idx}-p1`}
-                />
-                <Input
-                  type="number"
-                  min={0}
-                  max={99}
-                  value={row.p2}
-                  onChange={(e) => {
-                    const val = e.target.value;
-                    setSetRows((prev) =>
-                      prev.map((item, i) => (i === idx ? { ...item, p2: val } : item))
-                    );
-                  }}
-                  data-testid={`set-row-${idx}-p2`}
-                />
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="ghost"
-                  disabled={setRows.length <= 1}
-                  onClick={() =>
-                    setSetRows((prev) => prev.filter((_, i) => i !== idx))
-                  }
-                  aria-label={t("removeSetCta")}
+                <select
+                  value={walkoverWinnerId}
+                  onChange={(e) => setWalkoverWinnerId(e.target.value)}
+                  className="flex h-9 w-full rounded-lg border border-input bg-background px-2.5 text-sm"
+                  data-testid="walkover-winner-select"
                 >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </Button>
-              </div>
-            ))}
+                  {match.player1Id ? (
+                    <option value={match.player1Id}>
+                      {match.player1Name ?? match.player1Id}
+                    </option>
+                  ) : null}
+                  {match.player2Id ? (
+                    <option value={match.player2Id}>
+                      {match.player2Name ?? match.player2Id}
+                    </option>
+                  ) : null}
+                </select>
+              </label>
+            ) : (
+              <div className="space-y-2">
+                <div className="grid grid-cols-[80px_1fr_1fr_40px] gap-2 text-[11px] font-medium text-muted-foreground">
+                  <span />
+                  <span className="truncate">{match.player1Name ?? "P1"}</span>
+                  <span className="truncate">{match.player2Name ?? "P2"}</span>
+                  <span />
+                </div>
+                {setRows.map((row, idx) => (
+                  <div
+                    key={idx}
+                    className="grid grid-cols-[80px_1fr_1fr_40px] items-center gap-2"
+                  >
+                    <span className="text-xs text-muted-foreground">
+                      {t("setColumn", { num: idx + 1 })}
+                    </span>
+                    <Input
+                      type="number"
+                      min={0}
+                      max={99}
+                      value={row.p1}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setSetRows((prev) =>
+                          prev.map((item, i) => (i === idx ? { ...item, p1: val } : item))
+                        );
+                      }}
+                      data-testid={`set-row-${idx}-p1`}
+                    />
+                    <Input
+                      type="number"
+                      min={0}
+                      max={99}
+                      value={row.p2}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setSetRows((prev) =>
+                          prev.map((item, i) => (i === idx ? { ...item, p2: val } : item))
+                        );
+                      }}
+                      data-testid={`set-row-${idx}-p2`}
+                    />
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      disabled={setRows.length <= 1}
+                      onClick={() =>
+                        setSetRows((prev) => prev.filter((_, i) => i !== idx))
+                      }
+                      aria-label={t("removeSetCta")}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
+                ))}
 
-            {setRows.length < match.bestOfSets ? (
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={() => setSetRows((prev) => [...prev, { p1: "", p2: "" }])}
-                className="gap-1"
-                data-testid="add-set-row-btn"
-              >
-                <Plus className="h-3.5 w-3.5" />
-                <span>{t("addSetCta")}</span>
-              </Button>
-            ) : null}
-          </div>
-        )}
+                {setRows.length < match.bestOfSets ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setSetRows((prev) => [...prev, { p1: "", p2: "" }])}
+                    className="gap-1"
+                    data-testid="add-set-row-btn"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    <span>{t("addSetCta")}</span>
+                  </Button>
+                ) : null}
+              </div>
+            )}
+          </>
+        ) : null}
 
         <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-border/60">
           <Button type="button" variant="outline" size="sm" onClick={onClose}>
             {t("cancel")}
           </Button>
-          {match.status === "PENDING" || match.status === "IN_PROGRESS" ? (
+          {!hasBothPlayers || match.status === "PENDING" || match.status === "IN_PROGRESS" ? (
             <Button
               type="button"
-              variant="secondary"
+              variant={hasBothPlayers ? "secondary" : "default"}
               size="sm"
               disabled={isSaving || isSavingSchedule}
               onClick={() => void submitScheduleOnly()}
@@ -598,17 +639,19 @@ export function TournamentMatchScoreModal<T extends BracketEngineView = Tourname
               {isSavingSchedule ? t("savingSchedule") : t("saveScheduleCta")}
             </Button>
           ) : null}
-          <Button
-            type="button"
-            size="sm"
-            disabled={isSaving || isSavingSchedule}
-            onClick={() => void submitScore(false)}
-            className="gap-1.5"
-            data-testid="save-match-score-btn"
-          >
-            <CheckCircle2 className="h-3.5 w-3.5" />
-            <span>{isSaving ? t("savingScore") : t("saveScoreCta")}</span>
-          </Button>
+          {hasBothPlayers ? (
+            <Button
+              type="button"
+              size="sm"
+              disabled={isSaving || isSavingSchedule}
+              onClick={() => void submitScore(false)}
+              className="gap-1.5"
+              data-testid="save-match-score-btn"
+            >
+              <CheckCircle2 className="h-3.5 w-3.5" />
+              <span>{isSaving ? t("savingScore") : t("saveScoreCta")}</span>
+            </Button>
+          ) : null}
         </div>
       </Card>
     </div>

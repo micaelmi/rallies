@@ -1,4 +1,5 @@
 import React from "react";
+import { getFallbackAvatarUrl } from "@/lib/fallback-avatars";
 import { cn } from "@/lib/utils";
 
 const JERSEY_PRESETS = [
@@ -119,63 +120,35 @@ export function ClubShieldCrest({
 }
 
 type PlayerFallbackAvatarProps = {
+  seed?: string | null;
   playStyle?: string | null;
   gripStyle?: string | null;
   className?: string;
 };
 
 /**
- * Deterministic inline SVG paddle silhouette tinted by player style.
+ * Deterministic illustrated player avatar sourced from `/public/avatars`.
  */
 export function PlayerFallbackAvatar({
+  seed,
   playStyle,
+  gripStyle,
   className
 }: PlayerFallbackAvatarProps) {
-  const normalized = (playStyle ?? "").toUpperCase();
-  const palette =
-    normalized === "OFFENSIVE"
-      ? { bg: "#3D0A11", ring: "#E63946", rubber: "#E63946" }
-      : normalized === "DEFENSIVE"
-        ? { bg: "#062D24", ring: "#10B981", rubber: "#10B981" }
-        : { bg: "#0B3B60", ring: "#2563EB", rubber: "#2563EB" };
+  const resolvedSeed =
+    seed?.trim() || `${playStyle ?? "ALL_ROUND"}:${gripStyle ?? "SHAKEHAND"}`;
+  const src = getFallbackAvatarUrl(resolvedSeed);
 
   return (
-    <svg
+    <img
+      src={src}
+      alt=""
       aria-hidden="true"
-      viewBox="0 0 64 64"
-      className={cn("h-full w-full", className)}
-    >
-      <rect width="64" height="64" rx="16" fill={palette.bg} />
-      <circle
-        cx="30"
-        cy="26"
-        r="14"
-        fill={palette.rubber}
-        stroke="white"
-        strokeWidth="2"
-      />
-      <rect
-        x="27"
-        y="38"
-        width="6"
-        height="14"
-        rx="2"
-        transform="rotate(-22 30 42)"
-        fill="#FF9F1C"
-      />
-      <circle cx="46" cy="20" r="4.5" fill="#FFFFFF" />
-      <rect
-        x="2"
-        y="2"
-        width="60"
-        height="60"
-        rx="14"
-        fill="none"
-        stroke={palette.ring}
-        strokeWidth="2"
-        opacity="0.55"
-      />
-    </svg>
+      className={cn(
+        "h-full w-full scale-[1.18] object-cover object-center",
+        className
+      )}
+    />
   );
 }
 

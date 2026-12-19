@@ -76,7 +76,10 @@ function AvatarCircle({
           className="h-full w-full object-cover"
         />
       ) : (
-        <PlayerFallbackAvatar playStyle={getDeterministicPlayStyle(seed)} />
+        <PlayerFallbackAvatar
+          seed={seed}
+          playStyle={getDeterministicPlayStyle(seed)}
+        />
       )}
     </div>
   );
@@ -197,7 +200,7 @@ const RANK_CONFIG: Record<
       backgroundImage:
         "linear-gradient(180deg, rgba(148,163,184,0.14) 0%, rgba(148,163,184,0.03) 100%)"
     },
-    numeralColorClass: "text-[#94A3B8]/18 [.light_&]:text-slate-400/25",
+    numeralColorClass: "text-[#94A3B8]/20 [.light_&]:text-slate-400/25",
     badgeClass:
       "border-[#94A3B8]/55 bg-[#162033] text-[#E2E8F0] [.light_&]:border-slate-400 [.light_&]:bg-slate-100 [.light_&]:text-slate-800",
     ringClass: "ring-2 ring-[#94A3B8] ring-offset-2 ring-offset-background",
@@ -345,14 +348,18 @@ export function SteppedPodium({
               className={cn(
                 "relative flex origin-bottom flex-col justify-between overflow-hidden rounded-t-2xl rounded-b-xl bg-card px-4 pb-4 pt-8 transition-colors",
                 cfg.borderClass,
-                cfg.pedestalMinHeightClass
+                cfg.pedestalMinHeightClass,
+                isTied && slot.rank === 3 && "min-h-[162px] md:min-h-[172px]"
               )}
             >
               {/* Oversized semi-transparent metallic rank numeral inside riser */}
               <span
                 aria-hidden="true"
                 className={cn(
-                  "pointer-events-none absolute -bottom-3 right-3 select-none font-display text-[6.5rem] font-extrabold leading-none tracking-tighter md:text-[7.5rem]",
+                  "pointer-events-none absolute select-none font-display font-extrabold leading-none tracking-tighter",
+                  isTied
+                    ? "top-11 right-3.5 text-[4.5rem] md:text-[5rem]"
+                    : "-bottom-3 right-3 text-[6.5rem] md:text-[7.5rem]",
                   cfg.numeralColorClass
                 )}
               >

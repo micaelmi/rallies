@@ -233,6 +233,7 @@ export function PublicProfileCollectibleCard({
                     <PlayerFallbackAvatar
                       playStyle={profile.playStyle}
                       gripStyle={profile.gripStyle}
+                      seed={profile.username}
                     />
                   )}
                 </div>

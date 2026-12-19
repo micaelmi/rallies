@@ -50,6 +50,7 @@ import { DateTimePickerInput } from "@/components/ui/date-picker";
 import { Input } from "@/components/ui/input";
 import { dispatchWalletUpdated } from "@/components/wallet/wallet-balance-badge";
 import { getApiBaseUrl } from "@/lib/api/config";
+import { formatLocaleDateTime } from "@/lib/date-format";
 import { cn } from "@/lib/utils";
 
 type EventManageClientProps = {
@@ -225,10 +226,7 @@ export const EventManageClient: React.FC<EventManageClientProps> = ({
     : null;
 
   const formattedBoostExpiry = event.boostedUntil
-    ? new Intl.DateTimeFormat(locale === "pt-BR" ? "pt-BR" : "en-US", {
-        dateStyle: "medium",
-        timeStyle: "short"
-      }).format(new Date(event.boostedUntil))
+    ? formatLocaleDateTime(event.boostedUntil, locale)
     : null;
 
   const handleSaveChanges = async (e: React.FormEvent) => {
@@ -962,8 +960,8 @@ export const EventManageClient: React.FC<EventManageClientProps> = ({
                 <p className="flex items-center gap-2">
                   <Calendar className="h-4 w-4 shrink-0 text-blue-400" />
                   <span>
-                    {new Date(event.startAt).toLocaleString(locale)} —{" "}
-                    {new Date(event.endAt).toLocaleString(locale)}
+                    {formatLocaleDateTime(event.startAt, locale)} —{" "}
+                    {formatLocaleDateTime(event.endAt, locale)}
                   </span>
                 </p>
                 <p className="flex items-center gap-2">
