@@ -12,11 +12,13 @@ const isPublicRoute = createRouteMatcher([
   "/sign-up(.*)",
   "/terms",
   "/privacy",
+  "/preview",
   "/scoreboard/watch(.*)",
   "/(en|pt-BR)/sign-in(.*)",
   "/(en|pt-BR)/sign-up(.*)",
   "/(en|pt-BR)/terms",
   "/(en|pt-BR)/privacy",
+  "/(en|pt-BR)/preview",
   "/(en|pt-BR)/scoreboard/watch(.*)"
 ]);
 
