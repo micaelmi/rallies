@@ -16,6 +16,7 @@
     "generate": "prisma generate",
     "migrate": "prisma migrate dev",
     "seed": "tsx prisma/seed.ts",
+    "seed:volume": "tsx prisma/seed-volume.ts",
     "studio": "prisma studio",
     "database:up": "docker compose --profile dev up -d",
     "database:stop": "docker compose --profile dev stop",
