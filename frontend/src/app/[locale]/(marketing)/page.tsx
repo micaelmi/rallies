@@ -50,20 +50,45 @@ export async function generateMetadata({
   };
 }
 
-async function fetchPublicList<T>(path: string, locale: string): Promise<T[]> {
+async function fetchPublicData<T>(path: string, locale: string): Promise<T | null> {
   try {
     const response = await fetch(`${getApiBaseUrl()}${path}`, {
       headers: { "x-locale": locale },
       next: { revalidate: 60 }
     });
-    if (!response.ok) {
-      return [];
-    }
-    const data = (await response.json().catch(() => null)) as { items?: T[] } | null;
-    return Array.isArray(data?.items) ? data.items : [];
+    return response.ok ? (await response.json()) as T : null;
   } catch {
-    return [];
+    return null;
   }
+}
+
+async function fetchLandingEvents(locale: string): Promise<EventPassCardItem[]> {
+  const data = await fetchPublicData<{ upcoming: EventPassCardItem[]; ongoing: EventPassCardItem[] }>("/events/marketplace?limitPerSection=4", locale);
+  if (!data) return [];
+  return [...data.ongoing, ...data.upcoming]
+    .sort((a, b) => Number(b.isBoosted) - Number(a.isBoosted) || Date.parse(a.startAt) - Date.parse(b.startAt))
+    .slice(0, 4);
+}
+
+async function fetchLandingClubs(locale: string): Promise<ClubPennantItem[]> {
+  const clubs: ClubPennantItem[] = [];
+  let page = 1;
+  let total: number;
+  do {
+    const data = await fetchPublicData<{ items: ClubPennantItem[]; total: number }>(`/clubs?page=${page}&limit=50`, locale);
+    if (!data || !data.items.length) break;
+    clubs.push(...data.items);
+    total = data.total;
+    page++;
+  } while (clubs.length < total);
+  const featured = clubs.filter((club) => club.tier === "SUPER");
+  for (let i = featured.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [featured[i], featured[j]] = [featured[j], featured[i]];
+  }
+  const remaining = clubs.filter((club) => club.tier !== "SUPER")
+    .sort((a, b) => (b.memberCount ?? 0) - (a.memberCount ?? 0));
+  return [...featured, ...remaining].slice(0, 4);
 }
 
 export default async function LandingPage({ params }: LandingPageProps) {
@@ -78,8 +103,8 @@ export default async function LandingPage({ params }: LandingPageProps) {
   }
 
   const [events, clubs, tMeta, tFaq] = await Promise.all([
-    fetchPublicList<EventPassCardItem>("/events?page=1&limit=4", locale),
-    fetchPublicList<ClubPennantItem>("/clubs?page=1&limit=4", locale),
+    fetchLandingEvents(locale),
+    fetchLandingClubs(locale),
     getTranslations({ locale, namespace: "metadata" }),
     getTranslations({ locale, namespace: "landing.faq.items" })
   ]);

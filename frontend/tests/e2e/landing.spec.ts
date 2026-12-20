@@ -43,7 +43,7 @@ test.describe.serial("Public Landing Page & Free Scoreboard Demo", () => {
     // Hero mascot image and "Try live scoreboard" anchor
     const heroMascot = page.getByTestId("landing-hero-mascot");
     await expect(heroMascot).toBeVisible();
-    await expect(heroMascot.locator("img")).toHaveAttribute("src", "/mascot-1.svg");
+    await expect(heroMascot.locator("img")).toHaveAttribute("src", "/mascot-2.png");
     await expect(page.getByTestId("hero-try-scoreboard-link")).toHaveAttribute(
       "href",
       "#free-scoreboard"
@@ -55,6 +55,8 @@ test.describe.serial("Public Landing Page & Free Scoreboard Demo", () => {
     await expect(page.getByTestId("landing-events-section")).toBeVisible();
     await expect(page.getByTestId("landing-clubs-section")).toBeVisible();
     await expect(page.getByTestId("landing-organizers-section")).toBeVisible();
+    await expect(page.getByTestId("landing-competition-preview")).toBeVisible();
+    await expect(page.getByTestId("landing-competition-preview").locator("img")).toHaveCount(3);
     await expect(page.getByTestId("landing-faq-section")).toBeVisible();
     await expect(page.getByTestId("landing-final-cta")).toBeVisible();
 

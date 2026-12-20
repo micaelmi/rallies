@@ -67,7 +67,11 @@ export async function LandingPageView({
   ]);
 
   const realEvents = events.slice(0, 4);
-  const showcaseEvents = getShowcaseEvents(locale);
+  const showcaseEvents = getShowcaseEvents(locale).map((event, index) => {
+    const start = new Date();
+    start.setUTCDate(start.getUTCDate() + 14 + index * 14);
+    return { ...event, startAt: start.toISOString(), endAt: start.toISOString(), isBoosted: false, boostedUntil: null };
+  });
   const displayEvents: DisplayEvent[] = [
     ...realEvents.map((item) => ({ item, isExample: false })),
     ...showcaseEvents
@@ -167,13 +171,13 @@ export async function LandingPageView({
           </div>
 
           {/* Right: Pingo Mascot + Product Proof Composite */}
-          <div className="relative mx-auto flex min-h-[290px] w-full max-w-[440px] items-center justify-center sm:min-h-[360px]">
+          <div className="relative mx-auto grid w-full max-w-[440px] grid-cols-2 items-end gap-3">
             <div
               data-testid="landing-hero-mascot"
-              className="relative flex h-56 w-56 items-center justify-center rounded-full border border-sky-400/25 bg-gradient-to-br from-blue-600/25 via-emerald-500/10 to-rose-600/15 shadow-2xl shadow-blue-950/60 sm:h-72 sm:w-72"
+              className="relative col-span-2 mx-auto flex h-56 w-56 items-center justify-center rounded-full border border-sky-400/25 bg-gradient-to-br from-blue-600/25 via-emerald-500/10 to-rose-600/15 shadow-2xl shadow-blue-950/60 sm:h-72 sm:w-72"
             >
               <img
-                src="/mascot-1.svg"
+                src="/mascot-2.png"
                 alt={t("heroShowcase.mascotAlt")}
                 width={240}
                 height={240}
@@ -183,7 +187,7 @@ export async function LandingPageView({
             </div>
 
             {/* Layered Athlete Trading Card Preview (Top-Left) */}
-            <div className="animate-rallies-float absolute left-0 top-1 z-20 w-[168px] -rotate-3 rounded-2xl border border-amber-400/45 bg-[#070D19]/95 p-3 shadow-xl shadow-black/50 backdrop-blur-sm sm:w-[186px]">
+            <div className="animate-rallies-float relative z-20 w-full -rotate-3 rounded-2xl border border-amber-400/45 bg-[#070D19]/95 p-3 shadow-xl shadow-black/50 backdrop-blur-sm">
               <div className="flex items-center justify-between gap-2">
                 <span className="rounded-md border border-amber-400/50 bg-amber-500/15 px-1.5 py-0.5 font-display text-[10px] font-extrabold uppercase tracking-wider text-amber-300">
                   {t("heroShowcase.athleteCategory")}
@@ -213,7 +217,7 @@ export async function LandingPageView({
             </div>
 
             {/* Layered Live Score Mini-Widget (Bottom-Right) */}
-            <div className="animate-rallies-float-delayed absolute bottom-0 right-0 z-20 w-[186px] rotate-2 rounded-2xl border border-blue-400/40 bg-[#070D19]/95 p-3 shadow-xl shadow-black/50 backdrop-blur-sm sm:bottom-2 sm:w-[205px]">
+            <div className="animate-rallies-float-delayed relative z-20 w-full rotate-2 rounded-2xl border border-blue-400/40 bg-[#070D19]/95 p-3 shadow-xl shadow-black/50 backdrop-blur-sm">
               <div className="mb-2 flex items-center justify-between text-[10px] font-bold">
                 <span className="inline-flex items-center gap-1 text-emerald-300">
                   <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
@@ -643,6 +647,30 @@ export async function LandingPageView({
               ))}
             </div>
           </div>
+        </div>
+      </section>
+
+      <section data-testid="landing-competition-preview" aria-labelledby="competition-preview-heading" className="grid gap-8 lg:grid-cols-2 lg:gap-12">
+        <div className="self-start space-y-4 lg:sticky lg:top-24">
+          <p className="text-xs font-bold uppercase tracking-[0.18em] text-amber-300">{t("competitionPreview.eyebrow")}</p>
+          <h2 id="competition-preview-heading" className="font-heading text-3xl font-bold tracking-tight sm:text-4xl">{t("competitionPreview.title")}</h2>
+          <p className="max-w-lg leading-relaxed text-slate-300">{t("competitionPreview.description")}</p>
+          <div className="flex flex-wrap gap-3 pt-2">
+            <Link href="/leagues" className={tactileButtonClasses("blue", "default", "rounded-xl px-5 font-semibold")}>{t("competitionPreview.ranking")}</Link>
+            <Link href="/tournaments" className={tactileButtonClasses("slate", "default", "rounded-xl px-5 font-semibold")}>{t("competitionPreview.bracket")}</Link>
+          </div>
+        </div>
+        <div className="space-y-6">
+          {([
+            ["ranking", "/league-ranking-preview.png"],
+            ["groups", "/tournament-groups-preview.png"],
+            ["bracket", "/tournament-bracket-preview.png"]
+          ] as const).map(([key, src]) => (
+            <figure key={key} className="overflow-hidden rounded-3xl border border-[#1E3354] bg-[#0F1E36] p-3 shadow-xl sm:p-4 lg:sticky lg:top-24">
+              <img src={src} alt={t(`competitionPreview.${key}`)} loading="lazy" className="w-full rounded-xl border border-[#1E3354]" />
+              <figcaption className="px-1 pb-1 pt-4"><h3 className="font-heading text-lg font-bold text-white">{t(`competitionPreview.${key}`)}</h3><p className="mt-1 text-sm text-slate-300">{t(`competitionPreview.${key}Description`)}</p></figcaption>
+            </figure>
+          ))}
         </div>
       </section>
 

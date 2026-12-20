@@ -126,7 +126,7 @@ export function FreeScoreboardDemo() {
           <Badge className="bg-amber-500 text-slate-950">{t("matchPoint")}</Badge>
         ) : null}
         {setPointSide ? <Badge variant="secondary">{t("setPoint")}</Badge> : null}
-        <span className="text-xs text-muted-foreground">{t("sessionOnlyNote")}</span>
+        <span className="w-full rounded-xl border border-sky-400/40 bg-sky-500/10 px-4 py-3 text-sm font-semibold leading-relaxed text-sky-100">{t("sessionOnlyNote")}</span>
       </div>
 
       {/* Match Complete Victory Conversion Banner */}

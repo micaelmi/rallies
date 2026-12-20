@@ -1,6 +1,6 @@
 {
   "metadata": {
-    "title": "Rallies — Placar de Tênis de Mesa Online, Torneios, Ligas e Clubes",
+    "title": "Rallies: Placar de Tênis de Mesa Online, Torneios, Ligas e Clubes",
     "description": "Marque pontos de tênis de mesa e ping pong no celular, crie chaves de torneios e rankings de ligas, monte seu cartão de atleta e encontre clubes perto de você.",
     "keywords": "placar tênis de mesa online, placar ping pong, torneio tênis de mesa, chaves campeonato tênis de mesa, clubes de tênis de mesa, ranking tênis de mesa, aplicativo tênis de mesa"
   },
@@ -38,14 +38,14 @@
     "secondaryCta": "Testar placar ao vivo",
     "trustStrip": {
       "freeForPlayers": "Grátis para jogadores",
-      "pwaReady": "Direto no navegador ou celular — sem loja de apps",
+      "pwaReady": "Direto no navegador ou celular: sem loja de apps",
       "singlesDoublesClubs": "Feito para simples, duplas e clubes"
     },
     "heroShowcase": {
-      "mascotAlt": "Pingo — mascote do Rallies",
-      "athleteCategory": "Absoluto",
+      "mascotAlt": "Pingo: mascote do Rallies",
+      "athleteCategory": "Sênior",
       "athleteHandle": "@hugo_tt",
-      "athleteName": "Hugo M.",
+      "athleteName": "Hugo C.",
       "athleteMeta": "Clássico • Ofensivo",
       "athleteRating": "2.140 PTS",
       "liveLabel": "AO VIVO",
@@ -67,7 +67,7 @@
     },
     "pillars": {
       "eyebrow": "PLATAFORMA COMPLETA",
-      "title": "Tudo o que o tênis de mesa precisa, feito para a quadra.",
+      "title": "Tudo o que o tênis de mesa precisa, feito para o jogo.",
       "subtitle": "Esqueça pranchetas de papel, planilhas confusas e mensagens perdidas no grupo. O Rallies traz ferramentas de nível profissional para cada clube e torneio.",
       "athleteCard": {
         "tag": "Identidade do Atleta",
@@ -130,7 +130,7 @@
       "eyebrow": "PLACAR GRÁTIS",
       "title": "Marque pontos e sets direto pelo celular.",
       "subtitle": "Toque em qualquer lado da mesa para pontuar +1, com saque alternado a cada 2 pontos, modo vai a 2 (10–10) e controle automático de sets.",
-      "unlockCta": "Desbloqueie recursos avançados criando uma conta gratuita — nomes personalizados, transmissão ao vivo para espectadores e histórico salvo.",
+      "unlockCta": "Desbloqueie recursos avançados criando uma conta gratuita: nomes personalizados, transmissão ao vivo para espectadores e histórico salvo.",
       "unlockButton": "Criar conta grátis",
       "sideA": "Lado A",
       "sideB": "Lado B",
@@ -143,7 +143,7 @@
       "undo": "Desfazer -1",
       "reset": "Reiniciar Demo",
       "completedSets": "Sets Concluídos",
-      "sessionOnlyNote": "Modo visitante instantâneo — crie uma conta grátis para salvar o histórico, personalizar nomes e compartilhar o placar ao vivo.",
+      "sessionOnlyNote": "Modo visitante instantâneo: crie uma conta grátis para salvar o histórico, personalizar nomes e compartilhar o placar ao vivo.",
       "victoryTitle": "Partida Encerrada!",
       "victorySummary": "{winner} venceu por {setsA}–{setsB}. Salve a partida no seu histórico oficial e libere salas de transmissão ao vivo.",
       "victoryPrimaryCta": "Salvar partida e desbloquear recursos",
@@ -157,7 +157,7 @@
         "brackets": "Fases de grupos, mata-mata e rankings automatizados",
         "boosting": "Publique e impulsione eventos para atrair mais atletas locais",
         "clubs": "Página de clube com escudo, cargos e avisos fixados",
-        "coins": "Moedas sob demanda — comece grátis e escale quando organizar"
+        "coins": "Moedas sob demanda: comece grátis e escale quando organizar"
       },
       "primaryCta": "Começar a organizar grátis",
       "secondaryCta": "Ver torneios públicos",
@@ -206,6 +206,17 @@
       "primaryCta": "Criar meu cartão de atleta grátis",
       "secondaryCta": "Explorar próximos eventos",
       "mascotAlt": "Pingo torcendo pela sua próxima partida de tênis de mesa"
+    },
+    "competitionPreview": {
+      "eyebrow": "LIGAS E TORNEIOS",
+      "title": "Da primeira partida à classificação final",
+      "description": "Organize suas competições em um só lugar, das fases de grupos e eliminatórias aos rankings da temporada.",
+      "ranking": "Ranking da temporada",
+      "rankingDescription": "Acompanhe pontos e pódios em cada etapa da liga.",
+      "groups": "Fase de grupos",
+      "groupsDescription": "Acompanhe a classificação e os resultados de cada grupo.",
+      "bracket": "Chave eliminatória",
+      "bracketDescription": "Veja cada rodada avançar até a grande final."
     }
   },
   "appHome": {
@@ -2096,7 +2107,7 @@
     }
   },
   "footer": {
-    "tagline": "A plataforma multilíngue de tênis de mesa para placares ao vivo, torneios, ligas, clubes e cartões de atleta.",
+    "tagline": "A plataforma de tênis de mesa para placares ao vivo, torneios, ligas, clubes e atletas.",
     "discoverTitle": "Explorar",
     "productTitle": "Produto",
     "legalTitle": "Legal",

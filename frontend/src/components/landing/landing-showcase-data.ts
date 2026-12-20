@@ -28,7 +28,7 @@ export function getShowcaseEvents(locale: string): EventPassCardItem[] {
       },
       {
         id: "example-event-2",
-        title: "Etapa Regional Sul — Liga de Clubes",
+        title: "Etapa Regional Sul: Liga de Clubes",
         city: "Curitiba",
         state: "PR",
         country: "Brasil",
@@ -91,7 +91,7 @@ export function getShowcaseEvents(locale: string): EventPassCardItem[] {
     },
     {
       id: "example-event-2",
-      title: "Weekend Club League — Round 3",
+      title: "Weekend Club League: Round 3",
       city: "London",
       state: null,
       country: "UK",
@@ -111,7 +111,7 @@ export function getShowcaseEvents(locale: string): EventPassCardItem[] {
       country: "Canada",
       startAt: "2027-03-19T23:00:00.000Z",
       isBoosted: false,
-      description: "Casual doubles mixer for beginners and club regulars—instant bracket draw.",
+      description: "Casual doubles mixer for beginners and club regulars, instant bracket draw.",
       tags: [
         makeTag("ex-t5", "free", "Free Entry", "Gratuito"),
         makeTag("ex-t6", "doubles", "Doubles", "Duplas")
