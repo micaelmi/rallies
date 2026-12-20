@@ -72,7 +72,7 @@ export function ProfileLeaguesSection({
       <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
         <div>
           <h2 className="flex items-center gap-2 font-semibold text-base text-foreground">
-            <Trophy className="h-4 w-4 text-primary" />
+            <Trophy className="h-4 w-4 text-brand-lime [.light_&]:text-brand-lime-ink" />
             {t("leaguesRankingsTitle")}
           </h2>
           <p className="mt-0.5 text-xs text-muted-foreground">

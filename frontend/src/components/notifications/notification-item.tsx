@@ -107,19 +107,19 @@ function getNotificationHref(notification: NotificationView): string | null {
 function NotificationTypeIcon({ type }: { type: NotificationView["type"] }) {
   switch (type) {
     case "LEAGUE_PLAYER_INVITE":
-      return <Link2 className="h-4 w-4 text-primary" />;
+      return <Link2 className="h-4 w-4 text-brand-lime [.light_&]:text-brand-lime-ink" />;
     case "TOURNAMENT_PLAYER_INVITE":
     case "TOURNAMENT_RESULT_LINKED":
       return <Trophy className="h-4 w-4 text-amber-400" />;
     case "CLUB_JOIN_REQUEST":
     case "CLUB_INVITE":
-      return <Users className="h-4 w-4 text-sky-400" />;
+      return <Users className="h-4 w-4 text-brand-lime [.light_&]:text-brand-lime-ink" />;
     case "CLUB_JOIN_APPROVED":
       return <ShieldCheck className="h-4 w-4 text-emerald-400" />;
     case "CLUB_JOIN_REJECTED":
       return <XCircle className="h-4 w-4 text-destructive" />;
     case "CLUB_ANNOUNCEMENT":
-      return <Megaphone className="h-4 w-4 text-primary" />;
+      return <Megaphone className="h-4 w-4 text-brand-lime [.light_&]:text-brand-lime-ink" />;
     case "NEW_FOLLOWER":
       return <UserPlus className="h-4 w-4 text-emerald-400" />;
     default:

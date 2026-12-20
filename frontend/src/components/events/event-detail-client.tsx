@@ -840,7 +840,7 @@ export function EventDetailClient({
 
           {(event.tags ?? []).length > 0 ? (
             <div className="flex flex-wrap items-center gap-2">
-              <Tag className="h-4 w-4 text-primary shrink-0" />
+              <Tag className="h-4 w-4 text-brand-lime [.light_&]:text-brand-lime-ink shrink-0" />
               {event.tags.map((tag) => (
                 <Badge key={tag.id} variant="outline">
                   {getEventTagLabel(tag, locale)}
@@ -851,14 +851,14 @@ export function EventDetailClient({
 
           <div className="space-y-2 text-muted-foreground text-sm">
             <p className="flex items-center gap-2">
-              <Calendar className="h-4 w-4 shrink-0 text-primary" />
+              <Calendar className="h-4 w-4 shrink-0 text-brand-lime [.light_&]:text-brand-lime-ink" />
               <span>
                 {formatLocaleDateTime(event.startAt, locale)} —{" "}
                 {formatLocaleDateTime(event.endAt, locale)}
               </span>
             </p>
             <p className="flex items-center gap-2">
-              <MapPin className="h-4 w-4 shrink-0 text-primary" />
+              <MapPin className="h-4 w-4 shrink-0 text-brand-lime [.light_&]:text-brand-lime-ink" />
               <span>
                 {event.address}
                 {locationParts.length > 0 ? ` (${locationParts.join(", ")})` : ""}
@@ -924,19 +924,19 @@ export function EventDetailClient({
               <div className="flex flex-wrap gap-4 text-muted-foreground text-sm">
                 {event.contactName ? (
                   <p className="flex items-center gap-1.5">
-                    <User className="h-4 w-4 text-primary shrink-0" />
+                    <User className="h-4 w-4 text-brand-lime [.light_&]:text-brand-lime-ink shrink-0" />
                     <span>{event.contactName}</span>
                   </p>
                 ) : null}
                 {event.contactPhone ? (
                   <p className="flex items-center gap-1.5">
-                    <Phone className="h-4 w-4 text-primary shrink-0" />
+                    <Phone className="h-4 w-4 text-brand-lime [.light_&]:text-brand-lime-ink shrink-0" />
                     <span>{event.contactPhone}</span>
                   </p>
                 ) : null}
                 {event.contactEmail ? (
                   <p className="flex items-center gap-1.5">
-                    <Mail className="h-4 w-4 text-primary shrink-0" />
+                    <Mail className="h-4 w-4 text-brand-lime [.light_&]:text-brand-lime-ink shrink-0" />
                     <a
                       href={`mailto:${event.contactEmail}`}
                       className="hover:underline"

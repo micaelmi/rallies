@@ -300,7 +300,7 @@ export function AdminDashboardClient() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="flex items-center gap-2.5 text-3xl font-bold tracking-tight text-foreground">
-            <ShieldCheck className="h-7 w-7 text-primary" />
+            <ShieldCheck className="h-7 w-7 text-brand-lime [.light_&]:text-brand-lime-ink" />
             {t("title")}
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">{t("description")}</p>
@@ -569,7 +569,7 @@ export function AdminDashboardClient() {
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-lg">
-                <ClipboardList className="h-5 w-5 text-primary" />
+                <ClipboardList className="h-5 w-5 text-brand-lime [.light_&]:text-brand-lime-ink" />
                 {t("auditLogSectionTitle")}
               </CardTitle>
               <CardDescription>{t("auditDescription")}</CardDescription>

@@ -672,7 +672,7 @@ export function TournamentDetailClient({
             <div className="min-w-0 space-y-2">
               <div className="flex flex-wrap items-center gap-2">
                 <Badge variant="outline" className="gap-1">
-                  <GitMerge className="h-3 w-3 text-primary" />
+                  <GitMerge className="h-3 w-3 text-brand-lime [.light_&]:text-brand-lime-ink" />
                   {t(`statusLabels.${tournament.status}`)}
                 </Badge>
                 <Badge variant="secondary">

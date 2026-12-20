@@ -141,7 +141,7 @@ export function ImagePreviewDropzone({
             </>
           ) : (
             <>
-              <Upload className="h-4 w-4 shrink-0 text-primary" />
+              <Upload className="h-4 w-4 shrink-0 text-brand-lime [.light_&]:text-brand-lime-ink" />
               <span className="min-w-0 truncate">{t("selectImage")}</span>
             </>
           )}
@@ -294,7 +294,7 @@ export default function InputImageWithPreview({
                 </>
               ) : (
                 <>
-                  <Upload className="h-4 w-4 shrink-0 text-primary" />
+                  <Upload className="h-4 w-4 shrink-0 text-brand-lime [.light_&]:text-brand-lime-ink" />
                   <p className="min-w-0 truncate">{t("selectImage")}</p>
                 </>
               )}

@@ -143,7 +143,7 @@ export function ScoreboardLobbyClient() {
           <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-[#2563EB] via-sky-400 to-emerald-400" />
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <Play className="h-5 w-5 text-primary" />
+              <Play className="h-5 w-5 text-brand-lime [.light_&]:text-brand-lime-ink" />
               {t("createSectionTitle")}
             </CardTitle>
             <CardDescription>{t("createSectionDescription")}</CardDescription>

@@ -72,7 +72,7 @@ export function ProfileTournamentsSection({
     <Card className="flex flex-col p-6" data-testid="profile-tournaments-section">
       <div className="mb-4">
         <div className="flex items-center gap-2 font-semibold text-foreground text-sm">
-          <Trophy className="h-4 w-4 text-primary" />
+          <Trophy className="h-4 w-4 text-brand-lime [.light_&]:text-brand-lime-ink" />
           <span>{t("tournamentsTitle")}</span>
         </div>
         <p className="mt-1 text-xs text-muted-foreground">{t("tournamentsSubtitle")}</p>

@@ -218,7 +218,7 @@ export function DateTimePickerInput({
               buttonClassName
             )}
           >
-            <CalendarBlank className="size-4 shrink-0 text-primary" />
+            <CalendarBlank className="size-4 shrink-0 text-brand-lime [.light_&]:text-brand-lime-ink" />
             <span className="min-w-0 flex-1 truncate tabular-nums">
               {selectedDate
                 ? format(selectedDate, pattern, { locale: dateLocale })

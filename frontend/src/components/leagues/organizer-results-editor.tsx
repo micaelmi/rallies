@@ -346,7 +346,7 @@ export function OrganizerResultsEditor({
       testId="organizer-results-editor"
       title={t("resultsEditorTitle")}
       subtitle={t("resultsEditorSubtitle")}
-      icon={<ClipboardList className="h-4 w-4 text-primary" />}
+      icon={<ClipboardList className="h-4 w-4 text-brand-lime [.light_&]:text-brand-lime-ink" />}
       open={isOpen}
       onToggle={toggleOpen}
     >

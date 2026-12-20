@@ -400,7 +400,7 @@ const ProfileSetupWizardInner: React.FC<
             className="flex justify-between items-center bg-card shadow-sm px-4 py-3 border border-border rounded-xl w-full font-medium text-foreground text-sm"
           >
             <span className="flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-primary" />
+              <Sparkles className="w-4 h-4 text-brand-lime [.light_&]:text-brand-lime-ink" />
               {t("previewHeading")}
             </span>
             <span className="flex items-center gap-1 text-muted-foreground text-xs">
@@ -445,7 +445,7 @@ const ProfileSetupWizardInner: React.FC<
               {step === 1 && (
                 <div className="space-y-6">
                   <div className="flex items-center gap-2 pb-3 border-border/60 border-b font-semibold text-foreground text-sm">
-                    <AtSign className="w-4 h-4 text-primary" />
+                    <AtSign className="w-4 h-4 text-brand-lime [.light_&]:text-brand-lime-ink" />
                     <span>{t("step1")}</span>
                   </div>
 
@@ -515,7 +515,7 @@ const ProfileSetupWizardInner: React.FC<
               {step === 2 && (
                 <div className="space-y-6">
                   <div className="flex items-center gap-2 pb-3 border-border/60 border-b font-semibold text-foreground text-sm">
-                    <Trophy className="w-4 h-4 text-primary" />
+                    <Trophy className="w-4 h-4 text-brand-lime [.light_&]:text-brand-lime-ink" />
                     <span>{t("step2")}</span>
                   </div>
 
@@ -678,7 +678,7 @@ const ProfileSetupWizardInner: React.FC<
               {step === 3 && (
                 <div className="space-y-6">
                   <div className="flex items-center gap-2 pb-3 border-border/60 border-b font-semibold text-foreground text-sm">
-                    <MapPin className="w-4 h-4 text-primary" />
+                    <MapPin className="w-4 h-4 text-brand-lime [.light_&]:text-brand-lime-ink" />
                     <span>{t("step3")}</span>
                   </div>
 
@@ -818,7 +818,7 @@ const ProfileSetupWizardInner: React.FC<
         <div className="hidden lg:block lg:col-span-5">
           <div className="top-8 sticky">
             <div className="flex items-center gap-2 mb-3 font-semibold text-muted-foreground text-xs uppercase tracking-wider">
-              <Eye className="w-4 h-4 text-primary" />
+              <Eye className="w-4 h-4 text-brand-lime [.light_&]:text-brand-lime-ink" />
               <span>{t("previewHeading")}</span>
             </div>
             <LiveCardPreview
@@ -905,7 +905,7 @@ const LiveCardPreview: React.FC<LiveCardPreviewProps> = ({
 
       {locationStr && (
         <div className="flex items-center gap-1.5 mt-4 font-medium text-muted-foreground text-xs">
-          <MapPin className="w-3.5 h-3.5 text-primary" />
+          <MapPin className="w-3.5 h-3.5 text-brand-lime [.light_&]:text-brand-lime-ink" />
           <span>{locationStr}</span>
         </div>
       )}

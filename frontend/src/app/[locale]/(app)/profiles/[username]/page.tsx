@@ -385,7 +385,7 @@ export default async function PublicProfilePage({ params }: ProfilePageProps) {
             </h2>
             <div className="mt-1 flex flex-wrap items-center gap-4 text-muted-foreground text-xs sm:text-sm">
               <span className="inline-flex items-center gap-1.5">
-                <Calendar className="h-4 w-4 shrink-0 text-primary" />
+                <Calendar className="h-4 w-4 shrink-0 text-brand-lime [.light_&]:text-brand-lime-ink" />
                 {t("memberSince")} {memberSinceDate}
               </span>
             </div>
@@ -428,7 +428,7 @@ export default async function PublicProfilePage({ params }: ProfilePageProps) {
         {/* Sport Specs Grid */}
         <div className="mt-6 border-border border-t pt-5">
           <h3 className="mb-3 flex items-center gap-2 font-semibold text-muted-foreground text-xs uppercase tracking-wider">
-            <Award className="h-3.5 w-3.5 text-primary" />
+            <Award className="h-3.5 w-3.5 text-brand-lime [.light_&]:text-brand-lime-ink" />
             <span>{t("sportProfile")}</span>
           </h3>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -468,7 +468,7 @@ export default async function PublicProfilePage({ params }: ProfilePageProps) {
         {/* Ratings Section */}
         <div className="mt-6 border-border border-t pt-5">
           <h3 className="mb-3 flex items-center gap-2 font-semibold text-muted-foreground text-xs uppercase tracking-wider">
-            <BarChart3 className="h-3.5 w-3.5 text-primary" />
+            <BarChart3 className="h-3.5 w-3.5 text-brand-lime [.light_&]:text-brand-lime-ink" />
             <span>{t("ratingsTitle")}</span>
           </h3>
           {profile.hasNoRating ? (
@@ -531,7 +531,7 @@ export default async function PublicProfilePage({ params }: ProfilePageProps) {
               rel="noopener noreferrer"
               className="inline-flex items-center gap-2 rounded-lg border border-border bg-muted px-3 py-1.5 font-medium text-foreground text-xs transition-colors hover:bg-accent hover:text-accent-foreground"
             >
-              <ExternalLink className="h-4 w-4 text-primary" />
+              <ExternalLink className="h-4 w-4 text-brand-lime [.light_&]:text-brand-lime-ink" />
               <span>{t("instagram")}</span>
             </a>
           </div>

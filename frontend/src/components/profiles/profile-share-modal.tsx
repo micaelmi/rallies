@@ -184,7 +184,7 @@ export function ProfileShareButton({
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h2 className="font-heading flex items-center gap-2 text-lg font-bold text-foreground">
-                  <Share2 className="h-4 w-4 text-primary" />
+                  <Share2 className="h-4 w-4 text-brand-lime [.light_&]:text-brand-lime-ink" />
                   <span>{t("shareModalTitle")}</span>
                 </h2>
                 <p className="mt-1 text-xs text-muted-foreground">

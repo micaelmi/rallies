@@ -363,7 +363,7 @@ export const StripeEmbeddedCheckout: React.FC<StripeEmbeddedCheckoutProps> = ({
           className="flex items-start gap-2.5 rounded-lg border border-sky-400/25 bg-sky-500/10 px-3 py-2 text-xs text-slate-200"
           data-testid="wallet-checkout-account-banner"
         >
-          <UserCheck className="mt-0.5 h-4 w-4 shrink-0 text-sky-400" />
+          <UserCheck className="mt-0.5 h-4 w-4 shrink-0 text-brand-lime [.light_&]:text-brand-lime-ink" />
           <span className="min-w-0 break-words leading-snug">
             {linkedAccountLabel}
           </span>

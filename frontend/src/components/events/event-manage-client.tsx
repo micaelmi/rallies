@@ -538,7 +538,7 @@ export const EventManageClient: React.FC<EventManageClientProps> = ({
           className="flex items-start gap-3 rounded-xl border border-blue-400/35 bg-blue-500/10 px-4 py-3 text-sm text-blue-100"
           data-testid="event-manage-profile-callout"
         >
-          <Info className="mt-0.5 h-4 w-4 shrink-0 text-blue-300" />
+          <Info className="mt-0.5 h-4 w-4 shrink-0 text-brand-lime [.light_&]:text-brand-lime-ink" />
           <p className="leading-relaxed">
             {t("manageInProfileNotice")}{" "}
             <Link
@@ -794,7 +794,7 @@ export const EventManageClient: React.FC<EventManageClientProps> = ({
             {availableTags.length > 0 ? (
               <div className="space-y-2">
                 <div className="flex items-center gap-1.5">
-                  <Tag className="h-4 w-4 text-primary" />
+                  <Tag className="h-4 w-4 text-brand-lime [.light_&]:text-brand-lime-ink" />
                   <span className="font-medium text-sm">{t("tagsLabel")}</span>
                 </div>
                 <p className="text-muted-foreground text-xs">{t("tagsHint")}</p>
@@ -958,14 +958,14 @@ export const EventManageClient: React.FC<EventManageClientProps> = ({
 
               <div className="mt-3 space-y-1.5 text-sm text-slate-300">
                 <p className="flex items-center gap-2">
-                  <Calendar className="h-4 w-4 shrink-0 text-blue-400" />
+                  <Calendar className="h-4 w-4 shrink-0 text-brand-lime [.light_&]:text-brand-lime-ink" />
                   <span>
                     {formatLocaleDateTime(event.startAt, locale)} —{" "}
                     {formatLocaleDateTime(event.endAt, locale)}
                   </span>
                 </p>
                 <p className="flex items-center gap-2">
-                  <MapPin className="h-4 w-4 shrink-0 text-blue-400" />
+                  <MapPin className="h-4 w-4 shrink-0 text-brand-lime [.light_&]:text-brand-lime-ink" />
                   <span>
                     {event.address} —{" "}
                     {[event.city, event.state, event.country]

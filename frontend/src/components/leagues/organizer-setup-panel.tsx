@@ -1033,7 +1033,7 @@ export function OrganizerSetupPanel({
               })
             : undefined
         }
-        icon={<Coins className="h-4 w-4 text-primary" />}
+        icon={<Coins className="h-4 w-4 text-brand-lime [.light_&]:text-brand-lime-ink" />}
         headerRight={
           <Badge
             variant={
@@ -1176,7 +1176,7 @@ export function OrganizerSetupPanel({
         <CollapsibleOrganizerCard
           testId="organizer-card-seasons"
           title={t("seasonsAndCategoriesTitle")}
-          icon={<Layers className="h-4 w-4 text-primary" />}
+          icon={<Layers className="h-4 w-4 text-brand-lime [.light_&]:text-brand-lime-ink" />}
           headerRight={
             <Badge variant="secondary">{league.seasons.length}</Badge>
           }
@@ -1518,7 +1518,7 @@ export function OrganizerSetupPanel({
         <CollapsibleOrganizerCard
           testId="organizer-card-stages"
           title={t("stagesTitle")}
-          icon={<Calendar className="h-4 w-4 text-primary" />}
+          icon={<Calendar className="h-4 w-4 text-brand-lime [.light_&]:text-brand-lime-ink" />}
           headerRight={
             <div className="flex items-center gap-1.5">
               <Badge variant="secondary">{league.stages.length}</Badge>
@@ -1831,7 +1831,7 @@ export function OrganizerSetupPanel({
         testId="organizer-merge-card"
         title={t("rosterTitle")}
         subtitle={t("rosterSubtitle")}
-        icon={<Users className="h-4 w-4 text-primary" />}
+        icon={<Users className="h-4 w-4 text-brand-lime [.light_&]:text-brand-lime-ink" />}
         headerRight={
           <Badge variant="secondary">
             {t("rosterSearchCount", {
@@ -2283,7 +2283,7 @@ export function OrganizerSetupPanel({
 
         <div className="grid gap-4 rounded-xl border border-border bg-muted p-4">
           <div className="flex items-center gap-2">
-            <GitMerge className="h-4 w-4 text-primary" />
+            <GitMerge className="h-4 w-4 text-brand-lime [.light_&]:text-brand-lime-ink" />
             <h4 className="font-semibold text-sm">{t("mergePlayersTitle")}</h4>
           </div>
 

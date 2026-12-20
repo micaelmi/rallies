@@ -721,7 +721,7 @@ export function TournamentSetupWizard({
     <Card className="p-5 sm:p-6 space-y-6" data-testid="tournament-setup-wizard">
       <div>
         <h3 className="flex items-center gap-2 font-semibold text-foreground text-lg">
-          <Settings2 className="h-5 w-5 text-primary" />
+          <Settings2 className="h-5 w-5 text-brand-lime [.light_&]:text-brand-lime-ink" />
           <span>{t("wizardTitle")}</span>
         </h3>
         <p className="mt-1 text-sm text-muted-foreground">{t("wizardSubtitle")}</p>
@@ -1058,7 +1058,7 @@ export function TournamentSetupWizard({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h4 className="flex items-center gap-2 font-semibold text-sm text-foreground">
-              <Users className="h-4 w-4 text-primary" />
+              <Users className="h-4 w-4 text-brand-lime [.light_&]:text-brand-lime-ink" />
               <span>{t("stepParticipantsTitle")}</span>
               <Badge variant="secondary">{rows.length}</Badge>
             </h4>

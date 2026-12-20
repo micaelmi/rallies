@@ -132,7 +132,7 @@ export function EventPassCard({
               <div className="flex items-center gap-2 rounded-2xl border border-white/15 bg-black/25 px-4 py-2.5 shadow-lg backdrop-blur-[2px]">
                 <PaddleIcon className="h-8 w-8 -rotate-12 text-rose-400" />
                 <ThreeStarBallIcon className="h-5 w-5 text-white drop-shadow" />
-                <PaddleIcon className="h-8 w-8 rotate-12 text-sky-400" />
+                <PaddleIcon className="h-8 w-8 rotate-12 text-brand-lime" />
               </div>
             </div>
           )}
@@ -178,7 +178,7 @@ export function EventPassCard({
 
           <div className="space-y-1 text-xs text-muted-foreground">
             <p className="flex items-center gap-1.5">
-              <Calendar className="h-3.5 w-3.5 shrink-0 text-primary" />
+              <Calendar className="h-3.5 w-3.5 shrink-0 text-brand-lime [.light_&]:text-brand-lime-ink" />
               <span className="truncate tabular-nums">
                 {formatLocaleDate(event.startAt, locale)}
                 {event.endAt && event.endAt !== event.startAt
@@ -187,7 +187,7 @@ export function EventPassCard({
               </span>
             </p>
             <p className="flex items-center gap-1.5">
-              <MapPin className="h-3.5 w-3.5 shrink-0 text-primary" />
+              <MapPin className="h-3.5 w-3.5 shrink-0 text-brand-lime [.light_&]:text-brand-lime-ink" />
               <span className="truncate">
                 {locationParts.join(", ") || "—"}
               </span>

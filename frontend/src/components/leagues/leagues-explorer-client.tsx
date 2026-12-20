@@ -330,7 +330,7 @@ export function LeaguesExplorerClient({
                 {league.seasonsCount}
               </p>
               <p className="mt-1 flex items-center justify-center gap-1 text-[10px] font-medium text-muted-foreground">
-                <Calendar className="h-3 w-3 text-primary" />
+                <Calendar className="h-3 w-3 text-brand-lime [.light_&]:text-brand-lime-ink" />
                 <span className="truncate">
                   {t("seasonsCount", { count: league.seasonsCount })}
                 </span>
@@ -376,7 +376,7 @@ export function LeaguesExplorerClient({
       <Card className="relative overflow-hidden p-6 sm:p-8">
         <div className="relative z-10 flex flex-wrap items-start justify-between gap-4">
           <div className="max-w-2xl">
-            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-primary">
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-brand-lime [.light_&]:text-brand-lime-ink">
               {t("eyebrow")}
             </p>
             <h1 className="mt-2 text-3xl font-bold tracking-tight text-foreground">
@@ -611,7 +611,7 @@ export function LeaguesExplorerClient({
       {myLeagues.length > 0 ? (
         <section className="space-y-4" data-testid="my-leagues-section">
           <div className="flex items-center gap-2">
-            <Shield className="h-4 w-4 text-primary" />
+            <Shield className="h-4 w-4 text-brand-lime [.light_&]:text-brand-lime-ink" />
             <h2 className="font-semibold text-foreground text-xl">
               {t("myLeaguesTitle")}
             </h2>

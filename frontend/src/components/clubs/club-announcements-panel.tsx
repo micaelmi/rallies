@@ -295,7 +295,7 @@ export const ClubAnnouncementsPanel: React.FC<ClubAnnouncementsPanelProps> = ({
             data-testid="announcement-composer-toggle"
           >
             <span className="flex items-center gap-2">
-              <Megaphone className="h-4 w-4 text-primary" />
+              <Megaphone className="h-4 w-4 text-brand-lime [.light_&]:text-brand-lime-ink" />
               <span>{t("newAnnouncementTitle")}</span>
             </span>
             {isComposerOpen ? (

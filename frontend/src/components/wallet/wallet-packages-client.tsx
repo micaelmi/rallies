@@ -520,7 +520,7 @@ export const WalletPackagesClient: React.FC<WalletPackagesClientProps> = ({
       <Card className="relative overflow-hidden border-t-2 border-t-amber-500/80 bg-card p-6 sm:p-8">
         <div className="relative z-10 flex flex-wrap items-center justify-between gap-4">
           <div className="max-w-2xl">
-            <p className="font-semibold text-primary text-xs uppercase tracking-[0.2em]">
+            <p className="font-semibold text-brand-lime [.light_&]:text-brand-lime-ink text-xs uppercase tracking-[0.2em]">
               {t("eyebrow")}
             </p>
             <h1 className="mt-2 font-heading font-bold text-foreground text-3xl tracking-tight">
@@ -562,7 +562,7 @@ export const WalletPackagesClient: React.FC<WalletPackagesClientProps> = ({
                 {isOpeningPortal ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
                 ) : (
-                  <CreditCard className="h-3.5 w-3.5 text-primary" />
+                  <CreditCard className="h-3.5 w-3.5 text-brand-lime [.light_&]:text-brand-lime-ink" />
                 )}
                 <span>
                   {isOpeningPortal
@@ -631,7 +631,16 @@ export const WalletPackagesClient: React.FC<WalletPackagesClientProps> = ({
             className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-4 lg:items-stretch"
             data-testid="wallet-pricing-grid"
           >
-            {packages.map((pkg) => {
+            {(() => {
+              const orderedPackages = [...packages];
+              const goldenIndex = orderedPackages.findIndex((pkg) => pkg.id === "organizer_pack");
+              const legendIndex = orderedPackages.findIndex((pkg) => pkg.id === "club_pass_monthly");
+              if (goldenIndex >= 0 && legendIndex >= 0) {
+                [orderedPackages[goldenIndex], orderedPackages[legendIndex]] =
+                  [orderedPackages[legendIndex], orderedPackages[goldenIndex]];
+              }
+              return orderedPackages;
+            })().map((pkg) => {
               const isSelected = selectedPriceId === pkg.priceId;
               const isSubscription = pkg.kind === "SUBSCRIPTION";
               const isSubscribedCard =
@@ -891,7 +900,7 @@ export const WalletPackagesClient: React.FC<WalletPackagesClientProps> = ({
                 <span>{t("trust.instantDelivery")}</span>
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <InfinityIcon className="h-4 w-4 text-sky-400" />
+                <InfinityIcon className="h-4 w-4 text-brand-lime [.light_&]:text-brand-lime-ink" />
                 <span>{t("trust.noExpiry")}</span>
               </span>
             </div>

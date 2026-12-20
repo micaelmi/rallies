@@ -165,11 +165,11 @@ export const CreateEventWizardClient: React.FC = () => {
 
         <div className="flex flex-wrap gap-3 mt-4">
           <Badge variant="secondary" className="gap-1.5">
-            <Coins className="w-3.5 h-3.5 text-primary" />
+            <Coins className="w-3.5 h-3.5 text-brand-lime [.light_&]:text-brand-lime-ink" />
             <span>{t("publishCost")}</span>
           </Badge>
           <Badge variant="secondary" className="gap-1.5">
-            <Sparkles className="w-3.5 h-3.5 text-primary" />
+            <Sparkles className="w-3.5 h-3.5 text-brand-lime [.light_&]:text-brand-lime-ink" />
             <span>{t("boostCost")}</span>
           </Badge>
         </div>
@@ -286,7 +286,7 @@ export const CreateEventWizardClient: React.FC = () => {
           {availableTags.length > 0 ? (
             <div className="space-y-2">
               <div className="flex items-center gap-1.5">
-                <Tag className="h-4 w-4 text-primary" />
+                <Tag className="h-4 w-4 text-brand-lime [.light_&]:text-brand-lime-ink" />
                 <span className="font-medium text-sm">{t("tagsLabel")}</span>
               </div>
               <p className="text-muted-foreground text-xs">{t("tagsHint")}</p>

@@ -167,7 +167,7 @@ export function SupportPortalClient() {
     <div className="space-y-8">
       <div>
         <h1 className="flex items-center gap-2.5 text-3xl font-bold tracking-tight text-foreground">
-          <LifeBuoy className="h-7 w-7 text-primary" />
+          <LifeBuoy className="h-7 w-7 text-brand-lime [.light_&]:text-brand-lime-ink" />
           {t("submitTitle")}
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">{t("submitDescription")}</p>
@@ -259,7 +259,7 @@ export function SupportPortalClient() {
         <Card className="lg:col-span-3">
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-lg">
-              <MessageSquare className="h-5 w-5 text-primary" />
+              <MessageSquare className="h-5 w-5 text-brand-lime [.light_&]:text-brand-lime-ink" />
               {t("history")}
             </CardTitle>
             <CardDescription>{t("historyDescription")}</CardDescription>

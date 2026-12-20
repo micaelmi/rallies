@@ -178,7 +178,7 @@ export const WalletPaymentsCard: React.FC<WalletPaymentsCardProps> = ({
               {isOpeningPortal ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
               ) : (
-                <CreditCard className="h-3.5 w-3.5 text-primary" />
+                <CreditCard className="h-3.5 w-3.5 text-brand-lime [.light_&]:text-brand-lime-ink" />
               )}
               <span>{t("payments.manageSubscription")}</span>
             </Button>

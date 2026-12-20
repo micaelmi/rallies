@@ -338,7 +338,7 @@ export function TournamentsExplorerClient({
       <Card className="relative overflow-hidden p-6 sm:p-8">
         <div className="relative z-10 flex flex-wrap items-end justify-between gap-4">
           <div className="space-y-1">
-            <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-primary">
+            <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-brand-lime [.light_&]:text-brand-lime-ink">
               <GitMerge className="h-4 w-4" />
               <span>{t("eyebrow")}</span>
             </div>

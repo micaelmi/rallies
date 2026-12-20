@@ -130,7 +130,7 @@ export function MatchHistoryClient() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="flex items-center gap-2 text-3xl font-bold tracking-tight text-foreground">
-            <History className="h-7 w-7 text-primary" />
+            <History className="h-7 w-7 text-brand-lime [.light_&]:text-brand-lime-ink" />
             {t("historyTitle")}
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">{t("historyDescription")}</p>

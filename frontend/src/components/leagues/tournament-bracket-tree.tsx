@@ -406,7 +406,7 @@ export function TournamentBracketTree({
         >
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant="secondary" className="gap-1">
-              <Sparkles className="h-3 w-3 text-primary" />
+              <Sparkles className="h-3 w-3 text-brand-lime [.light_&]:text-brand-lime-ink" />
               {t("projectedBannerBadge")}
             </Badge>
             <span className="text-muted-foreground">

@@ -228,7 +228,7 @@ export function AppDashboardClient({
       <Card className="relative overflow-hidden rounded-2xl border-[#1E3354] bg-gradient-to-br from-[#0F1E36] via-[#0F1E36] to-[#0B3B60] p-6 shadow-soft sm:p-10">
         <div className="relative z-10 grid items-center gap-8 md:grid-cols-[1.25fr_0.75fr]">
           <div>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-sky-400/30 bg-sky-500/10 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.2em] text-sky-300">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-brand-lime/30 bg-brand-lime/10 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.2em] text-brand-lime">
               Rallies
             </span>
             <h1 className="font-heading mt-3 text-3xl font-bold tracking-tight text-white sm:text-4xl">
@@ -443,7 +443,7 @@ export function AppDashboardClient({
                   </p>
                   <span className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-primary">
                     {t("viewAnnouncement")}
-                    <ArrowRight className="h-3 w-3 transition-transform group-hover:translate-x-0.5" />
+                    <ArrowRight className="h-3 w-3 text-brand-lime transition-transform group-hover:translate-x-0.5 [.light_&]:text-brand-lime-ink" />
                   </span>
                 </Link>
               ))}
@@ -464,7 +464,7 @@ export function AppDashboardClient({
               htmlFor="app-preferred-location"
               className="inline-flex items-center gap-2 text-sm font-semibold text-foreground"
             >
-              <span className="inline-flex h-6 w-6 items-center justify-center rounded-md border border-blue-500/30 bg-blue-500/15 text-primary">
+              <span className="inline-flex h-6 w-6 items-center justify-center rounded-md border border-brand-lime/30 bg-brand-lime/[0.15] text-brand-lime [.light_&]:text-brand-lime-ink">
                 <MapPin className="h-3.5 w-3.5" />
               </span>
               {t("locationLabel")}

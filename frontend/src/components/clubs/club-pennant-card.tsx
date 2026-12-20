@@ -140,7 +140,7 @@ export function ClubPennantCard({
               {club.name}
             </h3>
             <p className="mt-1 inline-flex max-w-full items-center justify-center gap-1 text-xs text-muted-foreground">
-              <MapPin className="h-3.5 w-3.5 shrink-0 text-primary" />
+              <MapPin className="h-3.5 w-3.5 shrink-0 text-brand-lime [.light_&]:text-brand-lime-ink" />
               <span className="truncate">{locationText || "—"}</span>
             </p>
           </div>
@@ -152,7 +152,7 @@ export function ClubPennantCard({
                 variant="outline"
                 className="gap-1 border-border bg-muted text-[11px] font-semibold tabular-nums"
               >
-                <Users className="h-3 w-3 text-primary" />
+                <Users className="h-3 w-3 text-brand-lime [.light_&]:text-brand-lime-ink" />
                 {maxMembers
                   ? tClubs("membersCapacity", {
                       count: memberCount,

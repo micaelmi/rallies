@@ -85,7 +85,7 @@ export function TournamentCompetitorsView({
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <Users className="h-4 w-4 text-primary" />
+          <Users className="h-4 w-4 text-brand-lime [.light_&]:text-brand-lime-ink" />
           <h3 className="font-semibold text-foreground text-base">
             {t("competitorsTitle")}
           </h3>

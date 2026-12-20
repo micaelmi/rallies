@@ -99,7 +99,7 @@ export async function LegalDocumentPage({ locale, kind }: LegalDocumentPageProps
                 href="/support"
                 className={cn(buttonVariants({ variant: "outline", size: "sm" }), "gap-2")}
               >
-                <LifeBuoy className="h-4 w-4 text-primary" />
+                <LifeBuoy className="h-4 w-4 text-brand-lime [.light_&]:text-brand-lime-ink" />
                 <span>{t("contactSupport")}</span>
               </Link>
             </CardContent>

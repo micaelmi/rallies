@@ -201,7 +201,7 @@ export function NotificationsInboxClient({
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="space-y-1">
           <div className="flex items-center gap-2.5">
-            <Bell className="h-5 w-5 text-primary" />
+            <Bell className="h-5 w-5 text-brand-lime [.light_&]:text-brand-lime-ink" />
             <h1 className="text-2xl font-bold tracking-tight text-foreground">
               {t("title")}
             </h1>

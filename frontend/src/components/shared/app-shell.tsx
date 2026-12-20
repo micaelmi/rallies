@@ -437,7 +437,7 @@ export function AppShell({ locale, hasClerk, authSlot, children }: AppShellProps
                     className={cn(
                       "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
                       active
-                        ? "bg-[#2563EB] text-white shadow-md shadow-blue-950/40 font-semibold"
+                        ? "bg-brand-lime text-[#17230a] shadow-md font-semibold"
                         : "text-muted-foreground hover:bg-accent hover:text-accent-foreground"
                     )}
                   >
@@ -501,7 +501,7 @@ export function AppShell({ locale, hasClerk, authSlot, children }: AppShellProps
                       "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
                       sidebarCollapsed && "justify-center px-2",
                       active
-                        ? "bg-[#2563EB] text-white shadow-md shadow-blue-950/40 font-semibold"
+                        ? "bg-brand-lime text-[#17230a] shadow-md font-semibold"
                         : "text-muted-foreground hover:bg-accent hover:text-accent-foreground"
                     )}
                   >
@@ -528,7 +528,7 @@ export function AppShell({ locale, hasClerk, authSlot, children }: AppShellProps
                           "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
                           sidebarCollapsed && "justify-center px-2",
                           active
-                            ? "bg-[#2563EB] text-white shadow-md shadow-blue-950/40 font-semibold"
+                            ? "bg-brand-lime text-[#17230a] shadow-md font-semibold"
                             : "text-muted-foreground hover:bg-accent hover:text-accent-foreground"
                         )}
                       >
@@ -708,13 +708,13 @@ export function AppShell({ locale, hasClerk, authSlot, children }: AppShellProps
                 data-testid={`mobile-nav-${item.key}`}
                 className={cn(
                   "relative flex flex-col items-center justify-center gap-1 py-2 text-[11px] font-medium transition-colors",
-                  active ? "text-primary" : "text-muted-foreground hover:text-foreground"
+                  active ? "text-brand-lime [.light_&]:text-brand-lime-ink" : "text-muted-foreground hover:text-foreground"
                 )}
               >
                 <span
                   className={cn(
                     "absolute top-0 h-0.5 w-7 rounded-full transition-opacity",
-                    active ? "bg-primary opacity-100" : "opacity-0"
+                    active ? "bg-brand-lime opacity-100" : "opacity-0"
                   )}
                 />
                 <span
@@ -723,7 +723,7 @@ export function AppShell({ locale, hasClerk, authSlot, children }: AppShellProps
                   className={cn(
                     "flex h-8 w-12 items-center justify-center rounded-full transition-all",
                     active
-                      ? "scale-105 bg-primary/15 text-primary ring-1 ring-primary/30"
+                      ? "scale-105 bg-brand-lime/[0.15] text-brand-lime ring-1 ring-brand-lime/30 [.light_&]:text-brand-lime-ink"
                       : "text-muted-foreground"
                   )}
                 >

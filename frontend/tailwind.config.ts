@@ -74,6 +74,10 @@ const config: Config = {
           DEFAULT: "hsl(var(--card) / <alpha-value>)",
           strong: "hsl(var(--popover) / <alpha-value>)"
         },
+        "brand-lime": {
+          DEFAULT: "#9ACA3C",
+          ink: "#476410"
+        },
         brand: {
           DEFAULT: "hsl(var(--primary) / <alpha-value>)",
           strong: "hsl(217.2 91.2% 50% / <alpha-value>)"

@@ -160,7 +160,7 @@ export async function LandingPageView({
                 <span>{t("trustStrip.freeForPlayers")}</span>
               </li>
               <li className="inline-flex items-center gap-1.5">
-                <Smartphone className="h-4 w-4 shrink-0 text-sky-400" />
+                <Smartphone className="h-4 w-4 shrink-0 text-brand-lime [.light_&]:text-brand-lime-ink" />
                 <span>{t("trustStrip.pwaReady")}</span>
               </li>
               <li className="inline-flex items-center gap-1.5">
@@ -584,7 +584,7 @@ export async function LandingPageView({
                 <span>{t("organizers.bullets.clubs")}</span>
               </li>
               <li className="flex items-start gap-2.5 text-sm text-foreground/95">
-                <Coins className="mt-0.5 h-4 w-4 shrink-0 text-sky-400" />
+                <Coins className="mt-0.5 h-4 w-4 shrink-0 text-brand-lime [.light_&]:text-brand-lime-ink" />
                 <span>{t("organizers.bullets.coins")}</span>
               </li>
             </ul>
@@ -624,7 +624,7 @@ export async function LandingPageView({
                   {t("organizers.panelSubtitle")}
                 </p>
               </div>
-              <Globe className="h-5 w-5 text-sky-400" />
+              <Globe className="h-5 w-5 text-brand-lime [.light_&]:text-brand-lime-ink" />
             </div>
             <div className="grid grid-cols-2 gap-3">
               {[

@@ -112,7 +112,7 @@ export const EventsMarketplaceClient: React.FC<
         <div className="relative z-10">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-primary">
+              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-brand-lime [.light_&]:text-brand-lime-ink">
                 {t("eyebrow")}
               </p>
               <div className="mt-2 flex items-center gap-2.5">
@@ -181,7 +181,7 @@ export const EventsMarketplaceClient: React.FC<
                   data-testid="events-tags-toggle"
                   className="inline-flex items-center gap-1.5 rounded-md py-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
                 >
-                  <Tag className="h-3.5 w-3.5 text-primary" />
+                  <Tag className="h-3.5 w-3.5 text-brand-lime [.light_&]:text-brand-lime-ink" />
                   <span>{t("tagsFilterLabel")}</span>
                   {selectedTags.length > 0 ? (
                     <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-primary/15 px-1.5 text-[10px] font-semibold text-primary">

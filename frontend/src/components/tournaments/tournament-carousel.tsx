@@ -241,7 +241,7 @@ export const TournamentCarousel: React.FC<TournamentCarouselProps> = ({
                         ) : null}
                         <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
                           <span className="inline-flex items-center gap-1 tabular-nums">
-                            <Calendar className="h-3.5 w-3.5 text-primary" />
+                            <Calendar className="h-3.5 w-3.5 text-brand-lime [.light_&]:text-brand-lime-ink" />
                             {formatTournamentDateRange(
                               item.startsAt,
                               item.endsAt
@@ -249,7 +249,7 @@ export const TournamentCarousel: React.FC<TournamentCarouselProps> = ({
                           </span>
                           {item.location ? (
                             <span className="inline-flex items-center gap-1">
-                              <MapPin className="h-3.5 w-3.5 text-primary" />
+                              <MapPin className="h-3.5 w-3.5 text-brand-lime [.light_&]:text-brand-lime-ink" />
                               <span className="truncate">{item.location}</span>
                             </span>
                           ) : null}
@@ -259,7 +259,7 @@ export const TournamentCarousel: React.FC<TournamentCarouselProps> = ({
                             variant="outline"
                             className="gap-1.5 border-border bg-muted text-xs tabular-nums"
                           >
-                            <GitMerge className="h-3 w-3 text-primary" />
+                            <GitMerge className="h-3 w-3 text-brand-lime [.light_&]:text-brand-lime-ink" />
                             <span>
                               {t("categoriesCount", {
                                 count: item.categoriesCount

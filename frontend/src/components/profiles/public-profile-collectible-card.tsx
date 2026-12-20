@@ -293,7 +293,7 @@ export function PublicProfileCollectibleCard({
               </div>
 
               <div className="flex items-center gap-1.5 rounded-xl border border-white/15 bg-[#122647] px-2.5 py-2 text-xs">
-                <Award className="h-3.5 w-3.5 shrink-0 text-sky-400" />
+                <Award className="h-3.5 w-3.5 shrink-0 text-brand-lime [.light_&]:text-brand-lime-ink" />
                 <span className="truncate font-medium text-slate-100">
                   {profile.dominantHand
                     ? tEnums(`dominantHand.${profile.dominantHand}`)

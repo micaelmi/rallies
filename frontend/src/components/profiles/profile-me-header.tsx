@@ -205,7 +205,7 @@ function ProfileMeHeaderInner({
                       ·
                     </span>
                     <span className="inline-flex items-center gap-1 text-muted-foreground">
-                      <MapPin className="h-3.5 w-3.5 shrink-0 text-primary/80" />
+                      <MapPin className="h-3.5 w-3.5 shrink-0 text-brand-lime [.light_&]:text-brand-lime-ink" />
                       <span>{locationStr}</span>
                     </span>
                   </>
@@ -218,7 +218,7 @@ function ProfileMeHeaderInner({
                   {profile.visibility === "CLUB_MATES" ? (
                     <Lock className="h-3 w-3 text-amber-500" />
                   ) : (
-                    <Eye className="h-3 w-3 text-primary" />
+                    <Eye className="h-3 w-3 text-brand-lime [.light_&]:text-brand-lime-ink" />
                   )}
                   <span>{tEnums(`visibility.${profile.visibility}`)}</span>
                 </Badge>

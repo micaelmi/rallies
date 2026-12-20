@@ -69,6 +69,28 @@ export type { ClubDetailView, ClubMemberView };
 
 type DetailTab = "overview" | "announcements" | "location" | "members" | "plan";
 
+const CONTACT_MASCOTS = [
+  "/mascot-1.svg",
+  "/mascot-2.png",
+  "/mascot-3.png",
+  "/mascot-4.png",
+  "/mascot-5.svg"
+];
+
+function ContactMascot() {
+  const [src, setSrc] = useState<string | null>(null);
+
+  useEffect(() => {
+    setSrc(CONTACT_MASCOTS[Math.floor(Math.random() * CONTACT_MASCOTS.length)]);
+  }, []);
+
+  return (
+    <div className="flex h-52 items-center justify-center pt-4 sm:h-60" aria-hidden="true">
+      {src ? <img src={src} alt="" className="h-full w-full max-w-[220px] object-contain" /> : null}
+    </div>
+  );
+}
+
 type ClubDetailClientProps = {
   initialClub: ClubDetailView;
   initialTab?: DetailTab | undefined;
@@ -1138,7 +1160,7 @@ export const ClubDetailClient: React.FC<ClubDetailClientProps> = ({
             {club.pricesDescription ? (
               <div className="border-t border-border pt-5">
                 <h3 className="flex items-center gap-2 font-semibold text-foreground text-base">
-                  <Coins className="h-4 w-4 text-primary" />
+                  <Coins className="h-4 w-4 text-brand-lime [.light_&]:text-brand-lime-ink" />
                   <span>{t("pricesSectionTitle")}</span>
                 </h3>
                 <p className="mt-2 break-words text-foreground/90 text-sm whitespace-pre-wrap">
@@ -1155,7 +1177,7 @@ export const ClubDetailClient: React.FC<ClubDetailClientProps> = ({
               return (
                 <div className="border-t border-border pt-5">
                   <h3 className="flex items-center gap-2 font-semibold text-foreground text-base">
-                    <Clock className="h-4 w-4 text-primary" />
+                    <Clock className="h-4 w-4 text-brand-lime [.light_&]:text-brand-lime-ink" />
                     <span>{t("trainingTimesSectionTitle")}</span>
                   </h3>
                   <div className="mt-3 space-y-2">
@@ -1192,7 +1214,7 @@ export const ClubDetailClient: React.FC<ClubDetailClientProps> = ({
             </h3>
             <div className="space-y-3 text-sm">
               <div className="flex items-center gap-2.5 text-muted-foreground">
-                <Mail className="h-4 w-4 shrink-0 text-primary" />
+                <Mail className="h-4 w-4 shrink-0 text-brand-lime [.light_&]:text-brand-lime-ink" />
                 <a
                   href={`mailto:${club.email}`}
                   className="truncate text-foreground hover:underline"
@@ -1202,13 +1224,13 @@ export const ClubDetailClient: React.FC<ClubDetailClientProps> = ({
               </div>
               {club.phone ? (
                 <div className="flex items-center gap-2.5 text-muted-foreground">
-                  <Phone className="h-4 w-4 shrink-0 text-primary" />
+                  <Phone className="h-4 w-4 shrink-0 text-brand-lime [.light_&]:text-brand-lime-ink" />
                   <span className="text-foreground">{club.phone}</span>
                 </div>
               ) : null}
               {club.instagramUrl ? (
                 <div className="flex items-center gap-2.5 text-muted-foreground">
-                  <Globe className="h-4 w-4 shrink-0 text-primary" />
+                  <Globe className="h-4 w-4 shrink-0 text-brand-lime [.light_&]:text-brand-lime-ink" />
                   <a
                     href={club.instagramUrl}
                     target="_blank"
@@ -1230,6 +1252,7 @@ export const ClubDetailClient: React.FC<ClubDetailClientProps> = ({
                 </div>
               ) : null}
             </div>
+            <ContactMascot />
           </Card>
         </div>
       ) : null}
@@ -1308,7 +1331,7 @@ export const ClubDetailClient: React.FC<ClubDetailClientProps> = ({
                   "gap-2"
                 )}
               >
-                <MapPin className="h-4 w-4 text-primary" />
+                <MapPin className="h-4 w-4 text-brand-lime [.light_&]:text-brand-lime-ink" />
                 <span>{t("mapsOpenLink")}</span>
                 <ExternalLink className="h-3.5 w-3.5" />
               </a>
@@ -1534,7 +1557,7 @@ export const ClubDetailClient: React.FC<ClubDetailClientProps> = ({
               <div className="rounded-xl border border-border bg-muted p-4">
                 <p className="text-xs text-muted-foreground">{t("nextBillingLabel")}</p>
                 <p className="mt-1 flex items-center gap-2 font-semibold text-foreground">
-                  <CalendarClock className="h-4 w-4 text-primary" />
+                  <CalendarClock className="h-4 w-4 text-brand-lime [.light_&]:text-brand-lime-ink" />
                   <span>
                     {formattedNextBill
                       ? `${formattedNextBill} (${CLUB_TIER_META[club.pendingTier ?? currentTier].monthlyCoinCost} ${t("coinsUnit")})`

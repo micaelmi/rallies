@@ -162,7 +162,7 @@ export function ProfilesDirectoryClient({
     <div className="space-y-8">
       <Card className="relative overflow-hidden p-6 sm:p-8">
         <div className="relative z-10">
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-primary">
+          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-brand-lime [.light_&]:text-brand-lime-ink">
             {t("eyebrow")}
           </p>
           <h1 className="mt-2 text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
@@ -273,7 +273,7 @@ export function ProfilesDirectoryClient({
                       </p>
                       {location && (
                         <p className="mt-0.5 flex items-center gap-1 truncate text-xs text-muted-foreground">
-                          <MapPin className="h-3 w-3 shrink-0 text-primary" />
+                          <MapPin className="h-3 w-3 shrink-0 text-brand-lime [.light_&]:text-brand-lime-ink" />
                           <span className="truncate">{location}</span>
                         </p>
                       )}

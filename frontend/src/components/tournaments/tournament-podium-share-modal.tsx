@@ -154,7 +154,7 @@ export function TournamentPodiumShareModal({
         <div className="flex items-start justify-between gap-3">
           <div className="space-y-1">
             <h3 className="flex items-center gap-2 font-semibold text-foreground text-base">
-              <Share2 className="h-4 w-4 text-primary" />
+              <Share2 className="h-4 w-4 text-brand-lime [.light_&]:text-brand-lime-ink" />
               <span>{t("shareModalTitle")}</span>
             </h3>
             <p className="text-muted-foreground text-xs">

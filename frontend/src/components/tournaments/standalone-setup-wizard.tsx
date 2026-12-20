@@ -497,7 +497,7 @@ export function StandaloneSetupWizard({
       <div className="space-y-1">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="flex items-center gap-2 font-semibold text-foreground text-base">
-            <Settings2 className="h-4 w-4 text-primary" />
+            <Settings2 className="h-4 w-4 text-brand-lime [.light_&]:text-brand-lime-ink" />
             {tTournaments("wizardTitle")}
           </h3>
           <Badge variant="outline">{bracket.category.code}</Badge>
@@ -796,7 +796,7 @@ export function StandaloneSetupWizard({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h4 className="flex items-center gap-2 font-medium text-foreground text-sm">
-              <Users className="h-4 w-4 text-primary" />
+              <Users className="h-4 w-4 text-brand-lime [.light_&]:text-brand-lime-ink" />
               {t("stepParticipantsTitle")}
             </h4>
             {!isRoundRobin && rows.length > 1 ? (

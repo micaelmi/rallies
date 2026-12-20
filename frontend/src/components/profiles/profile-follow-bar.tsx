@@ -326,7 +326,7 @@ export function ProfileFollowBar({
         ) : null}
 
         <div className="inline-flex items-center gap-1.5 text-muted-foreground text-sm">
-          <Users className="h-4 w-4 text-primary" />
+          <Users className="h-4 w-4 text-brand-lime [.light_&]:text-brand-lime-ink" />
           <button
             type="button"
             onClick={() => handleOpenModal("followers")}

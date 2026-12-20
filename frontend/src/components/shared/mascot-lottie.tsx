@@ -17,7 +17,7 @@ const VARIANT_IMAGES: Record<
   { src: string; fallback: string }
 > = {
   heroIdle: { src: "/mascot-4.png", fallback: "/mascot-1.svg" },
-  emptyTable: { src: "/mascot-5.svg", fallback: "/mascot-3.png" },
+  emptyTable: { src: "/mascot-3.png", fallback: "/mascot-5.svg" },
   victory: { src: "/mascot-1.svg", fallback: "/mascot-4.png" },
   coinCelebrate: { src: "/mascot-2.png", fallback: "/mascot-4.png" },
   offline: { src: "/mascot-3.png", fallback: "/mascot-5.svg" }

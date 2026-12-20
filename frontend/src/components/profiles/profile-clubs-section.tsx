@@ -73,7 +73,7 @@ export function ProfileClubsSection({
       <div className="mb-4 flex items-center justify-between gap-2">
         <div>
           <div className="flex items-center gap-2 font-semibold text-foreground text-sm">
-            <Users className="h-4 w-4 text-primary" />
+            <Users className="h-4 w-4 text-brand-lime [.light_&]:text-brand-lime-ink" />
             <span>{t("clubsTitle")}</span>
           </div>
           <p className="mt-1 text-xs text-muted-foreground">{t("clubsSubtitle")}</p>

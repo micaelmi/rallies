@@ -673,7 +673,7 @@ export function ProfileEditForm({
           {/* Table Tennis Player Specs */}
           <div className="space-y-4 border-border/60 border-t pt-5">
             <h3 className="flex items-center gap-2 font-semibold text-foreground text-sm">
-              <Award className="h-4 w-4 text-primary" />
+              <Award className="h-4 w-4 text-brand-lime [.light_&]:text-brand-lime-ink" />
               <span>{t("sportSpecsTitle")}</span>
             </h3>
 
