@@ -1,7 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import { Barlow_Condensed, Outfit, Plus_Jakarta_Sans } from "next/font/google";
+import { getLocale } from "next-intl/server";
 import { ThemeProvider } from "@/components/theme-provider";
+import { getSiteUrl, SITE_NAME } from "@/lib/seo";
 import "./globals.css";
 
 const plusJakartaSans = Plus_Jakarta_Sans({
@@ -26,8 +28,15 @@ const barlowCondensed = Barlow_Condensed({
 });
 
 export const metadata: Metadata = {
-  title: "Rallies",
+  metadataBase: new URL(getSiteUrl()),
+  title: {
+    default: SITE_NAME,
+    template: "%s"
+  },
   description: "Multilingual table tennis platform.",
+  openGraph: {
+    siteName: SITE_NAME
+  },
   manifest: "/manifest.json",
   icons: {
     icon: [
@@ -50,10 +59,17 @@ type RootLayoutProps = {
   children: ReactNode;
 };
 
-export default function RootLayout({ children }: RootLayoutProps) {
+export default async function RootLayout({ children }: RootLayoutProps) {
+  let locale: string;
+  try {
+    locale = await getLocale();
+  } catch {
+    locale = "en";
+  }
+
   return (
     <html
-      lang="en"
+      lang={locale}
       className={`${plusJakartaSans.variable} ${outfit.variable} ${barlowCondensed.variable}`}
       suppressHydrationWarning
     >

@@ -9,7 +9,7 @@ import {
   Users,
   X
 } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { Link, useRouter } from "@/i18n/navigation";
 import { useOptionalAuthToken } from "@/components/shared/client-auth-token";
 import { Button } from "@/components/ui/button";
@@ -40,6 +40,7 @@ export function ProfileFollowBar({
   className
 }: ProfileFollowBarProps) {
   const t = useTranslations("profiles.follow");
+  const locale = useLocale();
   const router = useRouter();
   const getToken = useOptionalAuthToken();
 
@@ -69,8 +70,8 @@ export function ProfileFollowBar({
   }, [initialFollowersCount, initialFollowingCount, initialIsFollowing]);
 
   useEffect(() => {
-    if (isOwnProfile !== undefined) {
-      setIsOwn(isOwnProfile);
+    if (isOwnProfile === true) {
+      setIsOwn(true);
       setIsAuthenticated(true);
       return;
     }
@@ -175,7 +176,10 @@ export function ProfileFollowBar({
     try {
       const token = await getToken();
       if (!token && !isAuthenticated) {
-        router.push("/sign-in");
+        const redirectUrl = encodeURIComponent(
+          `/${locale}/profiles/${encodeURIComponent(username)}`
+        );
+        router.push(`/sign-up?redirect_url=${redirectUrl}`);
         return;
       }
 
@@ -191,7 +195,10 @@ export function ProfileFollowBar({
       );
 
       if (res.status === 401) {
-        router.push("/sign-in");
+        const redirectUrl = encodeURIComponent(
+          `/${locale}/profiles/${encodeURIComponent(username)}`
+        );
+        router.push(`/sign-up?redirect_url=${redirectUrl}`);
         return;
       }
 

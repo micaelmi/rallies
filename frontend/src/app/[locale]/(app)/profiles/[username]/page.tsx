@@ -13,6 +13,7 @@ import {
   BarChart3
 } from "lucide-react";
 import { getApiBaseUrl } from "@/lib/api/config";
+import { buildLocaleAlternates, getOgLocale, SITE_NAME } from "@/lib/seo";
 import type { ProfileLeagueRankingsResponseView } from "@/components/leagues/league-types";
 import { ProfileLeaguesSection } from "@/components/leagues/profile-leagues-section";
 import { ProfileClubsSection } from "@/components/profiles/profile-clubs-section";
@@ -202,15 +203,19 @@ export async function generateMetadata({
     profile.description ||
     `${displayName} - table tennis player from ${[profile.city, profile.state, profile.country].filter(Boolean).join(", ")}.`;
 
+  const alternates = buildLocaleAlternates(locale, `/profiles/${encodeURIComponent(profile.username)}`);
+
   return {
     title,
     description,
+    alternates,
     openGraph: {
       title,
       description,
       type: "profile",
-      url: `https://rallies.app/${locale}/profiles/${encodeURIComponent(profile.username)}`,
-      siteName: "Rallies"
+      url: alternates.canonical as string,
+      siteName: SITE_NAME,
+      locale: getOgLocale(locale)
     },
     twitter: {
       card: "summary",

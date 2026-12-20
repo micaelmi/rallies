@@ -5,6 +5,7 @@ import { TournamentDetailClient } from "@/components/tournaments/tournament-deta
 import type { StandaloneTournamentDetailView } from "@/components/tournaments/tournament-types";
 import { PageFrame } from "@/components/shared/page-frame";
 import { getApiBaseUrl } from "@/lib/api/config";
+import { buildLocaleAlternates, getOgLocale, SITE_NAME } from "@/lib/seo";
 
 export const dynamic = "force-dynamic";
 
@@ -50,18 +51,24 @@ export async function generateMetadata({
     .filter(Boolean)
     .join(" · ");
 
+  const alternates = buildLocaleAlternates(locale, `/tournaments/${encodeURIComponent(tournament.id)}`);
+
   return {
-    title: `${tournament.name} | Rallies`,
+    title: `${tournament.name} | ${SITE_NAME}`,
     description: description || "Table tennis tournament brackets and standings on Rallies.",
+    alternates,
     openGraph: {
-      title: `${tournament.name} | Rallies`,
+      title: `${tournament.name} | ${SITE_NAME}`,
       description:
         description || "Table tennis tournament brackets and standings on Rallies.",
+      url: alternates.canonical as string,
+      siteName: SITE_NAME,
+      locale: getOgLocale(locale),
       type: "website"
     },
     twitter: {
       card: "summary_large_image",
-      title: `${tournament.name} | Rallies`,
+      title: `${tournament.name} | ${SITE_NAME}`,
       description:
         description || "Table tennis tournament brackets and standings on Rallies."
     }

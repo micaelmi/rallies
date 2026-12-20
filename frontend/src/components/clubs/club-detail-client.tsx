@@ -325,12 +325,26 @@ export const ClubDetailClient: React.FC<ClubDetailClientProps> = ({
     setErrorMessage(null);
     try {
       const token = await getToken();
+      if (!token && !currentUserId) {
+        const redirectUrl = encodeURIComponent(
+          `/${locale}/clubs/${encodeURIComponent(club.slug || club.id)}`
+        );
+        router.push(`/sign-up?redirect_url=${redirectUrl}`);
+        return;
+      }
       const res = await fetch(`${getApiBaseUrl()}/clubs/${club.id}/join`, {
         method: "POST",
         headers: {
           ...(token ? { Authorization: `Bearer ${token}` } : {})
         }
       });
+      if (res.status === 401) {
+        const redirectUrl = encodeURIComponent(
+          `/${locale}/clubs/${encodeURIComponent(club.slug || club.id)}`
+        );
+        router.push(`/sign-up?redirect_url=${redirectUrl}`);
+        return;
+      }
       if (!res.ok) {
         setErrorMessage(t("joinError"));
         return;
