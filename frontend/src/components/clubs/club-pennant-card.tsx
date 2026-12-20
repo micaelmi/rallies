@@ -41,6 +41,8 @@ type ClubPennantCardProps = {
   showAnnouncementsShortcut?: boolean;
   testId?: string;
   className?: string;
+  hrefOverride?: string;
+  isExample?: boolean;
 };
 
 export function ClubPennantCard({
@@ -48,7 +50,9 @@ export function ClubPennantCard({
   primaryCtaLabel,
   showAnnouncementsShortcut = false,
   testId,
-  className
+  className,
+  hrefOverride,
+  isExample = false
 }: ClubPennantCardProps) {
   const tClubs = useTranslations("clubs");
   const tLanding = useTranslations("landing");
@@ -94,6 +98,14 @@ export function ClubPennantCard({
             className="h-full"
             zoomOnGroupHover
           />
+
+          {isExample ? (
+            <div className="absolute left-3 top-3">
+              <Badge className="border-sky-400/50 bg-slate-950/85 text-[11px] font-semibold text-sky-300 backdrop-blur-sm">
+                {tLanding("exampleBadge")}
+              </Badge>
+            </div>
+          ) : null}
 
           <div className="absolute right-3 top-3 flex items-center gap-1.5">
             {club.tier === "SUPER" ? (
@@ -179,7 +191,7 @@ export function ClubPennantCard({
 
       <div className="flex items-center gap-2 px-4 pb-4">
         <Link
-          href={`/clubs/${encodeURIComponent(club.slug)}`}
+          href={hrefOverride ?? `/clubs/${encodeURIComponent(club.slug)}`}
           className="block flex-1 focus-visible:outline-none after:content-[''] after:absolute after:inset-0 after:z-20 after:rounded-2xl"
         >
           <span

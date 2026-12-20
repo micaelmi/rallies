@@ -83,6 +83,9 @@ type EventPassCardProps = {
   testId?: string;
   linkTabIndex?: number;
   className?: string;
+  hrefOverride?: string;
+  ctaLabelOverride?: string;
+  isExample?: boolean;
 };
 
 export function EventPassCard({
@@ -91,7 +94,10 @@ export function EventPassCard({
   showStatusBadge = false,
   testId,
   linkTabIndex,
-  className
+  className,
+  hrefOverride,
+  ctaLabelOverride,
+  isExample = false
 }: EventPassCardProps) {
   const tEvents = useTranslations("events");
   const tLanding = useTranslations("landing");
@@ -133,6 +139,11 @@ export function EventPassCard({
           <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-black/20" />
 
           <div className="absolute left-3 top-3 flex flex-wrap items-center gap-1.5 pr-16">
+            {isExample ? (
+              <Badge className="border-sky-400/50 bg-slate-950/85 text-[11px] font-semibold text-sky-300 backdrop-blur-sm">
+                {tLanding("exampleBadge")}
+              </Badge>
+            ) : null}
             {activelyBoosted ? (
               <Badge className="gap-1 border-amber-300/60 bg-gradient-to-r from-amber-400 to-amber-500 text-[11px] font-bold text-slate-950 shadow-md">
                 <Sparkles className="h-3 w-3" />
@@ -226,7 +237,7 @@ export function EventPassCard({
           />
         </div>
         <Link
-          href={`/events/${event.id}`}
+          href={hrefOverride ?? `/events/${event.id}`}
           tabIndex={linkTabIndex}
           className="block w-full focus-visible:outline-none after:content-[''] after:absolute after:inset-0 after:z-20 after:rounded-2xl"
         >
@@ -237,7 +248,7 @@ export function EventPassCard({
               "w-full group-hover:bg-blue-500"
             )}
           >
-            <span>{tEvents("viewEvent")}</span>
+            <span>{ctaLabelOverride ?? tEvents("viewEvent")}</span>
             <ArrowRight className="h-3.5 w-3.5" />
           </span>
         </Link>

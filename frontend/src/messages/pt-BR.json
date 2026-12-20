@@ -1,7 +1,8 @@
 {
   "metadata": {
-    "title": "Rallies",
-    "description": "A plataforma multilíngue de tênis de mesa para jogadores, clubes, eventos e placares."
+    "title": "Rallies — Placar de Tênis de Mesa Online, Torneios, Ligas e Clubes",
+    "description": "Marque pontos de tênis de mesa e ping pong no celular, crie chaves de torneios e rankings de ligas, monte seu cartão de atleta e encontre clubes perto de você.",
+    "keywords": "placar tênis de mesa online, placar ping pong, torneio tênis de mesa, chaves campeonato tênis de mesa, clubes de tênis de mesa, ranking tênis de mesa, aplicativo tênis de mesa"
   },
   "nav": {
     "home": "Início",
@@ -30,17 +31,33 @@
     "terms": "Termos de Uso"
   },
   "landing": {
-    "eyebrow": "Tênis de mesa conectado",
-    "title": "Seu tênis de mesa em outro nível.",
-    "description": "Controle o placar ponto a ponto na beira da mesa, suba nos rankings das ligas e encontre clubes e torneios perto de você.",
-    "primaryCta": "Criar conta grátis",
-    "secondaryCta": "Testar placar grátis",
-    "highlightsTitle": "Prioridades da base",
-    "highlights": {
-      "profiles": "Perfis públicos com apresentação adaptada ao idioma",
-      "clubs": "Clubes e eventos preparados para descoberta",
-      "scoreboard": "Placar privado por padrão, com espaço para broadcast depois"
+    "eyebrow": "PLACAR AO VIVO • LIGAS • CLUBES E TORNEIOS",
+    "title": "Cada ponto, clube e torneio de tênis de mesa conectado na sua mão.",
+    "description": "Marque partidas de tênis de mesa e ping pong pelo celular, monte seu cartão colecionável de atleta, suba nos rankings e organize chaves de torneios em minutos.",
+    "primaryCta": "Criar meu cartão de atleta grátis",
+    "secondaryCta": "Testar placar ao vivo",
+    "trustStrip": {
+      "freeForPlayers": "Grátis para jogadores",
+      "pwaReady": "Direto no navegador ou celular — sem loja de apps",
+      "singlesDoublesClubs": "Feito para simples, duplas e clubes"
     },
+    "heroShowcase": {
+      "mascotAlt": "Pingo — mascote do Rallies",
+      "athleteCategory": "Absoluto",
+      "athleteHandle": "@hugo_tt",
+      "athleteName": "Hugo M.",
+      "athleteMeta": "Clássico • Ofensivo",
+      "athleteRating": "2.140 PTS",
+      "liveLabel": "AO VIVO",
+      "setMeta": "MD5 • SET 3",
+      "sideAShort": "Lado A",
+      "sideBShort": "Lado B",
+      "serveLabel": "Saque",
+      "bracketPill": "Final • 3–1"
+    },
+    "exampleBadge": "Exemplo",
+    "exampleEventCta": "Publicar seu evento",
+    "exampleClubCta": "Cadastrar seu clube",
     "badges": {
       "scoreboard": "Placar ao Vivo Tátil",
       "tryItNow": "Testar agora",
@@ -48,24 +65,71 @@
       "events": "Torneios Locais",
       "profiles": "Perfis de Atleta"
     },
+    "pillars": {
+      "eyebrow": "PLATAFORMA COMPLETA",
+      "title": "Tudo o que o tênis de mesa precisa, feito para a quadra.",
+      "subtitle": "Esqueça pranchetas de papel, planilhas confusas e mensagens perdidas no grupo. O Rallies traz ferramentas de nível profissional para cada clube e torneio.",
+      "athleteCard": {
+        "tag": "Identidade do Atleta",
+        "title": "Cartão de Atleta 3D Colecionável",
+        "description": "Mostre empunhadura, mão dominante, estilo de jogo, pontuação de rating e pódios em um perfil público fácil de compartilhar.",
+        "bullets": {
+          "one": "Handle exclusivo com cartão compartilhável",
+          "two": "Acompanhe ratings, clubes e histórico de jogos",
+          "three": "Diretório de atletas para seguir e descobrir"
+        },
+        "previewBadge": "Cartão Pro",
+        "previewName": "Marina S.",
+        "previewStyle": "Caneta • All-Round",
+        "previewRating": "1.890 PTS"
+      },
+      "bracketsLeagues": {
+        "tag": "Motor de Competições",
+        "title": "Chaves de Torneio e Rankings de Ligas",
+        "description": "Organize fases de grupos, mata-mata automático e classificações por temporada com artes de pódio prontas para compartilhar.",
+        "bullets": {
+          "one": "Categorias simples e duplas em minutos",
+          "two": "Cabeças de chave, grupos e eliminatórias automáticas",
+          "three": "Links públicos e pódio visual instantâneo"
+        },
+        "previewRound": "Mata-mata • Final",
+        "previewPodium1": "1º • Lucas",
+        "previewPodium2": "2º • André",
+        "previewPodium3": "3º • Bia"
+      },
+      "broadcastClubs": {
+        "tag": "Comunidade & Ao Vivo",
+        "title": "Placar para Espectadores e Hubs de Clubes",
+        "description": "Transforme qualquer celular em painel de mesa, transmita o placar ao vivo por link e mantenha os membros alinhados com horários e avisos.",
+        "bullets": {
+          "one": "Links de transmissão ao vivo em tempo real",
+          "two": "Página do clube com horários de treino e escudo",
+          "three": "Avisos fixados e gestão de elenco"
+        },
+        "previewUrl": "rallies.app/scoreboard/watch/mesa-1",
+        "previewLive": "Transmissão ao vivo",
+        "previewClub": "SP Tênis de Mesa",
+        "previewMembers": "32/40 membros"
+      }
+    },
     "eventsPreview": {
       "title": "Próximos Eventos",
-      "subtitle": "Descubra torneios, ligas abertas e encontros próximos da sua mesa.",
-      "seeMore": "Ver mais",
+      "subtitle": "Descubra torneios, ligas abertas e encontros de ping pong e tênis de mesa na sua região.",
+      "seeMore": "Ver todos os eventos",
       "empty": "Nenhum evento público disponível no momento. Crie sua conta para descobrir ou publicar torneios.",
       "boosted": "Destaque"
     },
     "clubsPreview": {
       "title": "Clubes em Destaque",
       "subtitle": "Encontre centros de treinamento, horários e comunidades do tênis de mesa.",
-      "seeMore": "Ver mais",
+      "seeMore": "Ver todos os clubes",
       "empty": "Nenhum clube listado no momento. Crie sua conta para explorar ou cadastrar seu clube.",
       "members": "{count} membros"
     },
     "demoScoreboard": {
       "eyebrow": "PLACAR GRÁTIS",
       "title": "Marque pontos e sets direto pelo celular.",
-      "subtitle": "Toque para pontuar, acompanhe saque alternado e sets sem complicação.",
+      "subtitle": "Toque em qualquer lado da mesa para pontuar +1, com saque alternado a cada 2 pontos, modo vai a 2 (10–10) e controle automático de sets.",
       "unlockCta": "Desbloqueie recursos avançados criando uma conta gratuita — nomes personalizados, transmissão ao vivo para espectadores e histórico salvo.",
       "unlockButton": "Criar conta grátis",
       "sideA": "Lado A",
@@ -79,7 +143,69 @@
       "undo": "Desfazer -1",
       "reset": "Reiniciar Demo",
       "completedSets": "Sets Concluídos",
-      "sessionOnlyNote": "Demonstração temporária — os pontos são perdidos ao recarregar a página."
+      "sessionOnlyNote": "Modo visitante instantâneo — crie uma conta grátis para salvar o histórico, personalizar nomes e compartilhar o placar ao vivo.",
+      "victoryTitle": "Partida Encerrada!",
+      "victorySummary": "{winner} venceu por {setsA}–{setsB}. Salve a partida no seu histórico oficial e libere salas de transmissão ao vivo.",
+      "victoryPrimaryCta": "Salvar partida e desbloquear recursos",
+      "victoryPlayAgain": "Jogar outra partida"
+    },
+    "organizers": {
+      "eyebrow": "PARA CLUBES E ORGANIZADORES",
+      "title": "Organize torneios maiores e faça seu clube crescer sem dor de cabeça.",
+      "subtitle": "Seja em um centro de treino local ou em um aberto regional, o Rallies substitui papéis e chaves manuais por uma plataforma feita para o celular.",
+      "bullets": {
+        "brackets": "Fases de grupos, mata-mata e rankings automatizados",
+        "boosting": "Publique e impulsione eventos para atrair mais atletas locais",
+        "clubs": "Página de clube com escudo, cargos e avisos fixados",
+        "coins": "Moedas sob demanda — comece grátis e escale quando organizar"
+      },
+      "primaryCta": "Começar a organizar grátis",
+      "secondaryCta": "Ver torneios públicos",
+      "panelTitle": "Painel do Organizador",
+      "panelSubtitle": "Feito para diretores de clubes, técnicos e organizadores",
+      "stat1Value": "2 min",
+      "stat1Label": "Montagem da chave",
+      "stat2Value": "MD1–7",
+      "stat2Label": "Formatos de sets",
+      "stat3Value": "100%",
+      "stat3Label": "Celular e TV",
+      "stat4Value": "PT / EN",
+      "stat4Label": "Plataforma bilíngue"
+    },
+    "faq": {
+      "eyebrow": "PERGUNTAS FREQUENTES",
+      "title": "Dúvidas frequentes",
+      "subtitle": "Tudo o que atletas, clubes e organizadores perguntam antes de ir para a mesa.",
+      "items": {
+        "q1": {
+          "question": "O Rallies é gratuito para jogadores de tênis de mesa?",
+          "answer": "Sim! Criar seu cartão de atleta, usar o placar tátil, salvar o histórico de partidas, explorar clubes e eventos e seguir jogadores é 100% grátis. As Moedas opcionais são usadas apenas para recursos de organização como criar clubes, impulsionar eventos, adicionar categorias extras em torneios ou expandir transmissões ao vivo."
+        },
+        "q2": {
+          "question": "Posso usar o placar pelo celular na mesa sem baixar app?",
+          "answer": "Sim. O Rallies é um PWA (Progressive Web App) que funciona direto no navegador e pode ser adicionado à tela inicial do celular sem loja de aplicativos. Ele controla saque alternado a cada 2 pontos, modo vai a 2 em 10–10, desfazer e melhor de 1, 3 ou 5 sets."
+        },
+        "q3": {
+          "question": "O Rallies cria chaves de torneios e rankings de ligas?",
+          "answer": "Sim. Organizadores podem criar torneios com fase de grupos e eliminatória simples (mata-mata) para simples e duplas, gerar artes de pódio para redes sociais e manter rankings de ligas conectados aos perfis dos atletas."
+        },
+        "q4": {
+          "question": "Como funciona a transmissão ao vivo para espectadores?",
+          "answer": "Ao iniciar uma sessão de placar com conta conectada e ativar o modo transmissão, o Rallies gera um link compartilhável para que torcedores, colegas de clube ou a TV da quadra acompanhem cada ponto em tempo real."
+        },
+        "q5": {
+          "question": "Como faço para cadastrar meu clube ou torneio?",
+          "answer": "Crie sua conta gratuita e acesse as áreas de Clubes ou Eventos para montar a página do seu clube (logo, capa, horários de treino e membros) ou publicar um evento que atletas podem descobrir e compartilhar publicamente."
+        }
+      }
+    },
+    "finalCta": {
+      "eyebrow": "PRONTO PARA O PRÓXIMO RALLY?",
+      "title": "Garanta seu cartão de atleta e vá para a mesa.",
+      "description": "Junte-se a atletas, clubes e organizadores marcando pontos, acompanhando rankings e fortalecendo o tênis de mesa.",
+      "primaryCta": "Criar meu cartão de atleta grátis",
+      "secondaryCta": "Explorar próximos eventos",
+      "mascotAlt": "Pingo torcendo pela sua próxima partida de tênis de mesa"
     }
   },
   "appHome": {
@@ -1968,5 +2094,13 @@
       "close": "Fechar",
       "presetsLabel": "Cores predefinidas"
     }
+  },
+  "footer": {
+    "tagline": "A plataforma multilíngue de tênis de mesa para placares ao vivo, torneios, ligas, clubes e cartões de atleta.",
+    "discoverTitle": "Explorar",
+    "productTitle": "Produto",
+    "legalTitle": "Legal",
+    "freeScoreboard": "Placar Grátis",
+    "players": "Jogadores"
   }
 }

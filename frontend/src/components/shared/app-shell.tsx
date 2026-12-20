@@ -29,6 +29,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { getApiBaseUrl } from "@/lib/api/config";
 import { cn } from "@/lib/utils";
 import { NotificationBell } from "@/components/notifications/notification-bell";
+import { tactileButtonClasses } from "./tactile-button-styles";
 import { ModeToggle } from "./mode-toggle";
 import { LocaleSwitcher } from "./site-locale-switcher";
 
@@ -251,6 +252,7 @@ type AppShellProps = {
 export function AppShell({ locale, hasClerk, authSlot, children }: AppShellProps) {
   const t = useTranslations("nav");
   const tLegal = useTranslations("legal");
+  const tFooter = useTranslations("footer");
   const pathname = usePathname();
 
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -324,6 +326,8 @@ export function AppShell({ locale, hasClerk, authSlot, children }: AppShellProps
                 <img
                   src="/logo.svg"
                   alt="Rallies"
+                  width={112}
+                  height={28}
                   className="h-7 w-auto"
                 />
               </Link>
@@ -355,6 +359,8 @@ export function AppShell({ locale, hasClerk, authSlot, children }: AppShellProps
                 <img
                   src="/logo.svg"
                   alt="Rallies"
+                  width={96}
+                  height={24}
                   className="h-6 w-auto"
                 />
               </Link>
@@ -403,7 +409,7 @@ export function AppShell({ locale, hasClerk, authSlot, children }: AppShellProps
               </Link>
               <Link
                 href="/sign-up"
-                className={cn(buttonVariants({ variant: "default", size: "sm" }), "font-medium")}
+                className={tactileButtonClasses("blue", "sm", "rounded-lg px-4 font-semibold")}
               >
                 {t("signUp")}
               </Link>
@@ -573,22 +579,110 @@ export function AppShell({ locale, hasClerk, authSlot, children }: AppShellProps
           )}
         >
           <div className="flex-1">{children}</div>
-          <footer className="border-t border-border bg-card px-4 py-5 text-xs text-muted-foreground sm:px-6 lg:px-8">
-            <div className="mx-auto flex max-w-content flex-wrap items-center justify-between gap-3">
-              <span>{tLegal("footerCopyright", { year: 2026 })}</span>
-              <nav className="flex flex-wrap items-center gap-4" aria-label="Legal navigation">
-                <Link href="/privacy" className="transition-colors hover:text-foreground">
-                  {t("privacy")}
-                </Link>
-                <Link href="/terms" className="transition-colors hover:text-foreground">
-                  {t("terms")}
-                </Link>
-                <Link href="/support" className="transition-colors hover:text-foreground">
-                  {t("support")}
-                </Link>
-              </nav>
-            </div>
-          </footer>
+          {isSignedIn ? (
+            <footer className="border-t border-border bg-card px-4 py-5 text-xs text-muted-foreground sm:px-6 lg:px-8">
+              <div className="mx-auto flex max-w-content flex-wrap items-center justify-between gap-3">
+                <span>{tLegal("footerCopyright", { year: 2026 })}</span>
+                <nav className="flex flex-wrap items-center gap-4" aria-label="Legal navigation">
+                  <Link href="/privacy" className="transition-colors hover:text-foreground">
+                    {t("privacy")}
+                  </Link>
+                  <Link href="/terms" className="transition-colors hover:text-foreground">
+                    {t("terms")}
+                  </Link>
+                  <Link href="/support" className="transition-colors hover:text-foreground">
+                    {t("support")}
+                  </Link>
+                </nav>
+              </div>
+            </footer>
+          ) : (
+            <footer className="border-t border-[#1E3354] bg-[#070D19] px-4 py-12 text-sm text-muted-foreground sm:px-6 lg:px-8">
+              <div className="mx-auto max-w-content space-y-10">
+                <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
+                  <div className="space-y-3">
+                    <Link
+                      href="/"
+                      className="inline-flex items-center rounded-lg"
+                    >
+                      <img
+                        src="/logo.svg"
+                        alt="Rallies"
+                        width={112}
+                        height={28}
+                        className="h-7 w-auto"
+                      />
+                    </Link>
+                    <p className="max-w-xs text-xs leading-relaxed text-muted-foreground">
+                      {tFooter("tagline")}
+                    </p>
+                  </div>
+
+                  <div className="space-y-3">
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-foreground">
+                      {tFooter("discoverTitle")}
+                    </h3>
+                    <nav className="flex flex-col gap-2 text-xs" aria-label={tFooter("discoverTitle")}>
+                      <Link href="/events" className="transition-colors hover:text-foreground">
+                        {t("events")}
+                      </Link>
+                      <Link href="/clubs" className="transition-colors hover:text-foreground">
+                        {t("clubs")}
+                      </Link>
+                      <Link href="/tournaments" className="transition-colors hover:text-foreground">
+                        {t("tournaments")}
+                      </Link>
+                      <Link href="/leagues" className="transition-colors hover:text-foreground">
+                        {t("leagues")}
+                      </Link>
+                      <Link href="/profiles" className="transition-colors hover:text-foreground">
+                        {tFooter("players")}
+                      </Link>
+                    </nav>
+                  </div>
+
+                  <div className="space-y-3">
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-foreground">
+                      {tFooter("productTitle")}
+                    </h3>
+                    <nav className="flex flex-col gap-2 text-xs" aria-label={tFooter("productTitle")}>
+                      <Link href="/#free-scoreboard" className="transition-colors hover:text-foreground">
+                        {tFooter("freeScoreboard")}
+                      </Link>
+                      <Link href="/sign-up" className="transition-colors hover:text-foreground">
+                        {t("signUp")}
+                      </Link>
+                      <Link href="/sign-in" className="transition-colors hover:text-foreground">
+                        {t("signIn")}
+                      </Link>
+                      <Link href="/support" className="transition-colors hover:text-foreground">
+                        {t("support")}
+                      </Link>
+                    </nav>
+                  </div>
+
+                  <div className="space-y-3">
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-foreground">
+                      {tFooter("legalTitle")}
+                    </h3>
+                    <nav className="flex flex-col gap-2 text-xs" aria-label={tFooter("legalTitle")}>
+                      <Link href="/privacy" className="transition-colors hover:text-foreground">
+                        {t("privacy")}
+                      </Link>
+                      <Link href="/terms" className="transition-colors hover:text-foreground">
+                        {t("terms")}
+                      </Link>
+                    </nav>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#1E3354] pt-6 text-xs text-muted-foreground">
+                  <span>{tLegal("footerCopyright", { year: 2026 })}</span>
+                  <LocaleSwitcher locale={locale} />
+                </div>
+              </div>
+            </footer>
+          )}
         </div>
       </div>
 

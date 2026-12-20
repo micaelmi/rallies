@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { RotateCcw, Sparkles } from "lucide-react";
+import { AnimatePresence, m } from "framer-motion";
+import { RotateCcw, Sparkles, Trophy } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { tactileButtonClasses } from "@/components/shared/tactile-button";
@@ -127,6 +128,57 @@ export function FreeScoreboardDemo() {
         {setPointSide ? <Badge variant="secondary">{t("setPoint")}</Badge> : null}
         <span className="text-xs text-muted-foreground">{t("sessionOnlyNote")}</span>
       </div>
+
+      {/* Match Complete Victory Conversion Banner */}
+      <AnimatePresence>
+        {isFinished ? (
+          <m.div
+            initial={{ opacity: 0, y: -8, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -8, scale: 0.98 }}
+            transition={{ type: "spring", stiffness: 420, damping: 28 }}
+            data-testid="demo-victory-banner"
+            className="flex flex-col items-start justify-between gap-4 rounded-2xl border border-amber-400/50 bg-gradient-to-r from-amber-500/15 via-[#152847] to-blue-600/15 p-4 shadow-lg sm:flex-row sm:items-center sm:p-5"
+          >
+            <div className="flex items-start gap-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-amber-400/40 bg-amber-500/20 text-amber-300">
+                <Trophy className="h-5 w-5" />
+              </span>
+              <div>
+                <p className="font-heading text-lg font-bold text-foreground">
+                  {t("victoryTitle")}
+                </p>
+                <p className="text-sm text-muted-foreground">
+                  {t("victorySummary", {
+                    winner:
+                      room.matchWinnerSide === "A" ? t("sideA") : t("sideB"),
+                    setsA: room.setsWonA,
+                    setsB: room.setsWonB
+                  })}
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleReset}
+                className="gap-1.5"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                {t("victoryPlayAgain")}
+              </Button>
+              <Link
+                href="/sign-up"
+                className={tactileButtonClasses("blue", "sm", "rounded-xl px-4 font-semibold")}
+              >
+                {t("victoryPrimaryCta")}
+              </Link>
+            </div>
+          </m.div>
+        ) : null}
+      </AnimatePresence>
 
       {/* Interactive Touch Zones (fixed Side A / Side B — no player names) */}
       <div className="grid gap-3 md:grid-cols-[1fr_16px_1fr] md:items-stretch">

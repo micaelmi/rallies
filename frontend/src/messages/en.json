@@ -1,7 +1,8 @@
 {
   "metadata": {
-    "title": "Rallies",
-    "description": "The multilingual table tennis platform for players, clubs, events and scoreboards."
+    "title": "Rallies — Free Table Tennis Scoreboard, Tournament Brackets & Clubs",
+    "description": "Track live table tennis & ping pong scores at the table, run league rankings and tournament brackets, build your athlete card, and find clubs near you.",
+    "keywords": "table tennis scoreboard, ping pong score keeper, table tennis tournaments, ping pong brackets, table tennis clubs, league rankings, table tennis app"
   },
   "nav": {
     "home": "Home",
@@ -30,17 +31,33 @@
     "terms": "Terms of Use"
   },
   "landing": {
-    "eyebrow": "Table tennis, connected",
-    "title": "Your table tennis, leveled up.",
-    "description": "Keep live score right at the table, climb league rankings, and discover clubs and tournaments near you.",
-    "primaryCta": "Sign up for free",
-    "secondaryCta": "Try free scoreboard",
-    "highlightsTitle": "Foundation priorities",
-    "highlights": {
-      "profiles": "Public profiles with locale-aware presentation",
-      "clubs": "Clubs and events built for discovery",
-      "scoreboard": "Private-first scoreboard with room for broadcast later"
+    "eyebrow": "LIVE SCOREBOARD • RANKINGS • CLUBS & TOURNAMENTS",
+    "title": "Every point, club, and tournament—connected at your table.",
+    "description": "Score table tennis and ping pong matches right from your phone, claim your collectible athlete card, climb club rankings, and run tournament brackets in minutes.",
+    "primaryCta": "Create my free player card",
+    "secondaryCta": "Try live scoreboard",
+    "trustStrip": {
+      "freeForPlayers": "Free forever for players",
+      "pwaReady": "Works on any phone — no app store download",
+      "singlesDoublesClubs": "Built for singles, doubles & clubs"
     },
+    "heroShowcase": {
+      "mascotAlt": "Pingo — Rallies table tennis mascot",
+      "athleteCategory": "Absoluto",
+      "athleteHandle": "@hugo_tt",
+      "athleteName": "Hugo M.",
+      "athleteMeta": "Shakehand • Offensive",
+      "athleteRating": "2,140 PTS",
+      "liveLabel": "LIVE",
+      "setMeta": "BO5 • SET 3",
+      "sideAShort": "Side A",
+      "sideBShort": "Side B",
+      "serveLabel": "Serve",
+      "bracketPill": "Final • 3–1"
+    },
+    "exampleBadge": "Example",
+    "exampleEventCta": "Publish your event",
+    "exampleClubCta": "Register your club",
     "badges": {
       "scoreboard": "Live Touch Scoreboard",
       "tryItNow": "Try it now",
@@ -48,24 +65,71 @@
       "events": "Local Tournaments",
       "profiles": "Player Cards"
     },
+    "pillars": {
+      "eyebrow": "ALL-IN-ONE PLATFORM",
+      "title": "Everything table tennis needs, designed for the court.",
+      "subtitle": "Ditch paper sheets, messy spreadsheets, and buried chat threads. Rallies brings pro-grade tools to every local club and rally.",
+      "athleteCard": {
+        "tag": "Athlete Identity",
+        "title": "Collectible 3D Player Card",
+        "description": "Showcase your grip, dominant hand, playing style, rating points, and tournament podiums on a shareable public profile.",
+        "bullets": {
+          "one": "Custom handle & shareable QR/link card",
+          "two": "Track ratings, clubs & match history",
+          "three": "Built-in player directory & follow graph"
+        },
+        "previewBadge": "Pro Card",
+        "previewName": "Marina S.",
+        "previewStyle": "Penhold • All-Round",
+        "previewRating": "1,890 PTS"
+      },
+      "bracketsLeagues": {
+        "tag": "Competition Engine",
+        "title": "Tournament Brackets & League Rankings",
+        "description": "Run group stages, automatic knockout trees, and multi-season league standings with shareable podium cards.",
+        "bullets": {
+          "one": "Singles & doubles categories in minutes",
+          "two": "Automatic seeding, groups & finals tree",
+          "three": "Public links & instant podium graphics"
+        },
+        "previewRound": "Knockout • Finals",
+        "previewPodium1": "1st • Lucas",
+        "previewPodium2": "2nd • André",
+        "previewPodium3": "3rd • Bia"
+      },
+      "broadcastClubs": {
+        "tag": "Community & Live",
+        "title": "Live Spectator Rooms & Club Hubs",
+        "description": "Turn any phone into a court display, broadcast live scores by link, and keep club members aligned with schedules and announcements.",
+        "bullets": {
+          "one": "Zero-lag live scoreboard viewer links",
+          "two": "Club pennant pages with training schedules",
+          "three": "Pinned announcements & roster management"
+        },
+        "previewUrl": "rallies.app/scoreboard/watch/court-1",
+        "previewLive": "Live Broadcast",
+        "previewClub": "SP Table Tennis Club",
+        "previewMembers": "32/40 members"
+      }
+    },
     "eventsPreview": {
       "title": "Upcoming Events",
-      "subtitle": "Discover tournaments, open leagues, and local meetups near your table.",
-      "seeMore": "See more",
+      "subtitle": "Discover tournaments, open leagues, and local ping pong meetups near your table.",
+      "seeMore": "Browse all events",
       "empty": "No public events published right now. Sign up to create or discover upcoming tournaments.",
       "boosted": "Featured"
     },
     "clubsPreview": {
       "title": "Featured Clubs",
       "subtitle": "Find training centers, schedules, and communities across the table tennis ecosystem.",
-      "seeMore": "See more",
+      "seeMore": "Browse all clubs",
       "empty": "No clubs listed right now. Sign up to explore and register your club.",
       "members": "{count} members"
     },
     "demoScoreboard": {
       "eyebrow": "FREE SCOREBOARD",
       "title": "Count points & sets right from your phone.",
-      "subtitle": "Tap to score points, track alternating serves and sets, or start an official match.",
+      "subtitle": "Tap anywhere on a court half to score +1, track alternating 2-point serves, 10–10 deuce mode, and sets automatically.",
       "unlockCta": "Unlock advanced features by signing up for free — custom player names, live spectator rooms, and saved match history.",
       "unlockButton": "Sign up for free",
       "sideA": "Side A",
@@ -79,7 +143,69 @@
       "undo": "Undo -1",
       "reset": "Reset Demo",
       "completedSets": "Completed Sets",
-      "sessionOnlyNote": "Session-only demo — scores clear on page reload and are not saved."
+      "sessionOnlyNote": "Instant guest mode — create a free account anytime to save match history, custom player names, and live spectator rooms.",
+      "victoryTitle": "Match Complete!",
+      "victorySummary": "{winner} wins {setsA}–{setsB}. Save this match to your official history and unlock live spectator rooms.",
+      "victoryPrimaryCta": "Save match & unlock features",
+      "victoryPlayAgain": "Play another match"
+    },
+    "organizers": {
+      "eyebrow": "FOR CLUBS & ORGANIZERS",
+      "title": "Run bigger tournaments and grow your club with less chaos.",
+      "subtitle": "Whether you manage a neighborhood training center or a regional open, Rallies replaces clipboards and manual brackets with one mobile-first hub.",
+      "bullets": {
+        "brackets": "Automated group stages, knockout brackets & standings",
+        "boosting": "Publish & boost events to reach more local players",
+        "clubs": "Club pennant pages, member roles & pinned announcements",
+        "coins": "Flexible pay-as-you-go Coins — free to start, scale when you host"
+      },
+      "primaryCta": "Start organizing for free",
+      "secondaryCta": "Explore public tournaments",
+      "panelTitle": "Organizer Toolkit",
+      "panelSubtitle": "Built for club directors, coaches & tournament hosts",
+      "stat1Value": "2 min",
+      "stat1Label": "Bracket setup",
+      "stat2Value": "BO1–7",
+      "stat2Label": "Score formats",
+      "stat3Value": "100%",
+      "stat3Label": "Mobile & TV ready",
+      "stat4Value": "EN / PT",
+      "stat4Label": "Bilingual ecosystem"
+    },
+    "faq": {
+      "eyebrow": "FAQ",
+      "title": "Frequently asked questions",
+      "subtitle": "Everything players, clubs, and organizers ask before stepping onto the table.",
+      "items": {
+        "q1": {
+          "question": "Is Rallies free for table tennis players?",
+          "answer": "Yes! Creating your athlete card, using the touch scoreboard, saving match history, browsing clubs and events, and following players are completely free. Optional Coins are only for organizer upgrades like creating clubs, boosting events, adding extra tournament categories, or expanding live broadcast reach."
+        },
+        "q2": {
+          "question": "Can I use the scoreboard on my phone at the table without an app?",
+          "answer": "Yes. Rallies is a mobile-first Progressive Web App (PWA) that runs directly in your browser and can be installed to your home screen with no app store download. It handles alternating serves every 2 points, 10–10 deuce single-serve rules, undo, and best-of-1/3/5 sets."
+        },
+        "q3": {
+          "question": "Does Rallies support ping pong tournament brackets and league rankings?",
+          "answer": "Yes. Organizers can run standalone tournaments with group stages and knockout elimination brackets for singles and doubles, publish shareable podium graphics, and maintain multi-season league rankings that link directly to player profiles."
+        },
+        "q4": {
+          "question": "How do live spectator broadcast rooms work?",
+          "answer": "When you start a signed-in scoreboard session and enable broadcast mode, Rallies gives you a shareable viewer link so spectators, teammates, or a club TV can follow every point and set change in real time."
+        },
+        "q5": {
+          "question": "How do I list my table tennis club or tournament?",
+          "answer": "Create a free account and open the Clubs or Events section to set up your club pennant page (with logo, jersey banner, training times, and member roster) or publish a tournament pass that players can discover and share publicly."
+        }
+      }
+    },
+    "finalCta": {
+      "eyebrow": "READY FOR THE NEXT RALLY?",
+      "title": "Claim your player card and hit the table.",
+      "description": "Join players, clubs, and organizers keeping score, tracking rankings, and growing table tennis together.",
+      "primaryCta": "Create my free player card",
+      "secondaryCta": "Explore upcoming events",
+      "mascotAlt": "Pingo cheering for your next table tennis match"
     }
   },
   "appHome": {
@@ -1968,5 +2094,13 @@
       "close": "Close",
       "presetsLabel": "Preset colors"
     }
+  },
+  "footer": {
+    "tagline": "The multilingual table tennis platform for live scoreboards, tournaments, leagues, clubs, and athlete cards.",
+    "discoverTitle": "Discover",
+    "productTitle": "Product",
+    "legalTitle": "Legal",
+    "freeScoreboard": "Free Scoreboard",
+    "players": "Players"
   }
 }
