@@ -19,7 +19,8 @@ export function SmoothScrollProvider({ children }: PropsWithChildren) {
     const lenis = new Lenis({
       autoRaf: false,
       lerp: 0.1,
-      smoothWheel: true
+      smoothWheel: true,
+      anchors: true
     });
     lenisRef.current = lenis;
 

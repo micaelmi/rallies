@@ -379,6 +379,7 @@ export function ProfilesDirectoryClient({
             onClick={() => {
               setHasInteracted(true);
               setPage((prev) => Math.max(1, prev - 1));
+              window.scrollTo({ top: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
             }}
             className="gap-1.5"
           >
@@ -396,6 +397,7 @@ export function ProfilesDirectoryClient({
             onClick={() => {
               setHasInteracted(true);
               setPage((prev) => Math.min(totalPages, prev + 1));
+              window.scrollTo({ top: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
             }}
             className="gap-1.5"
           >
