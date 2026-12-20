@@ -10,7 +10,6 @@ import {
   WALLET_UPDATED_EVENT
 } from "@/components/wallet/wallet-balance-badge";
 import { TactileButton, tactileButtonClasses } from "@/components/shared/tactile-button";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -45,8 +44,6 @@ export function ScoreboardLobbyClient() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [insufficientCoins, setInsufficientCoins] = useState(false);
-
-  const [watchSessionId, setWatchSessionId] = useState("");
 
   async function handleCreateMatch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -121,15 +118,6 @@ export function ScoreboardLobbyClient() {
     } finally {
       setIsSubmitting(false);
     }
-  }
-
-  function handleJoinWatch(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const trimmed = watchSessionId.trim();
-    if (!trimmed) {
-      return;
-    }
-    router.push(`/scoreboard/watch/${encodeURIComponent(trimmed)}`);
   }
 
   return (
@@ -280,31 +268,9 @@ export function ScoreboardLobbyClient() {
           </CardContent>
         </Card>
 
-        <Card className="relative h-fit overflow-hidden">
-          <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-emerald-400 to-teal-500" />
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-lg">
-              <Radio className="h-5 w-5 text-emerald-500" />
-              {t("watchSessionTitle")}
-            </CardTitle>
-            <div className="pt-1">
-              <Badge variant="outline">{t("spectatorsPublicBadge")}</Badge>
-            </div>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={handleJoinWatch} className="space-y-3">
-              <Input
-                value={watchSessionId}
-                onChange={(event) => setWatchSessionId(event.target.value)}
-                placeholder={t("watchSessionPlaceholder")}
-                data-testid="input-watch-session"
-              />
-              <TactileButton type="submit" tone="emerald" className="w-full">
-                {t("joinWatch")}
-              </TactileButton>
-            </form>
-          </CardContent>
-        </Card>
+        <div className="flex items-center justify-center px-6 py-4" aria-hidden="true">
+          <img src="/mascot-5.svg" alt="" className="w-full max-w-[280px] object-contain" />
+        </div>
       </div>
     </div>
   );
