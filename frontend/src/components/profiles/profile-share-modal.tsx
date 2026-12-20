@@ -38,6 +38,7 @@ export function ProfileShareButton({
   const [format, setFormat] = useState<PlayerCardShareFormat>("card");
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [pngBlob, setPngBlob] = useState<Blob | null>(null);
+  const [previewError, setPreviewError] = useState(false);
 
   const canNativeShare = useMemo(
     () => typeof navigator !== "undefined" && typeof navigator.share === "function",
@@ -64,18 +65,27 @@ export function ProfileShareButton({
       return;
     }
     let active = true;
-    void renderPlayerCardAsset(
-      { ...cardData, profileUrl: resolvedShareUrl },
-      format
-    ).then(({ blob, dataUrl }) => {
-      if (!active) return;
-      setPngBlob(blob);
-      setPreviewUrl(dataUrl);
-    });
+    setPngBlob(null);
+    setPreviewUrl(null);
+    setPreviewError(false);
+    const element = document.querySelector<HTMLElement>('[data-testid="player-card-export"]');
+    if (!element) {
+      setPreviewError(true);
+      return;
+    }
+    void renderPlayerCardAsset(element, format)
+      .then(({ blob, dataUrl }) => {
+        if (!active) return;
+        setPngBlob(blob);
+        setPreviewUrl(dataUrl);
+      })
+      .catch(() => {
+        if (active) setPreviewError(true);
+      });
     return () => {
       active = false;
     };
-  }, [cardData, format, isOwnProfile, open, resolvedShareUrl]);
+  }, [format, isOwnProfile, open]);
 
   const shareText = t("shareMessageTemplate", {
     name: cardData.displayName,
@@ -326,8 +336,8 @@ export function ProfileShareButton({
                       data-testid="player-card-share-preview-img"
                     />
                   ) : (
-                    <div className="flex h-56 items-center justify-center text-xs text-muted-foreground">
-                      ...
+                    <div className="flex h-56 items-center justify-center text-center text-sm text-muted-foreground" role={previewError ? "alert" : undefined}>
+                      {previewError ? t("shareImageError") : "..."}
                     </div>
                   )}
                 </div>

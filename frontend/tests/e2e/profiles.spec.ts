@@ -1,6 +1,62 @@
 import { expect, test } from "@playwright/test";
 
 test.describe("Profiles E2E journey", () => {
+  test("exports the rendered player card and a story version", async ({ page, request }) => {
+    test.setTimeout(90_000);
+    await request.post("http://127.0.0.1:4344/api/v1/e2e/auth/state", {
+      data: { signedIn: true, role: "USER" }
+    });
+    await request.post("http://127.0.0.1:4344/api/v1/e2e/auth/switch-user", {
+      data: { userId: "user_e2e_1" }
+    });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/pt-BR/profiles/e2e_player", { waitUntil: "networkidle" });
+    const card = page.getByTestId("public-player-collectible-card");
+    await expect(card).toContainText("CARD DO ATLETA");
+    await expect(card.locator('img[alt="Rallies"]')).toHaveAttribute("src", "/logo.svg");
+    await expect(card).toContainText("CBTM: 1450 PTS");
+    await page.evaluate(() => document.fonts.ready);
+    const original = await page.getByTestId("player-card-export").screenshot();
+    await page.getByTestId("share-profile-btn").click();
+    const preview = page.getByTestId("player-card-share-preview-img");
+    await expect(preview).toBeVisible({ timeout: 30_000 });
+    const cardSize = await preview.evaluate((img: HTMLImageElement) => ({ width: img.naturalWidth, height: img.naturalHeight }));
+    const originalSize = await page.getByTestId("player-card-export").boundingBox();
+    expect(originalSize).not.toBeNull();
+    expect(cardSize.width).toBe(Math.round(originalSize!.width * 2));
+    expect(cardSize.height).toBe(Math.round(originalSize!.height * 2));
+    const difference = await preview.evaluate(async (img: HTMLImageElement, screenshot: string) => {
+      const originalImage = new Image();
+      originalImage.src = `data:image/png;base64,${screenshot}`;
+      await originalImage.decode();
+      const canvas = document.createElement("canvas");
+      canvas.width = originalImage.width;
+      canvas.height = originalImage.height;
+      const context = canvas.getContext("2d")!;
+      context.drawImage(originalImage, 0, 0);
+      const originalPixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
+      context.clearRect(0, 0, canvas.width, canvas.height);
+      context.drawImage(img, 0, 0, canvas.width, canvas.height);
+      const exportPixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
+      let sum = 0;
+      let count = 0;
+      // Compare the opaque interior; the surrounding page and card shadow are not part of the PNG.
+      for (let y = 30; y < canvas.height - 20; y += 2) {
+        for (let x = 20; x < canvas.width - 20; x += 2) {
+          const i = (y * canvas.width + x) * 4;
+          for (let c = 0; c < 3; c++) sum += Math.abs(originalPixels[i + c] - exportPixels[i + c]);
+          count += 3;
+        }
+      }
+      return sum / count;
+    }, original.toString("base64"));
+    expect(difference).toBeLessThan(12);
+    await page.getByTestId("profile-download-card-btn").click();
+    await page.getByRole("button", { name: /Story/ }).click();
+    await expect.poll(async () => preview.evaluate((img: HTMLImageElement) => img.naturalHeight)).toBe(1920);
+    await expect(preview).toHaveJSProperty("naturalWidth", 1080);
+  });
+
   test("completes profile setup wizard and renders the newly published public profile", async ({
     page,
     browserName
