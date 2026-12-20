@@ -8,6 +8,7 @@ import {
 import type { MyClubMembershipSummaryView } from "@/components/clubs/club-types";
 import { PageCardsSkeleton } from "@/components/ui/skeleton";
 import { getApiBaseUrl } from "@/lib/api/config";
+import { fetchDirectoryClubs } from "@/components/clubs/clubs-directory-data";
 
 type ClubsPageProps = {
   params: Promise<{
@@ -31,14 +32,10 @@ export default async function ClubsPage({ params }: ClubsPageProps) {
     }
   }
 
-  let initialClubs: ClubSummaryView[] = [];
   let initialMyClubs: MyClubMembershipSummaryView[] = [];
 
-  const [clubsRes, myClubsRes] = await Promise.all([
-    fetch(`${getApiBaseUrl()}/clubs`, {
-      headers: { "x-locale": locale },
-      cache: "no-store"
-    }).catch(() => null),
+  const [clubs, myClubsRes] = await Promise.all([
+    fetchDirectoryClubs("", "", locale).catch(() => []),
     token
       ? fetch(`${getApiBaseUrl()}/clubs/memberships/me`, {
           headers: {
@@ -50,14 +47,7 @@ export default async function ClubsPage({ params }: ClubsPageProps) {
       : Promise.resolve(null)
   ]);
 
-  if (clubsRes?.ok) {
-    const data = (await clubsRes.json().catch(() => null)) as {
-      items?: ClubSummaryView[];
-    } | null;
-    if (data?.items) {
-      initialClubs = data.items;
-    }
-  }
+  const initialClubs: ClubSummaryView[] = clubs;
 
   if (myClubsRes?.ok) {
     const data = (await myClubsRes.json().catch(() => null)) as {

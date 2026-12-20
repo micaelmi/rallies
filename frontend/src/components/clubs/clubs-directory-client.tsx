@@ -16,6 +16,7 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { getApiBaseUrl } from "@/lib/api/config";
 import { ClubPennantCard } from "./club-pennant-card";
+import { fetchDirectoryClubs } from "./clubs-directory-data";
 import type {
   ClubSummaryView,
   MyClubMembershipSummaryView,
@@ -46,6 +47,8 @@ export const ClubsDirectoryClient: React.FC<ClubsDirectoryClientProps> = ({
     location: string;
   }>({ name: "", location: "" });
   const [isSearching, setIsSearching] = useState(false);
+  const [page, setPage] = useState(1);
+  const tPagination = useTranslations("profiles.directory");
 
   const refreshMyClubs = useCallback(async () => {
     try {
@@ -74,23 +77,15 @@ export const ClubsDirectoryClient: React.FC<ClubsDirectoryClientProps> = ({
     async (nextName: string, nextLocation: string) => {
       setIsSearching(true);
       try {
-        const params = new URLSearchParams();
-        if (nextName.trim()) params.set("name", nextName.trim());
-        if (nextLocation.trim()) params.set("location", nextLocation.trim());
-
-        const query = params.toString();
-        const response = await fetch(
-          `${getApiBaseUrl()}/clubs${query ? `?${query}` : ""}`,
-          { cache: "no-store" }
-        );
-        if (!response.ok) return;
-
-        const data = (await response.json()) as { items: ClubSummaryView[] };
-        setClubs(data.items);
+        const items = await fetchDirectoryClubs(nextName, nextLocation);
+        setClubs(items);
+        setPage(1);
         setActiveFilters({
           name: nextName.trim(),
           location: nextLocation.trim()
         });
+      } catch {
+        // Keep the current results if the request fails.
       } finally {
         setIsSearching(false);
       }
@@ -114,6 +109,9 @@ export const ClubsDirectoryClient: React.FC<ClubsDirectoryClientProps> = ({
   const discoverClubs = hasActiveFilters
     ? clubs
     : clubs.filter((club) => !myClubIds.has(club.id));
+  const totalPages = Math.max(1, Math.ceil(discoverClubs.length / 9));
+  const currentPage = Math.min(page, totalPages);
+  const pageClubs = discoverClubs.slice((currentPage - 1) * 9, currentPage * 9);
 
   return (
     <div className="space-y-10">
@@ -122,7 +120,7 @@ export const ClubsDirectoryClient: React.FC<ClubsDirectoryClientProps> = ({
         <section className="space-y-5" data-testid="my-clubs-section">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-primary">
+              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-brand-lime [.light_&]:text-brand-lime-ink">
                 {t("myClubsEyebrow")}
               </p>
               <div className="mt-1 flex items-center gap-2.5">
@@ -159,7 +157,7 @@ export const ClubsDirectoryClient: React.FC<ClubsDirectoryClientProps> = ({
           <div className="relative z-10">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div>
-                <p className="text-xs font-semibold uppercase tracking-[0.2em] text-primary">
+                <p className="text-xs font-semibold uppercase tracking-[0.2em] text-brand-lime [.light_&]:text-brand-lime-ink">
                   {t("eyebrow")}
                 </p>
                 <h1 className="mt-2 text-3xl font-bold tracking-tight text-foreground">
@@ -235,13 +233,20 @@ export const ClubsDirectoryClient: React.FC<ClubsDirectoryClientProps> = ({
           </Card>
         ) : (
           <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {discoverClubs.map((club) => (
+            {pageClubs.map((club) => (
               <ClubPennantCard
                 key={club.id}
                 club={club}
                 primaryCtaLabel={t("viewDetails")}
               />
             ))}
+          </div>
+        )}
+        {totalPages > 1 && (
+          <div className="flex items-center justify-between gap-2" aria-label={tPagination("pageOf", { page: currentPage, totalPages })}>
+            <Button variant="outline" size="sm" disabled={currentPage === 1 || isSearching} onClick={() => setPage(currentPage - 1)}>{tPagination("previousPage")}</Button>
+            <span className="text-xs text-muted-foreground">{tPagination("pageOf", { page: currentPage, totalPages })}</span>
+            <Button variant="outline" size="sm" disabled={currentPage === totalPages || isSearching} onClick={() => setPage(currentPage + 1)}>{tPagination("nextPage")}</Button>
           </div>
         )}
       </section>
