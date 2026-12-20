@@ -1094,8 +1094,8 @@ export const ClubDetailClient: React.FC<ClubDetailClientProps> = ({
       </Card>
 
       {activeTab === "overview" || (activeTab === "plan" && !canEditOrArchive) ? (
-        <div className="grid gap-6 md:grid-cols-[2fr_1fr]">
-          <Card className="space-y-6 p-6 sm:p-8">
+        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-6 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+          <Card className="min-w-0 space-y-6 p-6 sm:p-8">
             {pinnedAnnouncement ? (
               <div
                 data-testid="club-pinned-announcement-banner"
@@ -1109,7 +1109,7 @@ export const ClubDetailClient: React.FC<ClubDetailClientProps> = ({
                   <p className="truncate font-semibold text-sm text-foreground">
                     {pinnedAnnouncement.title}
                   </p>
-                  <p className="line-clamp-2 text-xs text-muted-foreground">
+                  <p className="line-clamp-2 break-words text-xs text-muted-foreground">
                     {pinnedAnnouncement.content}
                   </p>
                 </div>
@@ -1130,7 +1130,7 @@ export const ClubDetailClient: React.FC<ClubDetailClientProps> = ({
               <h2 className="font-semibold text-foreground text-lg">
                 {t("tabOverview")}
               </h2>
-              <p className="mt-3 text-foreground/90 text-sm leading-relaxed whitespace-pre-wrap">
+              <p className="mt-3 break-words text-foreground/90 text-sm leading-relaxed whitespace-pre-wrap">
                 {club.description}
               </p>
             </div>
@@ -1141,7 +1141,7 @@ export const ClubDetailClient: React.FC<ClubDetailClientProps> = ({
                   <Coins className="h-4 w-4 text-primary" />
                   <span>{t("pricesSectionTitle")}</span>
                 </h3>
-                <p className="mt-2 text-foreground/90 text-sm whitespace-pre-wrap">
+                <p className="mt-2 break-words text-foreground/90 text-sm whitespace-pre-wrap">
                   {club.pricesDescription}
                 </p>
               </div>
@@ -1186,7 +1186,7 @@ export const ClubDetailClient: React.FC<ClubDetailClientProps> = ({
             })() : null}
           </Card>
 
-          <Card className="space-y-4 p-6">
+          <Card className="min-w-0 space-y-4 p-6">
             <h3 className="font-semibold text-foreground text-base">
               {t("contactSectionTitle")}
             </h3>
