@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
+import { useSmoothScroll } from "@/components/providers/smooth-scroll-provider";
 import {
   Plus,
   Search
@@ -35,6 +36,8 @@ export const ClubsDirectoryClient: React.FC<ClubsDirectoryClientProps> = ({
   initialMyClubs = []
 }) => {
   const t = useTranslations("clubs");
+  const scrollTo = useSmoothScroll();
+  const discoverRef = useRef<HTMLElement>(null);
   const getToken = useOptionalAuthToken();
 
   const [clubs, setClubs] = useState<ClubSummaryView[]>(initialClubs);
@@ -152,7 +155,7 @@ export const ClubsDirectoryClient: React.FC<ClubsDirectoryClientProps> = ({
       ) : null}
 
       {/* Section 2: Discover Table Tennis Clubs */}
-      <section className="space-y-8" data-testid="discover-clubs-section">
+      <section ref={discoverRef} className="space-y-8" data-testid="discover-clubs-section">
         <Card className="relative overflow-hidden p-6 sm:p-8">
           <div className="relative z-10">
             <div className="flex flex-wrap items-start justify-between gap-4">
@@ -244,9 +247,9 @@ export const ClubsDirectoryClient: React.FC<ClubsDirectoryClientProps> = ({
         )}
         {totalPages > 1 && (
           <div className="flex items-center justify-between gap-2" aria-label={tPagination("pageOf", { page: currentPage, totalPages })}>
-            <Button variant="outline" size="sm" disabled={currentPage === 1 || isSearching} onClick={() => setPage(currentPage - 1)}>{tPagination("previousPage")}</Button>
+            <Button variant="outline" size="sm" disabled={currentPage === 1 || isSearching} onClick={() => { setPage(currentPage - 1); if (discoverRef.current) scrollTo(discoverRef.current, -80); }}>{tPagination("previousPage")}</Button>
             <span className="text-xs text-muted-foreground">{tPagination("pageOf", { page: currentPage, totalPages })}</span>
-            <Button variant="outline" size="sm" disabled={currentPage === totalPages || isSearching} onClick={() => setPage(currentPage + 1)}>{tPagination("nextPage")}</Button>
+            <Button variant="outline" size="sm" disabled={currentPage === totalPages || isSearching} onClick={() => { setPage(currentPage + 1); if (discoverRef.current) scrollTo(discoverRef.current, -80); }}>{tPagination("nextPage")}</Button>
           </div>
         )}
       </section>

@@ -11,6 +11,7 @@ import {
   X
 } from "lucide-react";
 import { useTranslations } from "next-intl";
+import { useSmoothScroll } from "@/components/providers/smooth-scroll-provider";
 import { Link } from "@/i18n/navigation";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -44,6 +45,7 @@ export function ProfilesDirectoryClient({
   initialHadAuth = false
 }: ProfilesDirectoryClientProps) {
   const t = useTranslations("profiles.directory");
+  const scrollTo = useSmoothScroll();
   const tEnums = useTranslations("profiles.enums");
   const getToken = useOptionalAuthToken();
 
@@ -379,7 +381,7 @@ export function ProfilesDirectoryClient({
             onClick={() => {
               setHasInteracted(true);
               setPage((prev) => Math.max(1, prev - 1));
-              window.scrollTo({ top: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+              scrollTo(0);
             }}
             className="gap-1.5"
           >
@@ -397,7 +399,7 @@ export function ProfilesDirectoryClient({
             onClick={() => {
               setHasInteracted(true);
               setPage((prev) => Math.min(totalPages, prev + 1));
-              window.scrollTo({ top: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+              scrollTo(0);
             }}
             className="gap-1.5"
           >

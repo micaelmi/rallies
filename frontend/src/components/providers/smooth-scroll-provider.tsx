@@ -1,12 +1,27 @@
 "use client";
 
-import { useEffect, useRef, type PropsWithChildren } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, type PropsWithChildren } from "react";
 import Lenis from "lenis";
 import { usePathname } from "next/navigation";
+
+type ScrollTarget = number | HTMLElement;
+const SmoothScrollContext = createContext<(target: ScrollTarget, offset?: number) => void>(() => {});
+
+export function useSmoothScroll() {
+  return useContext(SmoothScrollContext);
+}
 
 export function SmoothScrollProvider({ children }: PropsWithChildren) {
   const pathname = usePathname();
   const lenisRef = useRef<Lenis | null>(null);
+  const scrollTo = useCallback((target: ScrollTarget, offset = 0) => {
+    if (lenisRef.current) {
+      lenisRef.current.scrollTo(target, { offset, force: true });
+    } else {
+      const top = typeof target === "number" ? target : target.getBoundingClientRect().top + window.scrollY;
+      window.scrollTo({ top: Math.max(0, top + offset), behavior: "instant" });
+    }
+  }, []);
 
   useEffect(() => {
     if (
@@ -61,5 +76,5 @@ export function SmoothScrollProvider({ children }: PropsWithChildren) {
     };
   }, [pathname]);
 
-  return <>{children}</>;
+  return <SmoothScrollContext.Provider value={scrollTo}>{children}</SmoothScrollContext.Provider>;
 }
