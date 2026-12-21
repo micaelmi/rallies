@@ -338,6 +338,8 @@
       "instagramPlaceholder": "yourhandle",
       "countryLabel": "Country",
       "countryPlaceholder": "Select your country",
+      "countrySearchPlaceholder": "Search countries",
+      "countrySearchEmpty": "No countries found.",
       "stateLabel": "State / Province / Region (Optional)",
       "statePlaceholder": "e.g. California or São Paulo",
       "cityLabel": "City (Optional)",

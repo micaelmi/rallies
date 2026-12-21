@@ -30,6 +30,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
+import { ProfileCountrySelect } from "./profile-country-select";
 import {
   CATEGORY_PRESETS_BY_LOCALE,
   DOMINANT_HANDS,
@@ -79,6 +80,7 @@ const ProfileSetupWizardInner: React.FC<
   const t = useTranslations("profiles.setup");
   const tEnums = useTranslations("profiles.enums");
   const tMe = useTranslations("profiles.me");
+  const tNav = useTranslations("nav");
   const locale = useLocale();
   const router = useRouter();
 
@@ -291,9 +293,12 @@ const ProfileSetupWizardInner: React.FC<
     return (
       <div className="mx-auto px-4 sm:px-6 py-12 max-w-xl">
         <Card className="p-8 sm:p-12 text-center">
-          <div className="flex justify-center items-center bg-primary/15 mx-auto mb-6 rounded-xl w-16 h-16 text-primary">
-            <CheckCircle2 className="w-8 h-8" />
-          </div>
+          <img
+            src="/mascot-2.png"
+            alt=""
+            aria-hidden="true"
+            className="mx-auto mb-4 h-32 w-32 object-contain"
+          />
           <h2 className="font-bold text-foreground text-2xl sm:text-3xl tracking-tight">
             {t("successTitle")}
           </h2>
@@ -303,14 +308,23 @@ const ProfileSetupWizardInner: React.FC<
               {tMe("rewardJustAwardedToast")}
             </p>
           )}
-          <Button
-            onClick={() => router.push(`/${locale}/profiles/${username.trim()}`)}
-            size="lg"
-            className="gap-2 mt-8"
-          >
-            <span>{t("viewProfile")}</span>
-            <ArrowRight className="w-4 h-4" />
-          </Button>
+          <div className="mt-8 flex flex-wrap justify-center gap-3">
+            <Button
+              onClick={() => router.push(`/${locale}/app`)}
+              size="lg"
+              variant="outline"
+            >
+              {tNav("app")}
+            </Button>
+            <Button
+              onClick={() => router.push(`/${locale}/profiles/${username.trim()}`)}
+              size="lg"
+              className="gap-2"
+            >
+              <span>{t("viewProfile")}</span>
+              <ArrowRight className="w-4 h-4" />
+            </Button>
+          </div>
         </Card>
       </div>
     );
@@ -683,28 +697,7 @@ const ProfileSetupWizardInner: React.FC<
                   </div>
 
                   <div className="gap-4 grid grid-cols-1 sm:grid-cols-2">
-                    <div>
-                      <label className="block font-medium text-foreground text-sm">
-                        {t("countryLabel")} <span className="text-primary">*</span>
-                      </label>
-                      <select
-                        value={country}
-                        onChange={(e) => setCountry(e.target.value)}
-                        className="flex bg-background mt-2 px-3 py-2 border border-input rounded-lg focus:outline-none focus:ring-2 focus:ring-ring w-full h-10 text-foreground text-sm transition-colors"
-                      >
-                        <option value="Brazil">Brazil</option>
-                        <option value="United States">United States</option>
-                        <option value="Germany">Germany</option>
-                        <option value="Japan">Japan</option>
-                        <option value="China">China</option>
-                        <option value="France">France</option>
-                        <option value="Sweden">Sweden</option>
-                        <option value="South Korea">South Korea</option>
-                        <option value="Portugal">Portugal</option>
-                        <option value="United Kingdom">United Kingdom</option>
-                        <option value="Other">Other Country</option>
-                      </select>
-                    </div>
+                    <ProfileCountrySelect value={country} onChange={setCountry} />
 
                     <div>
                       <label className="block font-medium text-foreground text-sm">

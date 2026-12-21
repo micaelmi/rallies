@@ -304,7 +304,7 @@
       "gripStylePlaceholder": "Selecione sua empunhadura principal",
       "gripStyles": {
         "shakehand": "🏓 Clássico",
-        "penhold_traditional": "🏓 Caneta Chinesa",
+        "penhold_traditional": "🏓 Classineta",
         "penhold_modern": "🏓 Caneta Japonesa"
       },
       "dominantHandLabel": "Mão Dominante",
@@ -338,8 +338,10 @@
       "instagramPlaceholder": "seuusuario",
       "countryLabel": "País",
       "countryPlaceholder": "Selecione seu país",
+      "countrySearchPlaceholder": "Buscar países",
+      "countrySearchEmpty": "Nenhum país encontrado.",
       "stateLabel": "Estado / Província / Região (Opcional)",
-      "statePlaceholder": "ex. São Paulo ou Rio de Janeiro",
+      "statePlaceholder": "ex. SP ou RJ",
       "cityLabel": "Cidade (Opcional)",
       "cityPlaceholder": "ex. São Paulo ou Curitiba",
       "back": "Voltar",
@@ -363,7 +365,7 @@
       },
       "gripStyle": {
         "SHAKEHAND": "Clássico",
-        "PENHOLD_CHINESE": "Caneta Chinesa",
+        "PENHOLD_CHINESE": "Classineta",
         "PENHOLD_JAPANESE": "Caneta Japonesa"
       },
       "dominantHand": {
