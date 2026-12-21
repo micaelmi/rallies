@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   Loader2,
   UserCheck,
@@ -357,7 +358,7 @@ export function ProfileFollowBar({
         <p className="mt-2 text-destructive text-xs">{errorMessage}</p>
       ) : null}
 
-      {openTab ? (
+      {openTab ? createPortal(
         <div
           role="dialog"
           aria-modal="true"
@@ -522,7 +523,8 @@ export function ProfileFollowBar({
               )}
             </div>
           </Card>
-        </div>
+        </div>,
+        document.body
       ) : null}
     </>
   );
