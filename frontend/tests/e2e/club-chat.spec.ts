@@ -89,8 +89,11 @@ test("club chat retries, polls, paginates and revokes access", async ({
         el.getBoundingClientRect().right <= innerWidth
     )
   ).toBe(true);
-  page.once("dialog", (dialog) => dialog.accept());
   await chat.getByRole("button", { name: "Delete message" }).click();
+  await page.getByTestId("confirm-delete-cancel-btn").click();
+  await expect(chat.getByText(body)).toBeVisible();
+  await chat.getByRole("button", { name: "Delete message" }).click();
+  await page.getByTestId("confirm-delete-confirm-btn").click();
   await expect(chat.getByText(body)).toHaveCount(0);
   items = Array.from({ length: 75 }, (_, i) => row("Practice " + i));
   await expect(chat.getByText("Practice 0", { exact: true })).toBeVisible({

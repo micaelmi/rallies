@@ -1,9 +1,11 @@
 "use client";
 
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { useLocale, useTranslations } from "next-intl";
 import { LockKeyhole, MessagesSquare, Send, Trash2 } from "lucide-react";
 import { PlayerFallbackAvatar } from "@/components/shared/sport-svgs";
+import { ConfirmDeleteModal } from "@/components/shared/confirm-delete-modal";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useClubChat } from "./use-club-chat";
@@ -33,6 +35,8 @@ function ChatRoom({ clubId, userId, pinnedBanner }: Props) {
   const chat = useClubChat(clubId);
   const { page, pending, cooldown } = chat;
   const [draft, setDraft] = useState("");
+  const [messageToDelete, setMessageToDelete] = useState<{ id: string; body: string } | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
   const log = useRef<HTMLDivElement>(null);
   const anchor = useRef<{ node: HTMLElement; offset: number } | null>(null);
 
@@ -70,6 +74,30 @@ function ChatRoom({ clubId, userId, pinnedBanner }: Props) {
       className="min-w-0 overflow-hidden border-t-4 border-t-primary"
       data-testid="club-chat"
     >
+      {messageToDelete && createPortal(
+        <ConfirmDeleteModal
+          open
+          title={t("confirm")}
+          description={t("confirmDescription")}
+          targetName={messageToDelete.body}
+          cancelLabel={t("cancelDelete")}
+          confirmLabel={t("remove")}
+          deletingLabel={t("deleting")}
+          isDeleting={isDeleting}
+          onCancel={() => setMessageToDelete(null)}
+          onConfirm={async () => {
+            if (isDeleting) return;
+            setIsDeleting(true);
+            try {
+              await chat.remove(messageToDelete.id);
+              setMessageToDelete(null);
+            } finally {
+              setIsDeleting(false);
+            }
+          }}
+        />,
+        document.body
+      )}
       <header className="flex items-center gap-2 border-b border-border px-4 py-3 sm:px-6">
         <MessagesSquare className="size-5 text-primary" aria-hidden />
         <h2 className="font-heading text-lg font-bold">{t("title")}</h2>
@@ -86,7 +114,8 @@ function ChatRoom({ clubId, userId, pinnedBanner }: Props) {
         data-lenis-prevent
         role="log"
         aria-label={t("title")}
-        className="relative h-[clamp(16rem,48dvh,34rem)] space-y-3 overflow-y-auto overscroll-contain bg-background/40 p-4 [overflow-anchor:none] sm:px-6"
+        tabIndex={0}
+        className="relative h-[clamp(16rem,48dvh,34rem)] space-y-3 overflow-y-auto overscroll-contain bg-background/40 p-4 [overflow-anchor:none] [scrollbar-width:none] sm:px-6 [&::-webkit-scrollbar]:hidden"
       >
         {!page && !chat.loadError && <p role="status">{t("loading")}</p>}
         {page?.nextCursor && (
@@ -154,10 +183,7 @@ function ChatRoom({ clubId, userId, pinnedBanner }: Props) {
                     size="icon"
                     aria-label={t("remove")}
                     className="shrink-0 text-muted-foreground hover:text-destructive"
-                    onClick={() => {
-                      if (window.confirm(t("confirm")))
-                        void chat.remove(item.id);
-                    }}
+                    onClick={() => setMessageToDelete({ id: item.id, body: item.body })}
                   >
                     <Trash2 className="size-4" />
                   </Button>
@@ -219,6 +245,14 @@ function ChatRoom({ clubId, userId, pinnedBanner }: Props) {
           }}
         >
           <textarea
+            onKeyDown={(event) => {
+              if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) {
+                return;
+              }
+
+              event.preventDefault();
+              if (!event.repeat) event.currentTarget.form?.requestSubmit();
+            }}
             maxLength={1000}
             rows={2}
             placeholder={t("placeholder")}

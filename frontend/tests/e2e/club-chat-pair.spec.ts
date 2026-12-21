@@ -54,7 +54,6 @@ test("two authenticated club members exchange and moderate messages", async ({
     await expect(page.getByText("No messages yet.")).toBeVisible({
       timeout: 30000
     });
-    page.on("dialog", (d) => d.accept());
     return page.getByTestId("club-chat");
   }
   try {
@@ -79,8 +78,10 @@ test("two authenticated club members exchange and moderate messages", async ({
       .filter({ hasText: "Ready" })
       .getByLabel("Delete message")
       .click();
+    await coach.getByTestId("confirm-delete-confirm-btn").click();
     await expect(b.getByText("Ready", { exact: true })).toHaveCount(0, wait);
     await a.getByLabel("Delete message").click();
+    await coach.getByTestId("confirm-delete-confirm-btn").click();
     await expect(b.getByText("Court one")).toHaveCount(0, wait);
     const post = (user: string) =>
       pair.request(
