@@ -416,7 +416,7 @@ export function AppDashboardClient({
                   <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">
                     {item.content}
                   </p>
-                  <span className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-primary">
+                  <span className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-brand-lime [.light_&]:text-brand-lime-ink">
                     {t("viewAnnouncement")}
                     <ArrowRight className="h-3 w-3 text-brand-lime transition-transform group-hover:translate-x-0.5 [.light_&]:text-brand-lime-ink" />
                   </span>
