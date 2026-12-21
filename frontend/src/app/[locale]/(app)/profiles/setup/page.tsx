@@ -1,6 +1,9 @@
 import React, { Suspense } from "react";
 import { auth } from "@clerk/nextjs/server";
+import { redirect } from "next/navigation";
 import { ProfileSetupWizard } from "@/components/profiles/profile-setup-wizard";
+import type { OwnProfileData } from "@/components/profiles/profile-types";
+import { getApiBaseUrl } from "@/lib/api/config";
 
 type ProfileSetupPageProps = {
   params: Promise<{
@@ -8,9 +11,31 @@ type ProfileSetupPageProps = {
   }>;
 };
 
-async function ProtectedProfileSetup() {
+async function ProtectedProfileSetup({ locale }: { locale: string }) {
   if (process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY) {
-    await auth.protect();
+    const { getToken } = await auth.protect();
+    const token = await getToken();
+
+    if (!token) {
+      redirect(`/${locale}/sign-in`);
+    }
+
+    const res = await fetch(`${getApiBaseUrl()}/profiles/me`, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "x-locale": locale
+      },
+      cache: "no-store"
+    });
+
+    if (res.ok) {
+      const profile = (await res.json()) as Pick<OwnProfileData, "status">;
+      if (profile.status === "ACTIVE") {
+        redirect(`/${locale}/profiles/me`);
+      }
+    } else if (res.status !== 404) {
+      throw new Error(`Could not verify profile status (HTTP ${res.status})`);
+    }
   }
 
   return (
@@ -21,11 +46,11 @@ async function ProtectedProfileSetup() {
 }
 
 export default async function ProfileSetupPage({ params }: ProfileSetupPageProps) {
-  await params;
+  const { locale } = await params;
 
   return (
     <Suspense fallback={null}>
-      <ProtectedProfileSetup />
+      <ProtectedProfileSetup locale={locale} />
     </Suspense>
   );
 }
