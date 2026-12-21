@@ -39,10 +39,7 @@ export const metadata: Metadata = {
   },
   manifest: "/manifest.json",
   icons: {
-    icon: [
-      { url: "/favicon.ico", sizes: "any" }
-    ],
-    shortcut: ["/favicon.ico"]
+    icon: [{ url: "/favicon.ico?v=2", sizes: "any" }]
   },
   appleWebApp: {
     capable: true,
