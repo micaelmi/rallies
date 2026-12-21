@@ -98,6 +98,24 @@
     box-sizing: border-box;
   }
 
+  @media not (forced-colors: active) {
+    * {
+      scrollbar-color: theme("colors.brand-lime.DEFAULT") hsl(var(--background));
+    }
+
+    @supports not (scrollbar-color: auto) {
+      ::-webkit-scrollbar-track {
+        background-color: hsl(var(--background));
+      }
+
+      ::-webkit-scrollbar-thumb {
+        background-color: theme("colors.brand-lime.DEFAULT");
+        border: 2px solid hsl(var(--background));
+        border-radius: 9999px;
+      }
+    }
+  }
+
   html {
     @apply bg-background text-foreground;
     color-scheme: dark;
