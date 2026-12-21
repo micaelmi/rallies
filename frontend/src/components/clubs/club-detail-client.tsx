@@ -44,6 +44,7 @@ import {
   normalizeInstagramHandleInput
 } from "@/lib/instagram";
 import { cn } from "@/lib/utils";
+import { ClubChatPanel } from "./club-chat-panel";
 import { ClubAnnouncementsPanel } from "./club-announcements-panel";
 import { ClubCoverBanner } from "./club-cover-banner";
 import { ClubImageUpload } from "./club-image-upload";
@@ -67,7 +68,7 @@ import {
 
 export type { ClubDetailView, ClubMemberView };
 
-type DetailTab = "overview" | "announcements" | "location" | "members" | "plan";
+type DetailTab = "overview" | "chat" | "announcements" | "location" | "members" | "plan";
 
 const CONTACT_MASCOTS = [
   "/mascot-1.svg",
@@ -155,6 +156,7 @@ export const ClubDetailClient: React.FC<ClubDetailClientProps> = ({
     router.replace(`/clubs/${slugPart}?${params.toString()}`, { scroll: false });
   };
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
+  const [hasLoadedCurrentUser, setHasLoadedCurrentUser] = useState(false);
   const [currentUserRole, setCurrentUserRole] = useState<
     "USER" | "PLATFORM_ADMIN" | null
   >(null);
@@ -224,6 +226,7 @@ export const ClubDetailClient: React.FC<ClubDetailClientProps> = ({
   useEffect(() => {
     let cancelled = false;
     const loadCurrentUser = async () => {
+      setHasLoadedCurrentUser(false);
       try {
         const token = await getToken();
         const res = await fetch(`${getApiBaseUrl()}/identity/me`, {
@@ -240,6 +243,8 @@ export const ClubDetailClient: React.FC<ClubDetailClientProps> = ({
         }
       } catch {
         // Anonymous visitor
+      } finally {
+        if (!cancelled) setHasLoadedCurrentUser(true);
       }
     };
     void loadCurrentUser();
@@ -310,6 +315,15 @@ export const ClubDetailClient: React.FC<ClubDetailClientProps> = ({
     canManageRoster || canEditOrArchive
   );
   const isActiveMember = Boolean(myMembership?.status === "ACTIVE" || canEditOrArchive);
+
+  useEffect(() => {
+    if (activeTab === "chat" && hasLoadedCurrentUser && !isActiveMember) {
+      setActiveTab("overview");
+      router.replace(`/clubs/${encodeURIComponent(club.slug || club.id)}`, {
+        scroll: false
+      });
+    }
+  }, [activeTab, club.id, club.slug, hasLoadedCurrentUser, isActiveMember, router]);
 
   useEffect(() => {
     let cancelled = false;
@@ -585,6 +599,37 @@ export const ClubDetailClient: React.FC<ClubDetailClientProps> = ({
   };
 
   const locationParts = [club.city, club.state, club.country].filter(Boolean);
+
+  const pinnedBanner = pinnedAnnouncement ? (
+    <div
+      data-testid="club-pinned-announcement-banner"
+      className="flex flex-col justify-between gap-3 rounded-xl border border-primary/35 bg-primary/10 p-4 sm:flex-row sm:items-center"
+    >
+      <div className="min-w-0 space-y-1">
+        <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-primary">
+          <Pin className="h-3.5 w-3.5" />
+          <span>{t("announcements.pinnedBannerLabel")}</span>
+        </div>
+        <p className="truncate font-semibold text-sm text-foreground">
+          {pinnedAnnouncement.title}
+        </p>
+        <p className="line-clamp-2 break-words text-xs text-muted-foreground">
+          {pinnedAnnouncement.content}
+        </p>
+      </div>
+      <Button
+        type="button"
+        size="sm"
+        variant="outline"
+        className="shrink-0 gap-1.5"
+        data-testid="club-pinned-banner-cta"
+        onClick={() => selectTab("announcements", pinnedAnnouncement.id)}
+      >
+        <Megaphone className="h-3.5 w-3.5" />
+        <span>{t("announcements.viewAllCta")}</span>
+      </Button>
+    </div>
+  ) : null;
 
   return (
     <div className="space-y-6">
@@ -1089,6 +1134,9 @@ export const ClubDetailClient: React.FC<ClubDetailClientProps> = ({
             {(
               [
                 { key: "overview", label: t("tabOverview") },
+                ...(isActiveMember
+                  ? [{ key: "chat" as const, label: t("chat.tab") }]
+                  : []),
                 { key: "announcements", label: t("tabAnnouncements") },
                 { key: "location", label: t("tabLocation") },
                 {
@@ -1118,36 +1166,7 @@ export const ClubDetailClient: React.FC<ClubDetailClientProps> = ({
       {activeTab === "overview" || (activeTab === "plan" && !canEditOrArchive) ? (
         <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-6 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
           <Card className="min-w-0 space-y-6 p-6 sm:p-8">
-            {pinnedAnnouncement ? (
-              <div
-                data-testid="club-pinned-announcement-banner"
-                className="flex flex-col justify-between gap-3 rounded-xl border border-primary/35 bg-primary/10 p-4 sm:flex-row sm:items-center"
-              >
-                <div className="min-w-0 space-y-1">
-                  <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-primary">
-                    <Pin className="h-3.5 w-3.5" />
-                    <span>{t("announcements.pinnedBannerLabel")}</span>
-                  </div>
-                  <p className="truncate font-semibold text-sm text-foreground">
-                    {pinnedAnnouncement.title}
-                  </p>
-                  <p className="line-clamp-2 break-words text-xs text-muted-foreground">
-                    {pinnedAnnouncement.content}
-                  </p>
-                </div>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  className="shrink-0 gap-1.5"
-                  data-testid="club-pinned-banner-cta"
-                  onClick={() => selectTab("announcements", pinnedAnnouncement.id)}
-                >
-                  <Megaphone className="h-3.5 w-3.5" />
-                  <span>{t("announcements.viewAllCta")}</span>
-                </Button>
-              </div>
-            ) : null}
+            {pinnedBanner}
             <div>
               <h2 className="font-semibold text-foreground text-lg">
                 {t("tabOverview")}
@@ -1255,6 +1274,15 @@ export const ClubDetailClient: React.FC<ClubDetailClientProps> = ({
             <ContactMascot />
           </Card>
         </div>
+      ) : null}
+
+      {activeTab === "chat" && isActiveMember ? (
+        <ClubChatPanel
+          key={club.id + ":" + currentUserId}
+          clubId={club.id}
+          userId={currentUserId}
+          pinnedBanner={pinnedBanner}
+        />
       ) : null}
 
       {activeTab === "announcements" ? (

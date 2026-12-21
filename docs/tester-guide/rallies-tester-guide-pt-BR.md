@@ -138,7 +138,8 @@ Você vai precisar de moedas de teste extras para criar clubes pagos, eventos, t
 **Tempo estimado:** ~4 minutos · **Onde ir:** `Clubes` (`/clubs`)
 
 - [ ] Em **Descobrir Clubes de Tênis de Mesa**, teste os filtros por **nome do clube** e **cidade, estado ou país**.
-- [ ] Abra um clube existente (se houver) e navegue pelas 4 abas: **Visão Geral**, **Avisos**, **Localização** e **Membros do Clube**. Experimente clicar em **Solicitar Entrada**.
+- [ ] Abra um clube existente e visite **Visão Geral**, **Avisos**, **Chat**, **Localização** e **Membros do Clube**. Confira se o histórico do chat fica oculto antes de clicar em **Solicitar Entrada** e enquanto o pedido aguarda aprovação.
+- [ ] Como membro ativo, envie `<b>Treino?</b>` no **Chat**. Confira se as tags aparecem como texto. Peça a outro membro que acompanhe a chegada da mensagem e sua exclusão sem atualizar a página.
 - [ ] Volte para `/clubs`, clique em **Criar Clube** (abre a página dedicada `/clubs/create`) e complete o assistente de 3 etapas:
   - [ ] **Etapa 1 — Dados do Clube:** Envie um Logo (ou escolha *Criar sem um logo*), defina **Imagem** ou **Cor** de capa, texto, contatos/Instagram/preços e cadastre pelo menos 1 faixa em **Horários de Treino** (Dia, Início, Fim e descrição opcional).
   - [ ] **Etapa 2 — Endereço:** Preencha País, Estado, Cidade, Rua/Número e link do Maps *(Dica: teste preencher um **CEP** brasileiro para ver o preenchimento automático pelo ViaCEP!)*.

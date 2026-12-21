@@ -138,7 +138,8 @@ You'll need extra test coins for creating paid clubs, events, tournaments, and l
 **Estimated time:** ~4 minutes · **Where to go:** `Clubs` (`/clubs`)
 
 - [ ] Browse **Discover Table Tennis Clubs** and test filtering by **club name** and **city, state, or country**.
-- [ ] Open an existing club (if available) and click through its 4 tabs: **Overview**, **Announcements**, **Location**, and **Club Members**. Try clicking **Request to Join**.
+- [ ] Open an existing club and visit **Overview**, **Announcements**, **Chat**, **Location**, and **Club Members**. Confirm that chat history stays private before and after you click **Request to Join** while approval is pending.
+- [ ] As an active member, send `<b>Practice?</b>` in **Chat**. Check that the tags appear as text. Have a second member watch the message appear and disappear when you delete it, without refreshing.
 - [ ] Go back to `/clubs`, click **Create Club** (opens the dedicated `/clubs/create` page), and complete the 3-step wizard:
   - [ ] **Step 1 — Club Info:** Upload a Logo (or choose *Create without a logo*), pick a Cover **Image** or **Color**, add description, contact/Instagram/prices, and add at least 1 weekly slot under **Training Times** (Day, Start, End, optional note).
   - [ ] **Step 2 — Address:** Fill Country, State, City, Street Address, optional Google Maps link *(Tip: if testing a Brazilian address, enter a **CEP** to test ViaCEP auto-fill!)*.

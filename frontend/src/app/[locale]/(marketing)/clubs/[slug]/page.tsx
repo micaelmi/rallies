@@ -18,7 +18,7 @@ type ClubDetailPageProps = {
   }>;
 };
 
-const VALID_TABS = new Set(["overview", "announcements", "location", "members", "plan"]);
+const VALID_TABS = new Set(["overview", "chat", "announcements", "location", "members", "plan"]);
 
 export async function generateMetadata({
   params
@@ -81,7 +81,7 @@ export default async function ClubDetailPage({
   const [{ locale, slug }, query] = await Promise.all([params, searchParams]);
   const initialTab =
     query.tab && VALID_TABS.has(query.tab)
-      ? (query.tab as "overview" | "announcements" | "location" | "members" | "plan")
+      ? (query.tab as "overview" | "chat" | "announcements" | "location" | "members" | "plan")
       : "overview";
   const initialAnnouncementId = query.announcementId?.trim() || null;
 

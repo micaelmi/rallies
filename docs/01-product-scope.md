@@ -27,7 +27,7 @@ Clubs work like groups or clans:
 - invitations or join flows
 - club roles
 - club page
-- future chat or announcements
+- club announcements and one private, text-only [chat room per club](club-chat.md)
 
 ### Events
 Event managers can create sport-related events and publish them for discovery. Users can browse and filter events by location, name, and other metadata.

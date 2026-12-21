@@ -27,7 +27,7 @@ Responsibilities:
 - club roles
 - ownership and admin permissions
 - club discovery metadata
-- future announcements or chat hooks
+- announcements and [club chat](club-chat.md), including membership checks, moderation and send limits
 
 ### events
 Responsibilities:
