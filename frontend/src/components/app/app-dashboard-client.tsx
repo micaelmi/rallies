@@ -40,7 +40,6 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { getApiBaseUrl } from "@/lib/api/config";
-import { cn } from "@/lib/utils";
 
 const PREFERRED_LOCATION_STORAGE_KEY = "rallies:preferred-location";
 
@@ -254,12 +253,10 @@ export function AppDashboardClient({
       </Card>
 
       {/* My Clubs (Emerald Top Accent) + Latest Announcements (Crimson Top Accent) */}
+      {myClubs.length > 0 ? (
       <section className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <Card
-          className={cn(
-            "relative flex flex-col overflow-hidden rounded-2xl border-border bg-card p-5 pt-6",
-            myClubs.length > 0 ? "lg:col-span-5" : "lg:col-span-12"
-          )}
+          className="relative flex flex-col overflow-hidden rounded-2xl border-border bg-card p-5 pt-6 lg:col-span-5"
           data-testid="app-my-clubs-section"
         >
           <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-emerald-400 via-emerald-500 to-teal-400" />
@@ -282,26 +279,6 @@ export function AppDashboardClient({
             </Link>
           </div>
 
-          {myClubs.length === 0 ? (
-            <div className="flex flex-1 flex-col items-center justify-center rounded-xl border border-dashed border-border/80 px-4 py-6 text-center">
-              <MascotLottie
-                variant="emptyTable"
-                alt={t("myClubsTitle")}
-                className="mb-2 h-20 w-20"
-              />
-              <p className="text-xs text-muted-foreground">
-                {t("myClubsEmpty")}
-              </p>
-              <TactileButton
-                href="/clubs"
-                tone="emerald"
-                size="sm"
-                className="mt-3"
-              >
-                {t("myClubsBrowseCta")}
-              </TactileButton>
-            </div>
-          ) : (
             <div
               className="max-h-[340px] space-y-2.5 overflow-y-auto pr-1"
               data-testid="app-my-clubs-list"
@@ -376,10 +353,8 @@ export function AppDashboardClient({
                 );
               })}
             </div>
-          )}
         </Card>
 
-        {myClubs.length > 0 ? (
         <Card
           className="relative flex flex-col overflow-hidden rounded-2xl border-border bg-card p-5 pt-6 lg:col-span-7"
           data-testid="app-club-announcements-section"
@@ -450,8 +425,8 @@ export function AppDashboardClient({
             </div>
           )}
         </Card>
-        ) : null}
       </section>
+      ) : null}
 
       {/* Preferred Area / Location Filter (Browser-persisted) */}
       <Card
