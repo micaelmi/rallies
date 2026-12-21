@@ -320,16 +320,17 @@ export function AppShell({ locale, hasClerk, authSlot, children }: AppShellProps
             <div className="hidden items-center gap-3 md:flex">
               <Link
                 href={logoHref}
-                className="inline-flex items-center rounded-lg border border-[#1E3354] bg-[#0F1E36] px-2.5 py-1.5 transition-opacity hover:opacity-90 dark:border-transparent dark:bg-transparent dark:px-1"
+                className="inline-flex items-center rounded-lg border border-transparent bg-transparent px-2.5 py-1.5 transition-opacity hover:opacity-90 dark:px-1"
                 data-testid="navbar-logo-desktop"
               >
                 <img
-                  src="/logo.svg"
+                  src="/logo-light.svg"
                   alt="Rallies"
                   width={112}
                   height={28}
-                  className="h-7 w-auto"
+                  className="h-7 w-auto dark:hidden"
                 />
+                <img src="/logo.svg" alt="Rallies" width={112} height={28} className="hidden h-7 w-auto dark:block" />
               </Link>
               <Button
                 type="button"
@@ -353,16 +354,17 @@ export function AppShell({ locale, hasClerk, authSlot, children }: AppShellProps
             <div className="flex items-center md:hidden">
               <Link
                 href={logoHref}
-                className="inline-flex items-center rounded-lg border border-[#1E3354] bg-[#0F1E36] px-2 py-1 transition-opacity hover:opacity-90 dark:border-transparent dark:bg-transparent dark:px-0.5"
+                className="inline-flex items-center rounded-lg border border-transparent bg-transparent px-2 py-1 transition-opacity hover:opacity-90 dark:px-0.5"
                 data-testid="navbar-logo-mobile"
               >
                 <img
-                  src="/logo.svg"
+                  src="/logo-light.svg"
                   alt="Rallies"
                   width={96}
                   height={24}
-                  className="h-6 w-auto"
+                  className="h-6 w-auto dark:hidden"
                 />
+                <img src="/logo.svg" alt="Rallies" width={96} height={24} className="hidden h-6 w-auto dark:block" />
               </Link>
             </div>
 
@@ -437,7 +439,7 @@ export function AppShell({ locale, hasClerk, authSlot, children }: AppShellProps
                     className={cn(
                       "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
                       active
-                        ? "bg-brand-lime text-[#17230a] shadow-md font-semibold"
+                        ? "bg-brand-lime text-[#17230a] shadow-md font-semibold [.light_&]:bg-[#dce8c6] [.light_&]:text-[#29471c] [.light_&]:shadow-none"
                         : "text-muted-foreground hover:bg-accent hover:text-accent-foreground"
                     )}
                   >
@@ -501,7 +503,7 @@ export function AppShell({ locale, hasClerk, authSlot, children }: AppShellProps
                       "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
                       sidebarCollapsed && "justify-center px-2",
                       active
-                        ? "bg-brand-lime text-[#17230a] shadow-md font-semibold"
+                        ? "bg-brand-lime text-[#17230a] shadow-md font-semibold [.light_&]:bg-[#dce8c6] [.light_&]:text-[#29471c] [.light_&]:shadow-none"
                         : "text-muted-foreground hover:bg-accent hover:text-accent-foreground"
                     )}
                   >
@@ -528,7 +530,7 @@ export function AppShell({ locale, hasClerk, authSlot, children }: AppShellProps
                           "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
                           sidebarCollapsed && "justify-center px-2",
                           active
-                            ? "bg-brand-lime text-[#17230a] shadow-md font-semibold"
+                            ? "bg-brand-lime text-[#17230a] shadow-md font-semibold [.light_&]:bg-[#dce8c6] [.light_&]:text-[#29471c] [.light_&]:shadow-none"
                             : "text-muted-foreground hover:bg-accent hover:text-accent-foreground"
                         )}
                       >

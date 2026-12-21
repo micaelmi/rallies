@@ -159,7 +159,7 @@ export const WalletTransferCard: React.FC<WalletTransferCardProps> = ({
     >
       <div className="space-y-1.5">
         <div className="flex items-center gap-2">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-blue-500/30 bg-blue-500/15 text-blue-400">
+          <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-blue-500/30 bg-blue-500/15 text-blue-400 [.light_&]:text-blue-700">
             <Send className="h-4 w-4" />
           </div>
           <h2 className="font-heading text-lg font-bold text-foreground">
@@ -192,7 +192,7 @@ export const WalletTransferCard: React.FC<WalletTransferCardProps> = ({
             >
               {t("transfer.amountLabel")}
             </label>
-            <span className="text-xs font-medium text-amber-400 tabular-nums">
+            <span className="text-xs font-medium text-amber-400 [.light_&]:text-amber-800 tabular-nums">
               {t("transfer.availableBalance", { balance: currentBalance })}
             </span>
           </div>
@@ -221,12 +221,12 @@ export const WalletTransferCard: React.FC<WalletTransferCardProps> = ({
           className="flex items-start gap-2.5 rounded-xl border border-amber-500/45 bg-amber-500/10 p-3.5 text-xs"
           data-testid="wallet-transfer-irreversible-warning"
         >
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400 [.light_&]:text-amber-800" />
           <div className="space-y-0.5">
-            <p className="font-semibold text-amber-300">
+            <p className="font-semibold text-amber-300 [.light_&]:text-amber-900">
               {t("transfer.irreversibleTitle")}
             </p>
-            <p className="leading-relaxed text-amber-200/85">
+            <p className="leading-relaxed text-amber-200/85 [.light_&]:text-amber-900">
               {t("transfer.irreversibleDescription")}
             </p>
           </div>
@@ -277,10 +277,10 @@ export const WalletTransferCard: React.FC<WalletTransferCardProps> = ({
 
         {successMessage ? (
           <div
-            className="flex items-start gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-3 py-2.5 text-xs text-emerald-300"
+            className="flex items-start gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-3 py-2.5 text-xs text-emerald-300 [.light_&]:text-emerald-800"
             data-testid="wallet-transfer-success"
           >
-            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
+            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400 [.light_&]:text-emerald-700" />
             <span>{successMessage}</span>
           </div>
         ) : null}

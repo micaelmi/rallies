@@ -533,17 +533,17 @@ export const WalletPackagesClient: React.FC<WalletPackagesClientProps> = ({
 
           <div className="flex flex-col items-end gap-2.5">
             <div
-              className="flex items-center gap-3.5 rounded-2xl border border-amber-400/50 bg-[#0B172B]/90 px-5 py-3.5 shadow-[0_0_24px_-6px_rgba(255,183,3,0.35)]"
+              className="flex items-center gap-3.5 rounded-2xl border border-amber-400/50 bg-[#0B172B]/90 px-5 py-3.5 shadow-[0_0_24px_-6px_rgba(255,183,3,0.35)] [.light_&]:border-amber-700/30 [.light_&]:bg-[#f5e9cc] [.light_&]:shadow-none"
               data-testid="wallet-balance-pill"
             >
               <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-amber-400/40 bg-amber-500/15">
-                <Coins className="h-5 w-5 text-[#FFB703]" />
+                <Coins className="h-5 w-5 text-[#FFB703] [.light_&]:text-amber-800" />
               </div>
               <div>
                 <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                   {t("balanceLabel")}
                 </p>
-                <p className="font-display text-3xl font-extrabold leading-none tracking-tight text-[#FFB703] tabular-nums sm:text-4xl">
+                <p className="font-display text-3xl font-extrabold leading-none tracking-tight text-[#FFB703] tabular-nums sm:text-4xl [.light_&]:text-amber-900">
                   {currentBalance} {t("coinsUnit")}
                 </p>
               </div>
@@ -695,9 +695,9 @@ export const WalletPackagesClient: React.FC<WalletPackagesClientProps> = ({
                   className={cn(
                     "relative flex flex-col justify-between overflow-visible p-5 transition-all",
                     isSubscribedCard
-                      ? "border-emerald-400/75 bg-gradient-to-b from-[#0E2B2A] via-card to-card ring-1 ring-emerald-400/35 shadow-[0_14px_38px_-14px_rgba(16,185,129,0.35)]"
+                      ? "border-emerald-400/75 bg-gradient-to-b from-[#0E2B2A] via-card to-card ring-1 ring-emerald-400/35 shadow-[0_14px_38px_-14px_rgba(16,185,129,0.35)] [.light_&]:from-[#dcecdf] [.light_&]:via-card [.light_&]:to-card [.light_&]:border-emerald-700/40"
                       : meta.isHero
-                        ? "border-amber-400/75 bg-gradient-to-b from-[#132645] via-card to-card ring-1 ring-amber-400/35 shadow-[0_14px_38px_-14px_rgba(255,183,3,0.4)]"
+                        ? "border-amber-400/75 bg-gradient-to-b from-[#132645] via-card to-card ring-1 ring-amber-400/35 shadow-[0_14px_38px_-14px_rgba(255,183,3,0.4)] [.light_&]:from-[#f4e7c9] [.light_&]:via-card [.light_&]:to-card [.light_&]:border-amber-700/40"
                         : "border-border hover:border-primary/50"
                   )}
                 >
@@ -718,8 +718,8 @@ export const WalletPackagesClient: React.FC<WalletPackagesClientProps> = ({
                         className={cn(
                           "text-[10px] font-bold tracking-wider",
                           isSubscription
-                            ? "border-amber-400/40 bg-amber-500/15 text-amber-300"
-                            : "border-blue-400/30 bg-blue-500/10 text-blue-300"
+                            ? "border-amber-400/40 bg-amber-500/15 text-amber-300 [.light_&]:text-amber-900"
+                            : "border-blue-400/30 bg-blue-500/10 text-blue-300 [.light_&]:text-blue-800"
                         )}
                       >
                         {isSubscription
@@ -732,7 +732,7 @@ export const WalletPackagesClient: React.FC<WalletPackagesClientProps> = ({
                           <Badge
                             variant="outline"
                             data-testid="wallet-subscription-active-badge"
-                            className="border-emerald-400/60 bg-emerald-500/20 font-display text-[11px] font-extrabold uppercase tracking-wider text-emerald-300"
+                            className="border-emerald-400/60 bg-emerald-500/20 font-display text-[11px] font-extrabold uppercase tracking-wider text-emerald-300 [.light_&]:text-emerald-800"
                           >
                             {t("subscription.activeBadge")}
                           </Badge>
@@ -744,8 +744,8 @@ export const WalletPackagesClient: React.FC<WalletPackagesClientProps> = ({
                             className={cn(
                               "font-display text-xs font-extrabold tabular-nums",
                               meta.isHero
-                                ? "border-amber-400/60 bg-amber-500/20 text-[#FFB703]"
-                                : "border-emerald-500/45 bg-emerald-500/15 text-emerald-300"
+                                ? "border-amber-400/60 bg-amber-500/20 text-[#FFB703] [.light_&]:text-amber-900"
+                                : "border-emerald-500/45 bg-emerald-500/15 text-emerald-300 [.light_&]:text-emerald-800"
                             )}
                           >
                             {meta.discountBadge}
@@ -760,8 +760,8 @@ export const WalletPackagesClient: React.FC<WalletPackagesClientProps> = ({
                         className={cn(
                           "flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border",
                           meta.isHero
-                            ? "border-amber-400/50 bg-amber-500/15 text-[#FFB703]"
-                            : "border-blue-500/30 bg-blue-500/15 text-sky-400"
+                            ? "border-amber-400/50 bg-amber-500/15 text-[#FFB703] [.light_&]:text-amber-800"
+                            : "border-blue-500/30 bg-blue-500/15 text-sky-400 [.light_&]:text-blue-800"
                         )}
                       >
                         {meta.renderIcon("h-4 w-4")}
@@ -787,7 +787,7 @@ export const WalletPackagesClient: React.FC<WalletPackagesClientProps> = ({
                         <span
                           className={cn(
                             "font-display text-xl font-extrabold tabular-nums",
-                            meta.isHero ? "text-[#FFB703]" : "text-foreground"
+                            meta.isHero ? "text-[#FFB703] [.light_&]:text-amber-800" : "text-foreground"
                           )}
                         >
                           {formattedPrice}
@@ -805,7 +805,7 @@ export const WalletPackagesClient: React.FC<WalletPackagesClientProps> = ({
 
                     {formattedPeriodDate ? (
                       <div
-                        className="flex items-center gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs font-medium text-emerald-300"
+                        className="flex items-center gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs font-medium text-emerald-300 [.light_&]:text-emerald-800"
                         data-testid="wallet-subscription-period"
                       >
                         <CalendarClock className="h-3.5 w-3.5 shrink-0" />
@@ -828,7 +828,7 @@ export const WalletPackagesClient: React.FC<WalletPackagesClientProps> = ({
                           <Check
                             className={cn(
                               "mt-0.5 h-3.5 w-3.5 shrink-0",
-                              meta.isHero ? "text-[#FFB703]" : "text-emerald-400"
+                              meta.isHero ? "text-[#FFB703] [.light_&]:text-amber-800" : "text-emerald-400 [.light_&]:text-emerald-700"
                             )}
                           />
                           <span>{bullet}</span>

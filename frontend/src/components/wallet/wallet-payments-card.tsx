@@ -44,11 +44,11 @@ const KNOWN_PACK_IDS = new Set([
 function getStatusBadgeClasses(status: BillingPaymentStatus): string {
   switch (status) {
     case "PAID":
-      return "border-emerald-500/40 bg-emerald-500/15 text-emerald-300";
+      return "border-emerald-500/40 bg-emerald-500/15 text-emerald-300 [.light_&]:text-emerald-800";
     case "PENDING":
-      return "border-amber-500/40 bg-amber-500/15 text-amber-300";
+      return "border-amber-500/40 bg-amber-500/15 text-amber-300 [.light_&]:text-amber-900";
     case "REFUND_REQUESTED":
-      return "border-sky-500/40 bg-sky-500/15 text-sky-300";
+      return "border-sky-500/40 bg-sky-500/15 text-sky-300 [.light_&]:text-sky-800";
     case "REFUNDED":
       return "border-slate-500/40 bg-slate-500/15 text-slate-300";
     case "FAILED":
@@ -154,7 +154,7 @@ export const WalletPaymentsCard: React.FC<WalletPaymentsCardProps> = ({
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="space-y-1.5">
             <div className="flex items-center gap-2">
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-sky-500/30 bg-sky-500/15 text-sky-400">
+              <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-sky-500/30 bg-sky-500/15 text-sky-400 [.light_&]:text-sky-800">
                 <Receipt className="h-4 w-4" />
               </div>
               <h2 className="font-heading text-lg font-bold text-foreground">
@@ -385,7 +385,7 @@ export const WalletPaymentsCard: React.FC<WalletPaymentsCardProps> = ({
                       onChange={(event) => setRefundReason(event.target.value)}
                       placeholder={t("payments.refundModal.reasonPlaceholder")}
                       data-testid="wallet-refund-reason"
-                      className="w-full rounded-lg border border-border bg-[#0B172B] px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none"
+                      className="w-full rounded-lg border border-border bg-[#0B172B] px-3 py-2 text-sm text-foreground [.light_&]:bg-background placeholder:text-muted-foreground focus:border-primary focus:outline-none"
                     />
                   </div>
 

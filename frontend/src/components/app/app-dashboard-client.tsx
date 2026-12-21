@@ -225,22 +225,22 @@ export function AppDashboardClient({
   return (
     <div className="space-y-10">
       {/* Welcome Hero Banner with Court Geometry & Amber-Ringed Mascot */}
-      <Card className="relative overflow-hidden rounded-2xl border-[#1E3354] bg-gradient-to-br from-[#0F1E36] via-[#0F1E36] to-[#0B3B60] p-6 shadow-soft sm:p-10">
+      <Card className="relative overflow-hidden rounded-2xl border-[#1E3354] bg-gradient-to-br from-[#0F1E36] via-[#0F1E36] to-[#0B3B60] p-6 shadow-soft sm:p-10 [.light_&]:border-[#c4d2b1] [.light_&]:from-[#f4f1e4] [.light_&]:via-[#e7edda] [.light_&]:to-[#d2e3dc] [.light_&]:shadow-md">
         <div className="relative z-10 grid items-center gap-8 md:grid-cols-[1.25fr_0.75fr]">
           <div>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-brand-lime/30 bg-brand-lime/10 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.2em] text-brand-lime">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-brand-lime/30 bg-brand-lime/10 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.2em] text-brand-lime [.light_&]:border-[#a8bd8b] [.light_&]:bg-[#dbe8c7] [.light_&]:text-[#395a22]">
               Rallies
             </span>
-            <h1 className="font-heading mt-3 text-3xl font-bold tracking-tight text-white sm:text-4xl">
+            <h1 className="font-heading mt-3 text-3xl font-bold tracking-tight text-white sm:text-4xl [.light_&]:text-[#19332e]">
               {t("title", { name: displayName, username: displayName })}
             </h1>
-            <p className="mt-3 max-w-2xl text-sm leading-relaxed text-slate-300 sm:text-base">
+            <p className="mt-3 max-w-2xl text-sm leading-relaxed text-slate-300 sm:text-base [.light_&]:text-[#465d54]">
               {t("description")}
             </p>
           </div>
 
           <div className="flex justify-center md:justify-end">
-            <div className="relative flex h-48 w-48 items-center justify-center rounded-full border-2 border-[#FF9F1C]/65 bg-gradient-to-br from-amber-500/20 via-sky-500/15 to-[#070D19]/70 p-4 shadow-[0_0_44px_-8px_rgba(255,159,28,0.45)] md:-my-4 sm:h-56 sm:w-56">
+            <div className="relative flex h-48 w-48 items-center justify-center rounded-full border-2 border-[#FF9F1C]/65 bg-gradient-to-br from-amber-500/20 via-sky-500/15 to-[#070D19]/70 p-4 shadow-[0_0_44px_-8px_rgba(255,159,28,0.45)] md:-my-4 sm:h-56 sm:w-56 [.light_&]:border-[#bd9852] [.light_&]:from-[#f5e8bd] [.light_&]:via-[#dbe8d3] [.light_&]:to-[#bcd6cf] [.light_&]:shadow-[0_12px_32px_-12px_rgba(56,90,67,0.3)]">
               <div className="pointer-events-none absolute inset-2 rounded-full border border-amber-300/25" />
               <MascotLottie
                 variant="heroIdle"
@@ -623,10 +623,10 @@ export function AppDashboardClient({
 
       {/* Scoreboard Promo Card — Two-Tone Table Surface */}
       <section data-testid="app-scoreboard-section">
-        <Card className="relative overflow-hidden rounded-2xl border-[#1E3354] bg-gradient-to-r from-[#0B3B60] via-[#0F1E36] to-[#4A1021] p-6 shadow-soft sm:p-8">
+        <Card className="relative overflow-hidden rounded-2xl border-[#1E3354] bg-gradient-to-r from-[#0B3B60] via-[#0F1E36] to-[#4A1021] p-6 shadow-soft sm:p-8 [.light_&]:border-[#b9cbbd] [.light_&]:from-[#e1eee6] [.light_&]:via-[#edf0df] [.light_&]:to-[#f2e4d7] [.light_&]:shadow-md">
           <div className="relative z-10 grid items-center gap-6 md:grid-cols-[0.75fr_1.25fr]">
             <div className="flex justify-center">
-              <div className="flex h-44 w-44 items-center justify-center rounded-2xl border border-emerald-400/35 bg-emerald-500/10 p-4 shadow-[0_0_32px_-8px_rgba(16,185,129,0.4)] sm:h-52 sm:w-52">
+              <div className="flex h-44 w-44 items-center justify-center rounded-2xl border border-emerald-400/35 bg-emerald-500/10 p-4 shadow-[0_0_32px_-8px_rgba(16,185,129,0.4)] sm:h-52 sm:w-52 [.light_&]:border-[#a8c6b5] [.light_&]:bg-[#d0e5d7] [.light_&]:shadow-none">
                 <MascotLottie
                   variant="emptyTable"
                   imageSrc="/mascot-5.svg"
@@ -639,14 +639,14 @@ export function AppDashboardClient({
             </div>
 
             <div className="space-y-4">
-              <div className="inline-flex items-center gap-2 rounded-full border border-emerald-400/40 bg-emerald-500/15 px-3 py-1 text-xs font-semibold text-emerald-300">
+              <div className="inline-flex items-center gap-2 rounded-full border border-emerald-400/40 bg-emerald-500/15 px-3 py-1 text-xs font-semibold text-emerald-300 [.light_&]:border-emerald-700/30 [.light_&]:bg-emerald-100 [.light_&]:text-emerald-800">
                 <Trophy className="h-3.5 w-3.5" />
                 {t("scoreboardEyebrow")}
               </div>
-              <h2 className="font-heading text-2xl font-bold tracking-tight text-white sm:text-3xl">
+              <h2 className="font-heading text-2xl font-bold tracking-tight text-white sm:text-3xl [.light_&]:text-[#19332e]">
                 {t("scoreboardTitle")}
               </h2>
-              <p className="max-w-xl text-sm leading-relaxed text-slate-200/85 sm:text-base">
+              <p className="max-w-xl text-sm leading-relaxed text-slate-200/85 sm:text-base [.light_&]:text-[#40594e]">
                 {t("scoreboardDescription")}
               </p>
               <div className="flex flex-wrap gap-3 pt-1">

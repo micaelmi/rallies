@@ -130,7 +130,7 @@ export const WalletHistoryCard: React.FC<WalletHistoryCardProps> = ({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1.5">
           <div className="flex items-center gap-2">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-emerald-500/30 bg-emerald-500/15 text-emerald-400">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-emerald-500/30 bg-emerald-500/15 text-emerald-400 [.light_&]:text-emerald-700">
               <History className="h-4 w-4" />
             </div>
             <h2 className="font-heading text-lg font-bold text-foreground">
@@ -202,8 +202,8 @@ export const WalletHistoryCard: React.FC<WalletHistoryCardProps> = ({
                         className={cn(
                           "flex h-9 w-9 shrink-0 items-center justify-center rounded-full border",
                           isCredit
-                            ? "border-emerald-500/35 bg-emerald-500/15 text-emerald-400"
-                            : "border-rose-500/35 bg-rose-500/15 text-rose-400"
+                            ? "border-emerald-500/35 bg-emerald-500/15 text-emerald-400 [.light_&]:text-emerald-700"
+                            : "border-rose-500/35 bg-rose-500/15 text-rose-400 [.light_&]:text-rose-700"
                         )}
                       >
                         {isCredit ? (
@@ -228,7 +228,7 @@ export const WalletHistoryCard: React.FC<WalletHistoryCardProps> = ({
                       <span
                         className={cn(
                           "font-display text-base font-extrabold tabular-nums",
-                          isCredit ? "text-emerald-400" : "text-rose-400"
+                          isCredit ? "text-emerald-400 [.light_&]:text-emerald-700" : "text-rose-400 [.light_&]:text-rose-700"
                         )}
                       >
                         {isCredit ? `+${entry.amount}` : `-${entry.amount}`}
