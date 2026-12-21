@@ -86,6 +86,7 @@ test.describe.serial("Club Announcements V1", () => {
     await expect(banner).toContainText("Friday Practice Moved");
     await page.getByTestId("club-pinned-banner-cta").click();
     await expect(page.getByTestId("club-announcements-panel")).toBeVisible();
+    await expect(page).toHaveURL(/\?tab=announcements&announcementId=.+/);
 
     // 6. Active member (user_seed_2) sees notification, deep-links to Announcements tab, and sees /app 2-column layout + /clubs My Club section
     await request.post(`${MOCK_API_BASE}/e2e/auth/switch-user`, {
