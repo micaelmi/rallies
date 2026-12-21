@@ -398,6 +398,7 @@
     "me": {
       "manageAccountHint": "Click avatar to manage picture & account in Clerk",
       "manageAccountSecurity": "Manage account security",
+      "manageWallet": "Manage my wallet",
       "syncingAccount": "Syncing account...",
       "rewardPendingTitle": "Complete your player card to earn +50 Coins!",
       "rewardPendingDescription": "Fill in your country, grip style, dominant hand, play style, category, and rating (or select Casual / Beginner) to unlock 50 coins.",

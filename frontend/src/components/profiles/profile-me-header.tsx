@@ -236,12 +236,22 @@ function ProfileMeHeaderInner({
           </div>
 
           <div className="flex w-full flex-col gap-2 sm:w-auto sm:shrink-0 sm:items-end">
-            <Link
-              href={`/profiles/${encodeURIComponent(profile.username)}`}
-              className={tactileButtonClasses("blue", "default", "w-full justify-center sm:w-auto")}
-            >
-              {tApp("viewPublicProfile")}
-            </Link>
+            <div className="flex w-full flex-col gap-2 lg:w-auto lg:flex-row-reverse">
+              <Link
+                href={`/profiles/${encodeURIComponent(profile.username)}`}
+                className={tactileButtonClasses("blue", "default", "w-full justify-center lg:w-auto")}
+              >
+                {tApp("viewPublicProfile")}
+              </Link>
+
+              <Link
+                href="/wallet"
+                className={tactileButtonClasses("slate", "default", "w-full lg:w-auto")}
+              >
+                <Coins aria-hidden="true" className="h-4 w-4 shrink-0" />
+                {t("manageWallet")}
+              </Link>
+            </div>
 
             {onOpenAccountSecurity ? (
               <button

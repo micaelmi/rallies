@@ -398,6 +398,7 @@
     "me": {
       "manageAccountHint": "Clique na foto para gerenciar imagem e conta no Clerk",
       "manageAccountSecurity": "Gerenciar segurança da conta",
+      "manageWallet": "Gerenciar minha carteira",
       "syncingAccount": "Sincronizando conta...",
       "rewardPendingTitle": "Complete seu card do atleta para ganhar +50 Moedas!",
       "rewardPendingDescription": "Preencha país, empunhadura, mão dominante, estilo de jogo, categoria e rating (ou marque Casual / Iniciante) para desbloquear 50 moedas.",

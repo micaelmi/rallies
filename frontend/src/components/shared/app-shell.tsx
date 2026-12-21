@@ -4,9 +4,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useAuth, useClerk } from "@clerk/nextjs";
 import {
   Calendar,
-  Coins,
   GitMerge,
-  History,
   Home,
   LayoutDashboard,
   LifeBuoy,
@@ -17,7 +15,6 @@ import {
   PanelLeftOpen,
   ShieldCheck,
   Trophy,
-  User,
   Users,
   X,
   type LucideIcon
@@ -44,9 +41,6 @@ type NavItem = {
     | "scoreboard"
     | "leagues"
     | "tournaments"
-    | "myProfile"
-    | "matchHistory"
-    | "wallet"
     | "support"
     | "admin";
   icon: LucideIcon;
@@ -59,9 +53,6 @@ type IdentitySummary = {
 function isRouteActive(pathname: string, href: string): boolean {
   if (href === "/" || href === "/app") {
     return pathname === href;
-  }
-  if (href === "/profiles/me") {
-    return pathname === "/profiles/me" || pathname === "/profiles/setup";
   }
   if (href === "/profiles") {
     return (
@@ -290,10 +281,7 @@ export function AppShell({ locale, hasClerk, authSlot, children }: AppShellProps
     ...(isSignedIn
       ? ([
           { href: "/leagues", key: "leagues", icon: Medal },
-          { href: "/profiles/me", key: "myProfile", icon: User },
-          { href: "/profiles", key: "profiles", icon: Users },
-          { href: "/profiles/history", key: "matchHistory", icon: History },
-          { href: "/wallet", key: "wallet", icon: Coins }
+          { href: "/profiles", key: "profiles", icon: Users }
         ] as NavItem[])
       : ([{ href: "/tournaments", key: "tournaments", icon: GitMerge }] as NavItem[])),
     { href: "/support", key: "support", icon: LifeBuoy },
@@ -514,7 +502,7 @@ export function AppShell({ locale, hasClerk, authSlot, children }: AppShellProps
               })}
 
               {secondaryItems.length > 0 ? (
-                <div className="my-2 border-t border-border pt-2">
+                <div>
                   {secondaryItems.map((item) => {
                     const Icon = item.icon;
                     const active = isRouteActive(pathname, item.href);
