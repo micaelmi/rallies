@@ -183,6 +183,7 @@ export const WalletHistoryCard: React.FC<WalletHistoryCardProps> = ({
         ) : (
           <ScrollArea
             className="max-h-[360px]"
+            data-lenis-prevent-wheel
             viewportClassName="max-h-[360px] pr-3"
             viewportTestId="wallet-history-scroll"
           >
