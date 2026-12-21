@@ -8,7 +8,7 @@ This document defines the relational database schema for the first version of th
 - mandatory profile onboarding after account creation
 - clubs with owner/member rules
 - optional club linkage for events
-- announcements instead of club chat
+- announcements and text-only club chat
 - matches with guest participants and consent-based invitations for registered users
 - wallet with ledger-first design
 - support tickets created only by authenticated users
@@ -334,6 +334,23 @@ Purpose: club communication channel for owners/admins to publish posts that memb
 
 ---
 
+## 8.1 ClubMessage
+
+Each active club has one [chat room](club-chat.md). The club ID identifies the room.
+
+| Column | Type | Constraints |
+|---|---|---|
+| id | VARCHAR(191) | Primary key, CUID |
+| clubId | VARCHAR(191) | Required FK to Club.id, cascade on delete |
+| authorId | VARCHAR(191) | Required FK to User.id, cascade on delete |
+| clientMessageId | UUID | Required, unique per club and author |
+| body | TEXT | Required, trimmed to 1–1,000 characters by the API |
+| createdAt | TIMESTAMP(3) | Required, defaults to current time |
+| updatedAt | TIMESTAMP(3) | Required, maintained by Prisma |
+| deletedAt | TIMESTAMP(3) | Nullable, set on soft-delete |
+
+---
+
 ## 9. Match
 
 Purpose: durable match definition created before scoreboard session.
@@ -532,6 +549,7 @@ Purpose: authenticated user contact request.
 - `Club 1:N ClubSchedule`
 - `Club 1:N ClubPrice`
 - `Club 1:N ClubAnnouncement`
+- `Club 1:N ClubMessage` and `User 1:N ClubMessage`
 - `Club 1:N Event` (optional from event side)
 - `User 1:N Event` as creator
 - `User 1:N Match` as creator
@@ -573,6 +591,7 @@ Besides PK/UK/FK indexes, add indexes for common queries:
 - `Event.status`
 - `Event.clubId`
 - `ClubAnnouncement.clubId, createdAt`
+- `ClubMessage.clubId, createdAt DESC, id DESC`
 - `Match.createdById`
 - `MatchParticipant.matchId`
 - `MatchInvitation.invitedUserId, status`

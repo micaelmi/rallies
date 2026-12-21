@@ -289,6 +289,7 @@ model User {
   clubMemberships        ClubMember[]
   createdEvents          Event[]
   createdAnnouncements   ClubAnnouncement[]
+  clubMessages           ClubMessage[]
   createdMatches         Match[]
   archivedMatches        MatchArchive[]
   invitedMatches         MatchInvitation[]   @relation("InvitedUser")
@@ -432,6 +433,7 @@ model Club {
   prices        ClubPrice[]
   events        Event[]
   announcements ClubAnnouncement[]
+  messages      ClubMessage[]
 
   @@index([ownerId])
   @@index([city])
@@ -558,6 +560,23 @@ model EventTagAssignment {
 
   @@id([eventId, tagId])
   @@index([tagId])
+}
+
+model ClubMessage {
+  id              String    @id @default(cuid()) @db.VarChar(191)
+  clubId          String    @db.VarChar(191)
+  authorId        String    @db.VarChar(191)
+  clientMessageId String    @db.Uuid
+  body            String
+  createdAt       DateTime  @default(now()) @db.Timestamp(3)
+  updatedAt       DateTime  @updatedAt @db.Timestamp(3)
+  deletedAt       DateTime? @db.Timestamp(3)
+
+  club   Club @relation(fields: [clubId], references: [id], onDelete: Cascade)
+  author User @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@unique([clubId, authorId, clientMessageId])
+  @@index([clubId, createdAt(sort: Desc), id(sort: Desc)])
 }
 
 model ClubAnnouncement {

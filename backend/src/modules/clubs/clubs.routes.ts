@@ -1,4 +1,11 @@
 import type { FastifyInstance } from "fastify";
+import { Redis } from "ioredis";
+import { ClubMessagesController } from "./clubs.messages.controller.js";
+import { RedisMessageLimiter } from "./clubs.messages.limiter.js";
+import { PrismaClubMessagesRepository } from "./clubs.messages.repository.js";
+import { ClubMessagesService } from "./clubs.messages.service.js";
+import { createMessageSchema, deleteMessageSchema, listMessagesSchema } from "./clubs.messages.schemas.js";
+import type { CreateMessage, ListMessagesQuery } from "./clubs.messages.types.js";
 import { createNotificationsServiceForApp } from "../notifications/notifications.routes.js";
 import { PrismaProfilesRepository } from "../profiles/profiles.repository.js";
 import { ProfilesService } from "../profiles/profiles.service.js";
@@ -150,6 +157,31 @@ export const registerClubsRoutes = async (
 
   await app.register(async (protectedApp) => {
     protectedApp.addHook("preHandler", app.requireAuth);
+
+    const redis = app.config?.REDIS_URL
+      ? new Redis(app.config.REDIS_URL, {
+          enableOfflineQueue: false,
+          maxRetriesPerRequest: 1,
+          commandTimeout: 1500
+        })
+      : undefined;
+    redis?.on("error", () => app.log.warn("club_message_redis_unavailable"));
+    protectedApp.addHook("onClose", async () => redis?.disconnect());
+    const messages = new ClubMessagesController(
+      new ClubMessagesService(
+        new PrismaClubMessagesRepository(app.prisma),
+        new RedisMessageLimiter(redis)
+      )
+    );
+    protectedApp.get<{ Params: { clubId: string }; Querystring: ListMessagesQuery }>(
+      "/:clubId/messages", { schema: listMessagesSchema }, messages.list
+    );
+    protectedApp.post<{ Params: { clubId: string }; Body: CreateMessage }>(
+      "/:clubId/messages", { schema: createMessageSchema }, messages.send
+    );
+    protectedApp.delete<{ Params: { clubId: string; messageId: string } }>(
+      "/:clubId/messages/:messageId", { schema: deleteMessageSchema }, messages.remove
+    );
 
     protectedApp.post(
       "/",

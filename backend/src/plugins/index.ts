@@ -39,6 +39,7 @@ export const registerPlugins = async (
 
   await app.register(cors, {
     origin: corsOrigin,
+    exposedHeaders: ["Retry-After"],
     credentials: true,
     methods: ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
   });

@@ -106,6 +106,9 @@ describe("OpenAPI & Swagger contract verification", () => {
     expect(paths["/api/v1/clubs/announcements/feed"]?.get).toBeDefined();
     expect(paths["/api/v1/clubs/{id}/announcements"]?.get).toBeDefined();
     expect(paths["/api/v1/clubs/{id}/announcements"]?.post).toBeDefined();
+    expect(paths["/api/v1/clubs/{clubId}/messages"]?.get).toBeDefined();
+    expect(paths["/api/v1/clubs/{clubId}/messages"]?.post).toBeDefined();
+    expect(paths["/api/v1/clubs/{clubId}/messages/{messageId}"]?.delete).toBeDefined();
     expect(
       paths["/api/v1/clubs/{id}/announcements/{announcementId}"]?.patch
     ).toBeDefined();
