@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { useAuth } from "@clerk/nextjs";
 import { Coins, GitMerge, Plus, Search } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
@@ -68,6 +69,7 @@ export function TournamentsExplorerClient({
 }: TournamentsExplorerClientProps) {
   const t = useTranslations("tournaments");
   const locale = useLocale();
+  const { isLoaded, isSignedIn } = useAuth();
   const getToken = useOptionalAuthToken();
 
   const [publicTournaments, setPublicTournaments] = useState<
@@ -161,6 +163,12 @@ export function TournamentsExplorerClient({
     return () => clearTimeout(timer);
   }, [loadTournaments, searchQuery, statusFilter]);
 
+  useEffect(() => {
+    if (isLoaded && !isSignedIn) {
+      setShowCreateForm(false);
+    }
+  }, [isLoaded, isSignedIn]);
+
   const filteredMyTournaments = useMemo(() => {
     const trimmed = searchQuery.trim().toLowerCase();
     return sortByMostRecentDate(
@@ -199,6 +207,7 @@ export function TournamentsExplorerClient({
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!isLoaded || !isSignedIn) return;
     if (!name.trim()) return;
     if (endsAt && new Date(endsAt).getTime() < new Date(startsAt).getTime()) {
       setErrorMessage(t("endsAtBeforeStartsAtError"));
@@ -350,21 +359,23 @@ export function TournamentsExplorerClient({
             </p>
           </div>
 
-          <TactileButton
-            type="button"
-            tone={showCreateForm ? "slate" : "blue"}
-            onClick={() => setShowCreateForm((prev) => !prev)}
-            data-testid="toggle-create-tournament-btn"
-            className="gap-1.5"
-          >
-            <Plus
-              className={cn(
-                "h-4 w-4 transition-transform duration-200",
-                showCreateForm && "rotate-45"
-              )}
-            />
-            <span>{showCreateForm ? t("cancelCreate") : t("createToggle")}</span>
-          </TactileButton>
+          {isLoaded && isSignedIn ? (
+            <TactileButton
+              type="button"
+              tone={showCreateForm ? "slate" : "blue"}
+              onClick={() => setShowCreateForm((prev) => !prev)}
+              data-testid="toggle-create-tournament-btn"
+              className="gap-1.5"
+            >
+              <Plus
+                className={cn(
+                  "h-4 w-4 transition-transform duration-200",
+                  showCreateForm && "rotate-45"
+                )}
+              />
+              <span>{showCreateForm ? t("cancelCreate") : t("createToggle")}</span>
+            </TactileButton>
+          ) : null}
         </div>
       </Card>
 
@@ -386,7 +397,7 @@ export function TournamentsExplorerClient({
         </Card>
       ) : null}
 
-      {showCreateForm ? (
+      {showCreateForm && isLoaded && isSignedIn ? (
         <Card className="p-5 sm:p-6 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-semibold text-foreground text-base">
