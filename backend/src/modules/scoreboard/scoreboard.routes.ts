@@ -1,4 +1,9 @@
 import type { FastifyInstance } from "fastify";
+import type { ZodTypeProvider } from "fastify-type-provider-zod";
+import { createLeaguesTournamentsServiceForApp } from "../leagues/leagues.routes.js";
+import { createStandaloneTournamentsServiceForApp } from "../tournaments/tournaments.routes.js";
+import { TournamentUmpiresRepository } from "../tournaments/tournament-umpires.repository.js";
+import { TournamentUmpiresService } from "../tournaments/tournament-umpires.service.js";
 import { PrismaWalletRepository } from "../wallet/wallet.repository.js";
 import { WalletService } from "../wallet/wallet.service.js";
 import { createRoomManager, type RoomManager } from "./room.manager.js";
@@ -13,6 +18,7 @@ import {
   getScoreboardSessionRouteSchema,
   matchHistoryRouteSchema,
   recordPointRouteSchema,
+  startDelegatedScoreboardRouteSchema,
   switchServerRouteSchema,
   switchSidesRouteSchema
 } from "./scoreboard.schemas.js";
@@ -31,10 +37,20 @@ export const registerScoreboardRoutes = async (
   const scoreboardRepository = new PrismaScoreboardRepository(app.prisma);
   const walletRepository = new PrismaWalletRepository(app.prisma);
   const walletService = new WalletService(walletRepository);
+  const umpireRepository = new TournamentUmpiresRepository(app.prisma);
+  const umpireService = new TournamentUmpiresService(
+    umpireRepository, createStandaloneTournamentsServiceForApp(app), createLeaguesTournamentsServiceForApp(app)
+  );
   const scoreboardService = new ScoreboardService(
     roomManager,
     scoreboardRepository,
-    walletService
+    walletService,
+    {
+      canControlLiveMatch: umpireRepository.canControlLiveMatch.bind(umpireRepository),
+      withLiveControl: umpireRepository.withLiveControl.bind(umpireRepository),
+      findReceipt: umpireRepository.findReceipt.bind(umpireRepository),
+      submitLive: umpireService.submitLive.bind(umpireService)
+    }
   );
   const gateway = new ScoreboardGateway(app, scoreboardService);
   const controller = new ScoreboardController(scoreboardService, gateway);
@@ -62,6 +78,14 @@ export const registerScoreboardRoutes = async (
 
   await app.register(async (protectedApp) => {
     protectedApp.addHook("preHandler", app.requireAuth);
+
+    protectedApp.withTypeProvider<ZodTypeProvider>().post(
+      "/tournaments/:tournamentId/matches/:matchId/start",
+      { schema: startDelegatedScoreboardRouteSchema },
+      (request) => umpireService.startLive(
+        request.params.tournamentId, request.params.matchId, request.authUser, scoreboardService
+      )
+    );
 
     protectedApp.post(
       "/sessions",

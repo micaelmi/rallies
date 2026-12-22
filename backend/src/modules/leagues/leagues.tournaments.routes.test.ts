@@ -384,6 +384,8 @@ const createInMemoryTournamentsPrisma = () => {
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const prismaMock: any = {
+    tournamentManager: { count: async () => 0 },
+    adminAuditLog: { create: async () => ({}) },
     $queryRaw: async () => [],
     $transaction: async <T>(fn: (tx: typeof prismaMock) => Promise<T>) =>
       fn(prismaMock),

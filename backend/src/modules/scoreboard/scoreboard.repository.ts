@@ -3,6 +3,7 @@ import {
   MatchStatus as PrismaMatchStatus,
   ParticipantType as PrismaParticipantType,
   ScoreboardSessionStatus as PrismaScoreboardSessionStatus,
+  type Prisma,
   type PrismaClient
 } from "@prisma/client";
 import { mapPrismaError } from "../../infra/database/prisma-errors.js";
@@ -24,7 +25,13 @@ export class PrismaScoreboardRepository implements ScoreboardRepository {
     finalScoreB: number;
   }> {
     try {
-      return await this.prisma.$transaction(async (tx) => {
+      return await this.prisma.$transaction((tx) => PrismaScoreboardRepository.saveHistory(tx, data));
+    } catch (error) {
+      return mapPrismaError(error);
+    }
+  }
+
+  public static async saveHistory(tx: Prisma.TransactionClient, data: SaveMatchData) {
         const candidateIds = Array.from(
           new Set([...data.playerAIds, ...data.playerBIds])
         );
@@ -102,10 +109,6 @@ export class PrismaScoreboardRepository implements ScoreboardRepository {
           finalScoreA,
           finalScoreB
         };
-      });
-    } catch (error) {
-      return mapPrismaError(error);
-    }
   }
 
   public async updateScoreboardSessionStatus(
@@ -304,11 +307,13 @@ export class PrismaScoreboardRepository implements ScoreboardRepository {
     const match = await this.prisma.tournamentMatch.findUnique({
       where: { id: tournamentMatchId },
       select: {
+        umpireUserId: true,
         tournamentCategoryEntry: {
           select: {
             tournament: {
               select: {
                 createdById: true,
+                managers: { where: { userId }, select: { userId: true } },
                 league: {
                   select: {
                     ownerId: true,
@@ -325,12 +330,12 @@ export class PrismaScoreboardRepository implements ScoreboardRepository {
       }
     });
 
-    if (!match) {
+    if (!match || match.umpireUserId) {
       return false;
     }
 
     const tournament = match.tournamentCategoryEntry.tournament;
-    if (tournament.createdById === userId) {
+    if (tournament.managers.length > 0 || (!tournament.league && tournament.createdById === userId)) {
       return true;
     }
 

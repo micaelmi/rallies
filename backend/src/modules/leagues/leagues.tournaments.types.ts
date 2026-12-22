@@ -260,7 +260,21 @@ export type BracketParticipantInputItem = {
   seedNumber?: number | null | undefined;
 };
 
+export type DelegatedMatchWrite = {
+  userId: string;
+  revision: number;
+  manualResultKey?: string;
+  history?: import("../scoreboard/scoreboard.types.js").SaveMatchData;
+};
+
 export type UpdateMatchScorePersistenceInput = {
+  delegated?: DelegatedMatchWrite | undefined;
+  correction?: {
+    actorUserId: string;
+    previousStatus: TournamentMatchStatus;
+    previousWinnerId: string | null;
+    previousSetScores: SetScoreItem[];
+  } | undefined;
   status: "PENDING" | "IN_PROGRESS" | "COMPLETED" | "WALKOVER";
   winnerId: string | null;
   player1SetsWon: number;

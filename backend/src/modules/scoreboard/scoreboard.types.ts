@@ -69,7 +69,9 @@ export type ScoreboardPointEventInput = z.infer<
 export type BroadcastUnlockInput = z.infer<typeof broadcastUnlockBodySchema>;
 export type FinishAndSaveMatchInput = z.infer<typeof finishAndSaveMatchSchema>;
 export type CompletedGameRecord = z.infer<typeof completedGameSchema>;
-export type EphemeralRoomState = z.infer<typeof roomStateResponseSchema>;
+export type EphemeralRoomState = z.infer<typeof roomStateResponseSchema> & {
+  delegatedTournamentMatchId?: string | undefined;
+};
 export type MatchHistoryResponse = z.infer<typeof matchHistoryResponseSchema>;
 
 export type SaveMatchData = {

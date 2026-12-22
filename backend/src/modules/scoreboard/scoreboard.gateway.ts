@@ -5,7 +5,6 @@ import {
   scoreboardWsControlEventSchema
 } from "./scoreboard.schemas.js";
 import {
-  isAuthorizedRoomActor,
   type ScoreboardService
 } from "./scoreboard.service.js";
 import {
@@ -23,6 +22,7 @@ type RoomSubscriber = {
   socket: WebSocket;
   userId: string | null;
   isParticipantOrOwner: boolean;
+  delegated: boolean;
   ip: string;
   isAlive: boolean;
   messageCount: number;
@@ -78,7 +78,7 @@ export class ScoreboardGateway {
   }
 
   private runHeartbeat(): void {
-    for (const subscribers of this.rooms.values()) {
+    for (const [sessionId, subscribers] of this.rooms) {
       for (const subscriber of Array.from(subscribers)) {
         if (!subscriber.isAlive) {
           subscriber.cleanup();
@@ -88,6 +88,7 @@ export class ScoreboardGateway {
         subscriber.isAlive = false;
         if (subscriber.socket.readyState === subscriber.socket.OPEN) {
           subscriber.socket.ping();
+          if (subscriber.delegated) void this.checkDelegatedSubscription(sessionId, subscriber);
         }
       }
     }
@@ -143,9 +144,7 @@ export class ScoreboardGateway {
       return;
     }
 
-    const isParticipantOrOwner = Boolean(
-      userId && isAuthorizedRoomActor(room, userId)
-    );
+    const isParticipantOrOwner = room.canControl === true;
 
     if (room.isPrivate && !isParticipantOrOwner) {
       socket.close(4003, "Unauthorized");
@@ -193,6 +192,7 @@ export class ScoreboardGateway {
       socket,
       userId,
       isParticipantOrOwner,
+      delegated: Boolean(room.delegatedTournamentMatchId),
       ip,
       isAlive: true,
       messageCount: 0,
@@ -378,10 +378,26 @@ export class ScoreboardGateway {
 
     const encoded = JSON.stringify(payload);
     for (const subscriber of subscribers) {
-      if (subscriber.socket.readyState === subscriber.socket.OPEN) {
+      if (subscriber.delegated) {
+        void this.checkDelegatedSubscription(sessionId, subscriber).then((allowed) => {
+          if (allowed && subscriber.socket.readyState === subscriber.socket.OPEN) subscriber.socket.send(encoded);
+        });
+      } else if (subscriber.socket.readyState === subscriber.socket.OPEN) {
         subscriber.socket.send(encoded);
       }
     }
+  }
+
+  private async checkDelegatedSubscription(sessionId: string, subscriber: RoomSubscriber) {
+    try {
+      const room = await this.scoreboardService.getSession(sessionId, subscriber.userId ?? undefined);
+      if (room.canControl) return true;
+    } catch {
+      // Close the socket when the assignment is removed or the room has ended.
+    }
+    subscriber.cleanup();
+    if (subscriber.socket.readyState === subscriber.socket.OPEN) subscriber.socket.close(4003, "Unauthorized");
+    return false;
   }
 
   public closeRoom(sessionId: string): void {

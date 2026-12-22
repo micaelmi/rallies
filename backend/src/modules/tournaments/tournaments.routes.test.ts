@@ -539,6 +539,8 @@ const createInMemoryStandalonePrisma = () => {
       findUnique: async ({ where }: { where: { id: string } }) =>
         finishedScoreboardSessions.get(where.id) ?? null
     },
+    tournamentManager: { count: async () => 0 },
+    adminAuditLog: { create: async () => ({}) },
     tournament: {
       findMany: async ({
         where

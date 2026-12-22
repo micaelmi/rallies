@@ -1,4 +1,10 @@
 import type { FastifyInstance } from "fastify";
+import type { ZodTypeProvider } from "fastify-type-provider-zod";
+import { createLeaguesTournamentsServiceForApp } from "../leagues/leagues.routes.js";
+import { TournamentManagersRepository } from "./tournament-managers.repository.js";
+import { TournamentManagersService } from "./tournament-managers.service.js";
+import { TournamentUmpiresRepository } from "./tournament-umpires.repository.js";
+import { TournamentUmpiresService } from "./tournament-umpires.service.js";
 import { createNotificationsServiceForApp } from "../notifications/notifications.routes.js";
 import { PrismaProfilesRepository } from "../profiles/profiles.repository.js";
 import { ProfilesService } from "../profiles/profiles.service.js";
@@ -20,6 +26,13 @@ import {
   getProfileTournamentResultsRouteSchema,
   getStandaloneBracketRouteSchema,
   getStandaloneTournamentRouteSchema,
+  grantTournamentManagerSchema,
+  listTournamentManagersSchema,
+  revokeTournamentManagerSchema,
+  tournamentUmpireRouteSchema,
+  updateTournamentUmpireRouteSchema,
+  listMyUmpireMatchesRouteSchema,
+  submitUmpireResultRouteSchema,
   listMyTournamentsRouteSchema,
   replaceStandaloneParticipantsRouteSchema,
   respondTournamentInviteRouteSchema,
@@ -129,6 +142,27 @@ export const registerTournamentsRoutes = async (
 
   await app.register(async (protectedApp) => {
     protectedApp.addHook("preHandler", app.requireAuth);
+    const management = new TournamentManagersService(new TournamentManagersRepository(app.prisma));
+    const umpires = new TournamentUmpiresService(
+      new TournamentUmpiresRepository(app.prisma),
+      service,
+      createLeaguesTournamentsServiceForApp(app)
+    );
+    const typed = protectedApp.withTypeProvider<ZodTypeProvider>();
+    typed.get("/:id/managers", { schema: listTournamentManagersSchema }, async (request) =>
+      management.list(request.params.id, request.authUser));
+    typed.post("/:id/managers", { schema: grantTournamentManagerSchema }, async (request) =>
+      management.grant(request.params.id, request.authUser, request.body.username));
+    typed.delete("/:id/managers/:userId", { schema: revokeTournamentManagerSchema }, async (request) =>
+      management.revoke(request.params.id, request.authUser, request.params.userId));
+    typed.get("/:id/matches/:matchId/umpire", { schema: tournamentUmpireRouteSchema }, async (request) =>
+      umpires.getAssignment(request.params.id, request.params.matchId, request.authUser));
+    typed.put("/:id/matches/:matchId/umpire", { schema: updateTournamentUmpireRouteSchema }, async (request) =>
+      umpires.updateAssignment(request.params.id, request.params.matchId, request.body, request.authUser));
+    typed.get("/me/umpire-assignments", { schema: listMyUmpireMatchesRouteSchema }, async (request) =>
+      umpires.listMine(request.authUser, request.query.offset, request.query.tournamentId));
+    typed.post("/:id/matches/:matchId/umpire-result", { schema: submitUmpireResultRouteSchema }, async (request) =>
+      umpires.submitManual(request.params.id, request.params.matchId, request.authUser, request.body));
 
     protectedApp.post(
       "/",

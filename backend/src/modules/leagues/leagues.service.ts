@@ -84,7 +84,8 @@ export class LeaguesService {
     private readonly leaguesRepository: LeaguesRepository,
     private readonly walletService: WalletService,
     private readonly profilesLookup?: LeagueProfilesLookup,
-    private readonly notifications?: NotificationsWriter
+    private readonly notifications?: NotificationsWriter,
+    private readonly stageManagers?: { hasGrant(tournamentId: string, userId: string): Promise<boolean> }
   ) {}
 
   private async emitLeagueInviteNotification(params: {
@@ -168,6 +169,15 @@ export class LeaguesService {
       );
     }
     return league;
+  }
+
+  private async requireStageManager(leagueId: string, tournamentId: string, requester: LeagueRequester) {
+    const league = await this.leaguesRepository.findLeagueBySlugOrId(leagueId);
+    if (!league) throw new LeagueNotFoundError(leagueId);
+    if (this.canManageLeague(league, requester)) return league;
+    if (requester.userId && league.stages.some((stage) => stage.id === tournamentId) &&
+      await this.stageManagers?.hasGrant(tournamentId, requester.userId)) return league;
+    throw new UnauthorizedLeagueActionError();
   }
 
   public async searchPublicLeagues(filters: {
@@ -361,6 +371,12 @@ export class LeaguesService {
     if (!removed) {
       throw new LeagueResourceNotFoundError("member", targetUserId);
     }
+  }
+
+  public async listManagers(leagueId: string, requester: LeagueRequester) {
+    const league = await this.requireOwner(leagueId, requester);
+    return league.members.filter((member) => member.userId !== league.ownerId &&
+      (member.role === "ADMIN" || member.role === "OWNER"));
   }
 
   public async createSeason(
@@ -814,7 +830,7 @@ export class LeaguesService {
       eventId?: string | null | undefined;
     }
   ): Promise<TournamentStageView> {
-    const league = await this.requireManager(leagueId, requester);
+    const league = await this.requireStageManager(leagueId, tournamentId, requester);
 
     if (input.eventId) {
       const exists = await this.leaguesRepository.eventExists(input.eventId);
@@ -924,7 +940,7 @@ export class LeaguesService {
     categoryId: string,
     requester: LeagueRequester
   ): Promise<StageCategoryEntryDetail> {
-    const league = await this.requireManager(leagueId, requester);
+    const league = await this.requireStageManager(leagueId, tournamentId, requester);
     const stage = await this.leaguesRepository.findStageById(
       league.id,
       tournamentId
@@ -981,7 +997,7 @@ export class LeaguesService {
       }>;
     }
   ): Promise<StageCategoryEntryDetail> {
-    const league = await this.requireManager(leagueId, requester);
+    const league = await this.requireStageManager(leagueId, tournamentId, requester);
     const stage = await this.leaguesRepository.findStageById(
       league.id,
       tournamentId

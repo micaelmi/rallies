@@ -199,6 +199,7 @@ export interface TournamentProfilesLookup {
 }
 
 export interface StandaloneTournamentsRepository {
+  hasManager?(tournamentId: string, userId: string): Promise<boolean>;
   searchPublic(filters: {
     name?: string | undefined;
     status?: TournamentStatus | undefined;

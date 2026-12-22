@@ -1,3 +1,5 @@
+import { AppError } from "../../shared/errors/app-error.js";
+import { claimDelegatedResult } from "./leagues.match-result.repository.js";
 import {
   TournamentCategoryEntryStatus as PrismaTournamentCategoryEntryStatus,
   TournamentEngineStatus as PrismaTournamentEngineStatus,
@@ -602,6 +604,28 @@ export class PrismaLeaguesTournamentsRepository
   }): Promise<void> {
     try {
       await this.prisma.$transaction(async (tx) => {
+        if (params.update.delegated) {
+          await claimDelegatedResult(tx, params.entryId, params.matchId, params.update.delegated);
+        }
+        if (params.update.correction) {
+          const { actorUserId, ...previous } = params.update.correction;
+          await tx.adminAuditLog.create({
+            data: {
+              actorUserId,
+              action: "TOURNAMENT_RESULT_CORRECTED",
+              entityType: "TournamentMatch",
+              entityId: params.matchId,
+              metadata: {
+                previous,
+                next: {
+                  status: params.update.status,
+                  winnerId: params.update.winnerId,
+                  setScores: params.update.setScores
+                }
+              }
+            }
+          });
+        }
         const directTargetIds = new Set(
           params.downstreamSlotUpdates.map((u) => u.targetMatchId)
         );
@@ -621,7 +645,9 @@ export class PrismaLeaguesTournamentsRepository
               player1SetsWon: 0,
               player2SetsWon: 0,
               setScores: [] as unknown as Prisma.InputJsonValue,
-              scoreboardSessionId: null
+              scoreboardSessionId: null,
+              umpireUserId: null,
+              scoringRevision: { increment: 1 }
             }
           });
         }
@@ -640,8 +666,14 @@ export class PrismaLeaguesTournamentsRepository
         }
 
         await tx.tournamentMatch.update({
-          where: { id: params.matchId },
+          where: {
+            id: params.matchId,
+            ...(params.update.delegated ? {} : {
+              OR: [{ umpireUserId: null }, { status: { in: ["COMPLETED", "WALKOVER"] } }]
+            })
+          },
           data: {
+            scoringRevision: { increment: 1 },
             status: params.update.status as PrismaTournamentMatchStatus,
             winnerId: params.update.winnerId,
             player1SetsWon: params.update.player1SetsWon,
@@ -654,15 +686,28 @@ export class PrismaLeaguesTournamentsRepository
               ? { matchTime: params.update.matchTime }
               : {})
           }
+        }).catch((error: unknown) => {
+          if (error && typeof error === "object" && "code" in error && error.code === "P2025") {
+            throw new AppError({
+              code: "TOURNAMENT_MATCH_CONFLICT",
+              messageKey: "errors.tournament.match_conflict",
+              statusCode: 409
+            });
+          }
+          throw error;
         });
 
         for (const slotUpdate of params.downstreamSlotUpdates) {
           await tx.tournamentMatch.update({
             where: { id: slotUpdate.targetMatchId },
-            data:
-              slotUpdate.slot === 1
+            data: {
+              ...(slotUpdate.slot === 1
                 ? { player1Id: slotUpdate.participantId }
-                : { player2Id: slotUpdate.participantId }
+                : { player2Id: slotUpdate.participantId }),
+              umpireUserId: null,
+              scoreboardSessionId: null,
+              scoringRevision: { increment: 1 }
+            }
           });
         }
 
@@ -708,15 +753,23 @@ export class PrismaLeaguesTournamentsRepository
     scoreboardSessionId: string
   ): Promise<void> {
     try {
-      await this.prisma.tournamentMatch.updateMany({
+      const attached = await this.prisma.tournamentMatch.updateMany({
         where: {
           id: matchId,
-          tournamentCategoryEntryId: entryId
+          tournamentCategoryEntryId: entryId,
+          umpireUserId: null,
+          scoreboardSessionId: null
         },
         data: {
           scoreboardSessionId,
+          scoringRevision: { increment: 1 },
           status: PrismaTournamentMatchStatus.IN_PROGRESS
         }
+      });
+      if (!attached.count) throw new AppError({
+        code: "TOURNAMENT_MATCH_CONFLICT",
+        messageKey: "errors.tournament.match_conflict",
+        statusCode: 409
       });
     } catch (error) {
       mapPrismaError(error);

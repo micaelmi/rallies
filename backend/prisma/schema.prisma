@@ -310,6 +310,9 @@ model User {
   receivedLeaguePlayerInvites LeaguePlayerInvite[] @relation("LeaguePlayerInvitedUser")
   sentLeaguePlayerInvites     LeaguePlayerInvite[] @relation("LeaguePlayerInvitedByUser")
   createdTournaments          Tournament[]         @relation("TournamentCreator")
+  tournamentManagerGrants    TournamentManager[]  @relation("TournamentManagerUser")
+  umpireAssignments          TournamentMatch[]    @relation("TournamentMatchUmpire")
+  grantedTournamentManagers  TournamentManager[]  @relation("TournamentManagerGrantor")
   notifications                            Notification[]           @relation("NotificationRecipient")
   actedNotifications                       Notification[]           @relation("NotificationActor")
   standaloneTournamentParticipations       TournamentParticipant[]  @relation("TournamentParticipantUser")
@@ -963,6 +966,7 @@ model Tournament {
   season          LeagueSeason?             @relation(fields: [seasonId], references: [id], onDelete: SetNull)
   event           Event?                    @relation(fields: [eventId], references: [id], onDelete: SetNull)
   createdBy       User                      @relation("TournamentCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  managers        TournamentManager[]
   categoryEntries TournamentCategoryEntry[]
 
   @@index([leagueId, seasonId, stageNumber])
@@ -1059,6 +1063,20 @@ model TournamentParticipant {
   @@index([partnerUserId, partnerLinkStatus])
 }
 
+model TournamentManager {
+  tournamentId String   @db.VarChar(191)
+  userId       String   @db.VarChar(191)
+  grantedById  String   @db.VarChar(191)
+  createdAt    DateTime @default(now()) @db.Timestamp(3)
+
+  tournament Tournament @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+  user       User       @relation("TournamentManagerUser", fields: [userId], references: [id], onDelete: Cascade)
+  grantedBy  User       @relation("TournamentManagerGrantor", fields: [grantedById], references: [id], onDelete: Restrict)
+
+  @@id([tournamentId, userId])
+  @@index([userId])
+}
+
 model TournamentMatch {
   id                        String                   @id @default(cuid()) @db.VarChar(191)
   tournamentCategoryEntryId String                   @db.VarChar(191)
@@ -1081,10 +1099,13 @@ model TournamentMatch {
   loserNextMatchId          String?                  @db.VarChar(191)
   loserNextMatchSlot        Int?
   scoreboardSessionId       String?                  @db.VarChar(191)
+  umpireUserId              String?                  @db.VarChar(191)
+  scoringRevision           Int                      @default(0)
   createdAt                 DateTime                 @default(now()) @db.Timestamp(3)
   updatedAt                 DateTime                 @updatedAt @db.Timestamp(3)
 
   tournamentCategoryEntry TournamentCategoryEntry @relation(fields: [tournamentCategoryEntryId], references: [id], onDelete: Cascade)
+  umpire                   User?                   @relation("TournamentMatchUmpire", fields: [umpireUserId], references: [id], onDelete: SetNull)
   group                   TournamentGroup?        @relation(fields: [groupId], references: [id], onDelete: Cascade)
   player1                 TournamentParticipant?  @relation("TournamentMatchPlayer1", fields: [player1Id], references: [id], onDelete: SetNull)
   player2                 TournamentParticipant?  @relation("TournamentMatchPlayer2", fields: [player2Id], references: [id], onDelete: SetNull)
@@ -1097,6 +1118,7 @@ model TournamentMatch {
   @@index([tournamentCategoryEntryId, stageType, roundNumber, matchOrder])
   @@index([groupId])
   @@index([scoreboardSessionId])
+  @@index([umpireUserId])
 }
 
 model TournamentResult {

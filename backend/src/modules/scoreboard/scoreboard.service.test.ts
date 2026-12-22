@@ -33,6 +33,62 @@ const createMockWalletService = () =>
   };
 
 describe("ScoreboardService & ITTF Table Tennis Rules", () => {
+  it("preserves live points across an umpire handoff and denies the old connection", async () => {
+    let activeUmpire = "umpire-a";
+    const service = new ScoreboardService(
+      new InMemoryRoomManager(), createMockScoreboardRepo(), createMockWalletService(),
+      {
+        canControlLiveMatch: async (_match, user) => user === activeUmpire,
+        withLiveControl: async (_match, user, sessionId, run) => {
+          if (user !== activeUmpire) throw new UnauthorizedScoreboardActionError({ sessionId });
+          return run();
+        },
+        submitLive: vi.fn(),
+        findReceipt: async () => null
+      }
+    );
+    const room = await service.createSession("umpire-a", {
+      matchFormat: "SINGLES", playerAIds: ["player-a"], playerBIds: ["player-b"],
+      bestOf: 5, isPrivate: true
+    }, "tournament-match");
+    await service.handlePointScored(room.sessionId, "A", 1, activeUmpire);
+    activeUmpire = "umpire-b";
+
+    await expect(service.getSession(room.sessionId, "umpire-a")).rejects.toBeInstanceOf(UnauthorizedScoreboardActionError);
+    await expect(service.getSession(room.sessionId, "player-a")).rejects.toBeInstanceOf(UnauthorizedScoreboardActionError);
+    await expect(service.handlePointScored(room.sessionId, "A", 1, "umpire-a")).rejects.toBeInstanceOf(UnauthorizedScoreboardActionError);
+    expect((await service.getSession(room.sessionId, activeUmpire)).pointsA).toBe(1);
+    expect((await service.handlePointScored(room.sessionId, "A", 1, activeUmpire)).room.pointsA).toBe(2);
+  });
+
+  it("returns the same delegated confirmation receipt after the room is gone", async () => {
+    const repo = createMockScoreboardRepo();
+    let receipt: Awaited<ReturnType<import("./scoreboard.service.js").DelegatedScoreboardAccess["findReceipt"]>> = null;
+    const submitLive = vi.fn<import("./scoreboard.service.js").DelegatedScoreboardAccess["submitLive"]>(
+      async (_match, _actor, history) => {
+        receipt = {
+          matchId: "history", sessionId: history.sessionId, saved: true,
+          finalScoreA: 1, finalScoreB: 0, games: history.setsData
+        };
+      }
+    );
+    const service = new ScoreboardService(new InMemoryRoomManager(), repo, createMockWalletService(), {
+      canControlLiveMatch: async () => true,
+      withLiveControl: async (_match, _actor, _session, run) => run(),
+      submitLive, findReceipt: async () => receipt
+    });
+    const room = await service.createSession("umpire", {
+      matchFormat: "SINGLES", playerAIds: ["a"], playerBIds: ["b"], bestOf: 1, isPrivate: true
+    }, "tournament-match");
+    for (let point = 0; point < 11; point++) {
+      await service.handlePointScored(room.sessionId, "A", 1, "umpire");
+    }
+    const first = await service.finishAndSave(room.sessionId, "umpire");
+    expect(first).toMatchObject({ saved: true, finalScoreA: 1, finalScoreB: 0 });
+    expect(await service.finishAndSave(room.sessionId, "umpire")).toEqual(first);
+    expect(submitLive).toHaveBeenCalledTimes(1);
+    expect(repo.saveMatchHistory).not.toHaveBeenCalled();
+  });
   it("validates SINGLES (2 total) and DOUBLES (4 total) player counts via Zod schema", () => {
     const validSingles = createScoreboardSessionSchema.safeParse({
       matchFormat: "SINGLES",

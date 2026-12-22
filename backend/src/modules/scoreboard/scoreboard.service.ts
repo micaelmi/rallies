@@ -185,13 +185,28 @@ export const isAuthorizedRoomActor = (
   room.playerAIds.includes(userId) ||
   room.playerBIds.includes(userId);
 
+export type DelegatedScoreboardAccess = {
+  canControlLiveMatch(matchId: string, userId: string, sessionId: string): Promise<boolean>;
+  withLiveControl<T>(matchId: string, userId: string, sessionId: string, run: () => Promise<T>): Promise<T>;
+  submitLive(matchId: string, userId: string, history: import("./scoreboard.types.js").SaveMatchData): Promise<unknown>;
+  findReceipt(sessionId: string, userId: string): Promise<{
+    matchId: string;
+    sessionId: string;
+    saved: true;
+    finalScoreA: number;
+    finalScoreB: number;
+    games: CompletedGameRecord[];
+  } | null>;
+};
+
 export class ScoreboardService {
   private readonly sessionLocks = new Map<string, Promise<void>>();
 
   public constructor(
     private readonly roomManager: RoomManager,
     private readonly scoreboardRepository: ScoreboardRepository,
-    private readonly walletService: WalletService
+    private readonly walletService: WalletService,
+    private readonly delegatedAccess?: DelegatedScoreboardAccess
   ) {}
 
   private async withSessionLock<T>(
@@ -216,7 +231,8 @@ export class ScoreboardService {
 
   public async createSession(
     ownerId: string,
-    input: CreateScoreboardSessionInput
+    input: CreateScoreboardSessionInput,
+    delegatedTournamentMatchId?: string
   ): Promise<EphemeralRoomState> {
     const sessionId = randomUUID();
     const isPublic = !input.isPrivate;
@@ -248,6 +264,7 @@ export class ScoreboardService {
 
     const initialRoom: EphemeralRoomState = {
       sessionId,
+      delegatedTournamentMatchId,
       ownerId,
       matchFormat: input.matchFormat,
       bestOf: input.bestOf,
@@ -291,9 +308,11 @@ export class ScoreboardService {
       throw new ScoreboardRoomNotFoundError(sessionId);
     }
 
-    const canControl = Boolean(
-      requesterUserId && isAuthorizedRoomActor(room, requesterUserId)
-    );
+    const canControl = requesterUserId
+      ? room.delegatedTournamentMatchId
+        ? await this.delegatedAccess?.canControlLiveMatch(room.delegatedTournamentMatchId, requesterUserId, sessionId) === true
+        : isAuthorizedRoomActor(room, requesterUserId)
+      : false;
 
     if (room.isPrivate && !canControl) {
       throw new UnauthorizedScoreboardActionError({ sessionId });
@@ -303,6 +322,30 @@ export class ScoreboardService {
       ...room,
       canControl
     };
+  }
+
+  public discardUnboundRoom(sessionId: string) {
+    return this.roomManager.deleteRoom(sessionId);
+  }
+
+  private async mutateRoom<T>(
+    sessionId: string, actorId: string, mutate: (room: EphemeralRoomState) => Promise<T>
+  ) {
+    return this.withSessionLock(sessionId, async () => {
+      const room = await this.roomManager.getRoomState(sessionId);
+      if (!room) throw new ScoreboardRoomNotFoundError(sessionId);
+      if (room.delegatedTournamentMatchId && this.delegatedAccess) {
+        return this.delegatedAccess.withLiveControl(room.delegatedTournamentMatchId, actorId, sessionId, async () => {
+          const latest = await this.roomManager.getRoomState(sessionId);
+          if (!latest) throw new ScoreboardRoomNotFoundError(sessionId);
+          return mutate(latest);
+        });
+      }
+      if (room.delegatedTournamentMatchId || !isAuthorizedRoomActor(room, actorId)) {
+        throw new UnauthorizedScoreboardActionError({ sessionId, actorId });
+      }
+      return mutate(room);
+    });
   }
 
   public async handlePointScored(
@@ -315,17 +358,7 @@ export class ScoreboardService {
     setFinished: boolean;
     completedSet: CompletedGameRecord | null;
   }> {
-    return this.withSessionLock(sessionId, async () => {
-      const room = await this.roomManager.getRoomState(sessionId);
-
-      if (!room) {
-        throw new ScoreboardRoomNotFoundError(sessionId);
-      }
-
-      if (!isAuthorizedRoomActor(room, actorId)) {
-        throw new UnauthorizedScoreboardActionError({ sessionId, actorId });
-      }
-
+    return this.mutateRoom(sessionId, actorId, async (room) => {
       const { nextRoom, setFinished, completedSet } = applyPointToRoomState(
         room,
         side,
@@ -345,17 +378,7 @@ export class ScoreboardService {
     sessionId: string,
     actorId: string
   ): Promise<EphemeralRoomState> {
-    return this.withSessionLock(sessionId, async () => {
-      const room = await this.roomManager.getRoomState(sessionId);
-
-      if (!room) {
-        throw new ScoreboardRoomNotFoundError(sessionId);
-      }
-
-      if (!isAuthorizedRoomActor(room, actorId)) {
-        throw new UnauthorizedScoreboardActionError({ sessionId, actorId });
-      }
-
+    return this.mutateRoom(sessionId, actorId, async (room) => {
       if (room.status === "FINISHED" || room.matchWinnerSide !== null) {
         return room;
       }
@@ -374,17 +397,7 @@ export class ScoreboardService {
     sessionId: string,
     actorId: string
   ): Promise<EphemeralRoomState> {
-    return this.withSessionLock(sessionId, async () => {
-      const room = await this.roomManager.getRoomState(sessionId);
-
-      if (!room) {
-        throw new ScoreboardRoomNotFoundError(sessionId);
-      }
-
-      if (!isAuthorizedRoomActor(room, actorId)) {
-        throw new UnauthorizedScoreboardActionError({ sessionId, actorId });
-      }
-
+    return this.mutateRoom(sessionId, actorId, async (room) => {
       if (room.status === "FINISHED" || room.matchWinnerSide !== null) {
         return room;
       }
@@ -419,7 +432,7 @@ export class ScoreboardService {
         throw new ScoreboardRoomNotFoundError(sessionId);
       }
 
-      if (room.ownerId !== ownerId) {
+      if (room.delegatedTournamentMatchId || room.ownerId !== ownerId) {
         throw new UnauthorizedScoreboardActionError({ sessionId, ownerId });
       }
 
@@ -453,7 +466,34 @@ export class ScoreboardService {
       const room = await this.roomManager.getRoomState(sessionId);
 
       if (!room) {
+        const receipt = await this.delegatedAccess?.findReceipt(sessionId, ownerId);
+        if (receipt) return receipt;
         throw new ScoreboardRoomNotFoundError(sessionId);
+      }
+
+      if (room.delegatedTournamentMatchId) {
+        if (!this.delegatedAccess || !room.matchWinnerSide || overrideInput?.setsData?.length) {
+          throw new UnauthorizedScoreboardActionError({ sessionId, ownerId });
+        }
+        const previous = await this.delegatedAccess.findReceipt(sessionId, ownerId);
+        if (previous) return previous;
+        try {
+          await this.delegatedAccess.submitLive(room.delegatedTournamentMatchId, ownerId, {
+            sessionId, ownerId: room.ownerId, matchFormat: room.matchFormat,
+            bestOf: room.bestOf, isPrivate: room.isPrivate,
+            playerAIds: room.playerAIds, playerBIds: room.playerBIds,
+            playerANames: room.playerANames, playerBNames: room.playerBNames,
+            setsData: room.completedGames
+          });
+        } catch (error) {
+          const committed = await this.delegatedAccess.findReceipt(sessionId, ownerId);
+          if (!committed) throw error;
+          return committed;
+        }
+        const receipt = await this.delegatedAccess.findReceipt(sessionId, ownerId);
+        if (!receipt) throw new ScoreboardRoomNotFoundError(sessionId);
+        await this.roomManager.deleteRoom(sessionId);
+        return receipt;
       }
 
       if (room.ownerId !== ownerId) {

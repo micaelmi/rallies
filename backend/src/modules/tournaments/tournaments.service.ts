@@ -84,15 +84,17 @@ export class StandaloneTournamentsService {
   private async resolveTournament(
     tournamentId: string,
     requester: TournamentRequester | undefined,
-    requireManager: boolean
+    requireManager: boolean,
+    assignedMatch = false
   ): Promise<StandaloneTournamentDetail> {
     const detail = await this.repository.findDetailById(tournamentId);
     if (!detail) {
       throw new StandaloneTournamentNotFoundError(tournamentId);
     }
 
-    const canManage = this.canManage(detail, requester);
-    if (detail.visibility === "PRIVATE" && !canManage) {
+    const canManage = this.canManage(detail, requester) ||
+      (requester?.userId ? await this.repository.hasManager?.(detail.id, requester.userId) === true : false);
+    if (detail.visibility === "PRIVATE" && !canManage && !assignedMatch) {
       throw new UnauthorizedTournamentActionError(
         "This tournament is private."
       );
@@ -439,6 +441,9 @@ export class StandaloneTournamentsService {
     requester: TournamentRequester
   ): Promise<{ deleted: true; id: string }> {
     const tournament = await this.resolveTournament(tournamentId, requester, true);
+    if (!this.canManage(tournament, requester)) {
+      throw new UnauthorizedTournamentActionError();
+    }
     const hasCompletedCategory = tournament.categories.some(
       (c) => c.engineStatus === "COMPLETED" || c.publishedAt !== null
     );
@@ -588,12 +593,14 @@ export class StandaloneTournamentsService {
     tournamentId: string,
     entryId: string,
     requester: TournamentRequester | undefined,
-    requireManager: boolean
+    requireManager: boolean,
+    assignedMatch = false
   ) {
     const tournament = await this.resolveTournament(
       tournamentId,
       requester,
-      requireManager
+      requireManager,
+      assignedMatch
     );
     const category = tournament.categories.find((c) => c.id === entryId);
     if (!category) {
@@ -1176,13 +1183,15 @@ export class StandaloneTournamentsService {
       tableNumber?: string | null | undefined;
       matchTime?: string | null | undefined;
       resetDownstream: boolean;
-    }
+    },
+    delegated?: import("../leagues/leagues.tournaments.types.js").DelegatedMatchWrite
   ): Promise<StandaloneBracketResponse> {
-    const { entry } = await this.resolveCategoryContext(
+    const { tournament, category, entry } = await this.resolveCategoryContext(
       tournamentId,
       entryId,
       requester,
-      true
+      !delegated,
+      Boolean(delegated)
     );
     const match = entry.matches.find((m) => m.id === matchId);
     if (!match) {
@@ -1302,6 +1311,18 @@ export class StandaloneTournamentsService {
       entryId: entry.entryId,
       matchId: match.id,
       update: {
+        delegated,
+        correction: !delegated && requester.userId &&
+          (match.status === "COMPLETED" || match.status === "WALKOVER") &&
+          (match.status !== normalized.status || match.winnerId !== normalized.winnerId ||
+            JSON.stringify(match.setScores) !== JSON.stringify(normalized.setScores))
+          ? {
+              actorUserId: requester.userId,
+              previousStatus: match.status,
+              previousWinnerId: match.winnerId,
+              previousSetScores: match.setScores
+            }
+          : undefined,
         status: normalized.status,
         winnerId: normalized.winnerId,
         player1SetsWon: normalized.player1SetsWon,
@@ -1316,6 +1337,10 @@ export class StandaloneTournamentsService {
       nextEngineStatus
     });
 
+    if (delegated) {
+      const refreshed = await this.repository.getCategoryEntry(tournamentId, entryId);
+      return this.buildBracketResponse(tournament, category, refreshed ?? entry);
+    }
     return this.getBracket(tournamentId, entryId, requester);
   }
 

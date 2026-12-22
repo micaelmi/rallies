@@ -39,6 +39,28 @@ export const tournamentIdParamSchema = z.object({
   id: z.string().trim().min(1).max(191)
 });
 
+const tournamentManagerListSchema = z.array(z.object({
+  userId: z.string(),
+  name: z.string().nullable(),
+  username: z.string().nullable(),
+  avatarUrl: z.string().nullable()
+}));
+
+export const listTournamentManagersSchema = {
+  params: tournamentIdParamSchema,
+  response: { 200: tournamentManagerListSchema, ...standardErrorResponses }
+};
+
+export const grantTournamentManagerSchema = {
+  ...listTournamentManagersSchema,
+  body: z.strictObject({ username: z.string().trim().min(1).max(80) })
+};
+
+export const revokeTournamentManagerSchema = {
+  ...listTournamentManagersSchema,
+  params: tournamentIdParamSchema.extend({ userId: z.string().min(1).max(191) })
+};
+
 export const tournamentCategoryParamsSchema = z.object({
   id: z.string().trim().min(1).max(191),
   entryId: z.string().trim().min(1).max(191)
@@ -51,6 +73,65 @@ export const tournamentGroupParamsSchema = tournamentCategoryParamsSchema.extend
 export const tournamentMatchParamsSchema = tournamentCategoryParamsSchema.extend({
   matchId: z.string().trim().min(1).max(191)
 });
+
+export const tournamentUmpireRouteSchema = {
+  params: tournamentIdParamSchema.extend({ matchId: z.string().min(1).max(191) }),
+  response: {
+    200: z.object({ revision: z.number().int(), umpire: tournamentManagerListSchema.element.nullable() }),
+    ...standardErrorResponses
+  }
+};
+
+export const updateTournamentUmpireRouteSchema = {
+  ...tournamentUmpireRouteSchema,
+  body: z.union([
+    z.strictObject({
+      revision: z.number().int().nonnegative(),
+      username: z.string().trim().min(1).max(80).nullable()
+    }),
+    z.strictObject({ revision: z.number().int().nonnegative(), takeover: z.literal(true) }),
+    z.strictObject({ revision: z.number().int().nonnegative(), closeLive: z.literal(true) })
+  ])
+};
+
+export const submitUmpireResultRouteSchema = {
+  params: tournamentUmpireRouteSchema.params,
+  body: z.discriminatedUnion("status", [
+    z.strictObject({
+      revision: z.number().int().nonnegative(), status: z.literal("COMPLETED"),
+      setScores: z.array(z.strictObject({ p1: z.number().int().nonnegative(), p2: z.number().int().nonnegative() })).min(1).max(9)
+    }),
+    z.strictObject({
+      revision: z.number().int().nonnegative(), status: z.literal("WALKOVER"),
+      winnerId: z.string().min(1).max(191)
+    })
+  ]),
+  response: { 200: z.object({ matchId: z.string() }), ...standardErrorResponses }
+};
+
+export const listMyUmpireMatchesRouteSchema = {
+  querystring: z.strictObject({
+    offset: z.coerce.number().int().nonnegative().max(100000).default(0),
+    tournamentId: z.string().trim().min(1).max(191).optional()
+  }),
+  response: {
+    200: z.object({
+      hasMore: z.boolean(),
+      items: z.array(z.object({
+        tournament: z.object({ id: z.string(), name: z.string() }),
+        revision: z.number().int(),
+        matchFormat: LeagueMatchFormatEnum,
+        match: tournamentMatchViewSchema.pick({
+          id: true, status: true, player1Id: true, player2Id: true,
+          player1Name: true, player2Name: true, bestOfSets: true,
+          tableNumber: true, matchTime: true, scoreboardSessionId: true,
+          winnerId: true, setScores: true
+        })
+      }))
+    }),
+    ...standardErrorResponses
+  }
+};
 
 export const tournamentParticipantParamsSchema =
   tournamentCategoryParamsSchema.extend({

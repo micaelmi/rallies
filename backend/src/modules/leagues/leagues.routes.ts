@@ -1,4 +1,6 @@
 import type { FastifyInstance } from "fastify";
+import { TournamentManagersRepository } from "../tournaments/tournament-managers.repository.js";
+import { listLeagueManagersRouteSchema } from "./leagues.schemas.js";
 import { createNotificationsServiceForApp } from "../notifications/notifications.routes.js";
 import { PrismaProfilesRepository } from "../profiles/profiles.repository.js";
 import { ProfilesService } from "../profiles/profiles.service.js";
@@ -74,7 +76,8 @@ export const createLeaguesServiceForApp = (
     leaguesRepository,
     walletService,
     profilesService,
-    notificationsService
+    notificationsService,
+    new TournamentManagersRepository(app.prisma)
   );
 };
 
@@ -89,7 +92,8 @@ export const createLeaguesTournamentsServiceForApp = (
   return new LeaguesTournamentsService(
     leaguesRepository,
     tournamentsRepository,
-    scoreboardRepository
+    scoreboardRepository,
+    new TournamentManagersRepository(app.prisma)
   );
 };
 
@@ -231,6 +235,8 @@ export const registerLeaguesRoutes = async (
       { schema: addLeagueMemberRouteSchema },
       controller.addMember
     );
+
+    protectedApp.get("/:id/members", { schema: listLeagueManagersRouteSchema }, controller.listManagers);
 
     protectedApp.delete(
       "/:id/members/:userId",

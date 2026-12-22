@@ -125,6 +125,15 @@ export const roomStateResponseSchema = z.object({
   updatedAt: z.string()
 });
 
+export const startDelegatedScoreboardRouteSchema = {
+  params: z.object({ tournamentId: z.string().min(1).max(191), matchId: z.string().min(1).max(191) }),
+  response: {
+    200: z.object({ sessionId: z.string() }),
+    403: errorResponseSchema,
+    409: errorResponseSchema
+  }
+};
+
 export const pointUpdateResponseSchema = z.object({
   room: roomStateResponseSchema,
   setFinished: z.boolean(),
@@ -291,6 +300,7 @@ export const finishScoreboardSessionRouteSchema = {
     401: errorResponseSchema,
     403: errorResponseSchema,
     404: errorResponseSchema,
+    409: errorResponseSchema,
     500: errorResponseSchema
   }
 };

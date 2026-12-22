@@ -845,6 +845,13 @@ export const removeLeagueMemberRouteSchema = {
   }
 };
 
+export const listLeagueManagersRouteSchema = {
+  tags: ["leagues"],
+  security: [{ bearerAuth: [] }],
+  params: leagueIdParamSchema,
+  response: { 200: z.array(leagueMemberSchema), ...standardErrorResponses }
+};
+
 export const createSeasonRouteSchema = {
   tags: ["leagues"],
   summary: "Create a season in a league",

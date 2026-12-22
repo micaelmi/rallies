@@ -47,6 +47,10 @@ const getRequester = (request: FastifyRequest) => ({
 });
 
 export class LeaguesController {
+  public listManagers = async (
+    request: FastifyRequest<{ Params: { id: string } }>,
+    reply: FastifyReply
+  ) => reply.status(200).send(await this.leaguesService.listManagers(request.params.id, getRequester(request)));
   public constructor(private readonly leaguesService: LeaguesService) {}
 
   public searchLeagues = async (

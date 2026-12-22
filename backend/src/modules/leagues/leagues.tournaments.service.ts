@@ -42,7 +42,8 @@ export class LeaguesTournamentsService {
   public constructor(
     private readonly leaguesRepository: LeaguesRepository,
     private readonly tournamentsRepository: TournamentEngineRepository,
-    private readonly scoreboardLookup?: ScoreboardMatchLookup
+    private readonly scoreboardLookup?: ScoreboardMatchLookup,
+    private readonly managerLookup?: { hasGrant(tournamentId: string, userId: string): Promise<boolean> }
   ) {}
 
   private canManageLeague(
@@ -64,7 +65,8 @@ export class LeaguesTournamentsService {
     tournamentId: string,
     categoryId: string,
     requester?: LeagueRequester,
-    requireManage = false
+    requireManage = false,
+    assignedMatch = false
   ): Promise<{
     league: LeagueDetail;
     stage: TournamentStageView;
@@ -79,17 +81,17 @@ export class LeaguesTournamentsService {
       throw new LeagueNotFoundError(leagueSlugOrId);
     }
 
-    const canManage = this.canManageLeague(league, requester);
-    if (requireManage && !canManage) {
-      throw new UnauthorizedLeagueActionError();
-    }
-    if (league.visibility === "PRIVATE" && !canManage) {
-      throw new UnauthorizedLeagueActionError("This league is private.");
-    }
-
     const stage = league.stages.find((s) => s.id === tournamentId);
     if (!stage) {
       throw new LeagueResourceNotFoundError("stage", tournamentId);
+    }
+    const canManage = this.canManageLeague(league, requester) ||
+      (requester?.userId ? await this.managerLookup?.hasGrant(stage.id, requester.userId) === true : false);
+    if (requireManage && !canManage) {
+      throw new UnauthorizedLeagueActionError();
+    }
+    if (league.visibility === "PRIVATE" && !canManage && !assignedMatch) {
+      throw new UnauthorizedLeagueActionError("This league is private.");
     }
 
     const category =
@@ -728,14 +730,16 @@ export class LeaguesTournamentsService {
       tableNumber?: string | null | undefined;
       matchTime?: string | null | undefined;
       resetDownstream: boolean;
-    }
+    },
+    delegated?: import("./leagues.tournaments.types.js").DelegatedMatchWrite
   ): Promise<TournamentBracketResponse> {
     const { league, stage, category, canManage } = await this.resolveContext(
       leagueId,
       tournamentId,
       categoryId,
       requester,
-      true
+      !delegated,
+      Boolean(delegated)
     );
 
     const entry = await this.tournamentsRepository.getEntryOrNull(
@@ -858,6 +862,18 @@ export class LeaguesTournamentsService {
       entryId: entry.entryId,
       matchId: match.id,
       update: {
+        delegated,
+        correction: !delegated && requester.userId &&
+          (match.status === "COMPLETED" || match.status === "WALKOVER") &&
+          (match.status !== normalized.status || match.winnerId !== normalized.winnerId ||
+            JSON.stringify(match.setScores) !== JSON.stringify(normalized.setScores))
+          ? {
+              actorUserId: requester.userId,
+              previousStatus: match.status,
+              previousWinnerId: match.winnerId,
+              previousSetScores: match.setScores
+            }
+          : undefined,
         status: normalized.status,
         winnerId: normalized.winnerId,
         player1SetsWon: normalized.player1SetsWon,
