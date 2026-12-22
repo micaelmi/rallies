@@ -16,6 +16,7 @@ import {
   BracketDownstreamStartedError,
   type BracketParticipantInputItem,
   type ConfigureBracketInput,
+  type DelegatedMatchWrite,
   type ScoreboardMatchLookup,
   type SetScoreItem,
   type TournamentBracketEntryRecord,
@@ -731,7 +732,7 @@ export class LeaguesTournamentsService {
       matchTime?: string | null | undefined;
       resetDownstream: boolean;
     },
-    delegated?: import("./leagues.tournaments.types.js").DelegatedMatchWrite
+    delegated?: DelegatedMatchWrite
   ): Promise<TournamentBracketResponse> {
     const { league, stage, category, canManage } = await this.resolveContext(
       leagueId,

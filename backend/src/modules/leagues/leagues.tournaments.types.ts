@@ -1,4 +1,5 @@
 import { AppError } from "../../shared/errors/app-error.js";
+import type { SaveMatchData } from "../scoreboard/scoreboard.types.js";
 import type {
   LeagueCategoryView,
   LeaguePlayerLinkStatus,
@@ -264,7 +265,7 @@ export type DelegatedMatchWrite = {
   userId: string;
   revision: number;
   manualResultKey?: string;
-  history?: import("../scoreboard/scoreboard.types.js").SaveMatchData;
+  history?: SaveMatchData;
 };
 
 export type UpdateMatchScorePersistenceInput = {

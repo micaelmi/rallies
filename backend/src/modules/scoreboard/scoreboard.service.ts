@@ -11,6 +11,7 @@ import {
   type EphemeralRoomState,
   type FinishAndSaveMatchInput,
   type MatchHistoryResponse,
+  type SaveMatchData,
   type ScoreboardRepository,
   type ScoringSide
 } from "./scoreboard.types.js";
@@ -188,7 +189,7 @@ export const isAuthorizedRoomActor = (
 export type DelegatedScoreboardAccess = {
   canControlLiveMatch(matchId: string, userId: string, sessionId: string): Promise<boolean>;
   withLiveControl<T>(matchId: string, userId: string, sessionId: string, run: () => Promise<T>): Promise<T>;
-  submitLive(matchId: string, userId: string, history: import("./scoreboard.types.js").SaveMatchData): Promise<unknown>;
+  submitLive(matchId: string, userId: string, history: SaveMatchData): Promise<unknown>;
   findReceipt(sessionId: string, userId: string): Promise<{
     matchId: string;
     sessionId: string;

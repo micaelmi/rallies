@@ -14,6 +14,7 @@ import {
 } from "../leagues/leagues.tournament-engine.js";
 import {
   BracketDownstreamStartedError,
+  type DelegatedMatchWrite,
   type ScoreboardMatchLookup,
   type SetScoreItem,
   type StageSetRules,
@@ -1184,7 +1185,7 @@ export class StandaloneTournamentsService {
       matchTime?: string | null | undefined;
       resetDownstream: boolean;
     },
-    delegated?: import("../leagues/leagues.tournaments.types.js").DelegatedMatchWrite
+    delegated?: DelegatedMatchWrite
   ): Promise<StandaloneBracketResponse> {
     const { tournament, category, entry } = await this.resolveCategoryContext(
       tournamentId,

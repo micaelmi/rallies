@@ -4,7 +4,8 @@ import { InMemoryRoomManager } from "./room.manager.js";
 import { createScoreboardSessionSchema } from "./scoreboard.schemas.js";
 import {
   ScoreboardService,
-  computeCurrentServer
+  computeCurrentServer,
+  type DelegatedScoreboardAccess
 } from "./scoreboard.service.js";
 import {
   BROADCAST_UPGRADE_COST,
@@ -63,8 +64,8 @@ describe("ScoreboardService & ITTF Table Tennis Rules", () => {
 
   it("returns the same delegated confirmation receipt after the room is gone", async () => {
     const repo = createMockScoreboardRepo();
-    let receipt: Awaited<ReturnType<import("./scoreboard.service.js").DelegatedScoreboardAccess["findReceipt"]>> = null;
-    const submitLive = vi.fn<import("./scoreboard.service.js").DelegatedScoreboardAccess["submitLive"]>(
+    let receipt: Awaited<ReturnType<DelegatedScoreboardAccess["findReceipt"]>> = null;
+    const submitLive = vi.fn<DelegatedScoreboardAccess["submitLive"]>(
       async (_match, _actor, history) => {
         receipt = {
           matchId: "history", sessionId: history.sessionId, saved: true,
