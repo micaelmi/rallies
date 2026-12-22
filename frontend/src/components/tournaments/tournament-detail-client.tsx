@@ -26,6 +26,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { Link, useRouter } from "@/i18n/navigation";
 import { useOptionalAuthToken } from "@/components/shared/client-auth-token";
 import { ConfirmDeleteModal } from "@/components/shared/confirm-delete-modal";
+import { TournamentManagers } from "./tournament-managers";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -79,10 +80,17 @@ function toLocalDateTimeInput(iso: string | null | undefined): string {
   return `${yyyy}-${mm}-${dd}T${hh}:${min}`;
 }
 
+function sortCategoriesByCode<T extends { code: string; id: string }>(categories: T[]): T[] {
+  return [...categories].sort((a, b) =>
+    a.code.localeCompare(b.code, "en", { sensitivity: "base" }) || a.id.localeCompare(b.id)
+  );
+}
+
 export function TournamentDetailClient({
   initialTournament
 }: TournamentDetailClientProps) {
   const t = useTranslations("tournaments");
+  const tUmpire = useTranslations("matchUmpire");
   const tBracket = useTranslations("leagues.bracket");
   const locale = useLocale();
   const router = useRouter();
@@ -90,9 +98,32 @@ export function TournamentDetailClient({
 
   const [tournament, setTournament] =
     useState<StandaloneTournamentDetailView>(initialTournament);
+  const categoriesRef = useRef(tournament.categories);
+  categoriesRef.current = tournament.categories;
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>(
-    initialTournament.categories[0]?.id ?? ""
+    sortCategoriesByCode(initialTournament.categories)[0]?.id ?? ""
   );
+  const [categoryUrlReady, setCategoryUrlReady] = useState(false);
+
+  useEffect(() => {
+    const readCategory = () => {
+      const requested = new URL(window.location.href).searchParams.get("category");
+      const categories = sortCategoriesByCode(categoriesRef.current);
+      setSelectedCategoryId(categories.find((category) => category.id === requested)?.id ?? categories[0]?.id ?? "");
+      setCategoryUrlReady(true);
+    };
+    readCategory();
+    window.addEventListener("popstate", readCategory);
+    return () => window.removeEventListener("popstate", readCategory);
+  }, [tournament.id]);
+
+  useEffect(() => {
+    if (!categoryUrlReady) return;
+    const url = new URL(window.location.href);
+    if (selectedCategoryId) url.searchParams.set("category", selectedCategoryId);
+    else url.searchParams.delete("category");
+    window.history.replaceState(window.history.state, "", url);
+  }, [categoryUrlReady, selectedCategoryId]);
   const [bracket, setBracket] = useState<StandaloneBracketResponseView | null>(
     null
   );
@@ -179,7 +210,7 @@ export function TournamentDetailClient({
         setTournament(next);
         setSelectedCategoryId((prev) =>
           next.categories.length > 0 && !next.categories.some((c) => c.id === prev)
-            ? next.categories[0]!.id
+            ? sortCategoriesByCode(next.categories)[0]!.id
             : prev
         );
       }
@@ -293,9 +324,7 @@ export function TournamentDetailClient({
     }
   };
 
-  const sortedCategories = [...tournament.categories].sort((a, b) =>
-    a.name.localeCompare(b.name, locale, { sensitivity: "base" })
-  );
+  const sortedCategories = sortCategoriesByCode(tournament.categories);
 
   const openEditTournament = () => {
     setEditName(tournament.name);
@@ -565,7 +594,7 @@ export function TournamentDetailClient({
           };
         });
         if (selectedCategoryId === deletedId) {
-          setSelectedCategoryId(remaining[0]?.id ?? "");
+          setSelectedCategoryId(sortCategoriesByCode(remaining)[0]?.id ?? "");
         }
         setPendingDelete(null);
         void refreshTournamentDetail();
@@ -779,6 +808,10 @@ export function TournamentDetailClient({
           ) : null}
         </div>
 
+        <Link href={`/tournaments/umpire-assignments?tournamentId=${encodeURIComponent(tournament.id)}`}
+          className="mt-3 inline-flex items-center gap-2 text-sm font-medium text-primary hover:underline">
+          {tUmpire("assignments")}
+        </Link>
         {isEditingTournament ? (
           <form
             onSubmit={handleSaveTournament}
@@ -1179,6 +1212,9 @@ export function TournamentDetailClient({
             ) : null}
           </div>
         ) : null}
+        {tournament.canManage && <div className="border-t border-border/60 pt-4">
+          <TournamentManagers key={tournament.id} scope="tournament" resourceId={tournament.id} />
+        </div>}
       </Card>
 
       {/* Complete Banner */}

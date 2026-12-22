@@ -115,7 +115,8 @@ export function ScoreboardPlayClient({ sessionId }: Props) {
       return;
     }
     navigatedHistoryRef.current = true;
-    router.push("/profiles/history");
+    if (window.history.length > 1) router.back();
+    else router.replace("/scoreboard");
   }, [router]);
 
   const fetchRoomSnapshot = useCallback(async () => {
@@ -459,7 +460,8 @@ export function ScoreboardPlayClient({ sessionId }: Props) {
       if (finishPayload?.saved === false) {
         navigatedHistoryRef.current = true;
         wsRef.current?.close();
-        router.push("/scoreboard");
+        if (window.history.length > 1) router.back();
+        else router.replace("/scoreboard");
         return;
       }
       navigateToHistoryOnce();

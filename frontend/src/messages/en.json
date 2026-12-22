@@ -1,4 +1,34 @@
 {
+  "matchUmpire": {
+    "closeLive": "Close live scoreboard",
+    "closeLiveConfirm": "Close this scoreboard and discard its unconfirmed live points?",
+    "takeover": "Take over",
+    "liveError": "Could not open the live scoreboard. Refresh your assignments or ask the organizer for help.",
+    "assignments": "My umpire assignments",
+    "loadError": "Could not load your assignments.",
+    "empty": "You have no matches to score.",
+    "table": "Table {number}",
+    "openMatch": "Open match",
+    "more": "Load more",
+    "resultError": "Could not save the result. Check the set scores and try again.",
+    "optional": "Umpire (optional)",
+    "assigned": "Umpire: {name}",
+    "username": "Username",
+    "assign": "Assign",
+    "replace": "Replace",
+    "revoke": "Revoke",
+    "error": "Could not update the umpire. Check the username and try again.",
+    "conflict": "The match changed. Review the current assignment before trying again."
+  },
+  "tournamentManagers": {
+    "removeError": "Could not remove this manager. Please try again.",
+    "leagueTitle": "League managers",
+    "title": "Tournament managers",
+    "username": "Username",
+    "add": "Add manager",
+    "remove": "Remove",
+    "error": "Could not update tournament managers. Check the username and try again."
+  },
   "metadata": {
     "title": "Rallies: Free Table Tennis Scoreboard, Tournament Brackets & Clubs",
     "description": "Track live table tennis & ping pong scores at the table, run league rankings and tournament brackets, build your athlete card, and find clubs near you.",
@@ -1771,6 +1801,7 @@
     }
   },
   "tournaments": {
+    "back": "Back",
     "eyebrow": "Standalone Tournaments",
     "explorerTitle": "Tournaments Explorer",
     "explorerSubtitle": "Discover open standalone tournaments or create and manage your own events with automated groups, tie-breakers, and knockout brackets.",

@@ -21,6 +21,7 @@ import {
 import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { useOptionalAuthToken } from "@/components/shared/client-auth-token";
+import { TournamentManagers } from "@/components/tournaments/tournament-managers";
 import { ConfirmDeleteModal } from "@/components/shared/confirm-delete-modal";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -1762,6 +1763,7 @@ export function OrganizerSetupPanel({
                             {dateFormatter.format(new Date(st.startsAt))}
                             {st.location ? ` · ${st.location}` : ""}
                           </p>
+                          <TournamentManagers scope="tournament" resourceId={st.id} />
                         </div>
 
                         <div className="flex flex-wrap items-center gap-1">

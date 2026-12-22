@@ -5,6 +5,7 @@ import { ArrowLeft, GitMerge, Search, Settings, Trophy } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { Link, useRouter } from "@/i18n/navigation";
 import { useOptionalAuthToken } from "@/components/shared/client-auth-token";
+import { TournamentManagers } from "@/components/tournaments/tournament-managers";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -257,6 +258,7 @@ export function LeagueDetailClient({
             </div>
           </div>
 
+          {league.canManage && <TournamentManagers key={league.id} scope="league" resourceId={league.id} />}
           {league.canManage ||
           league.stages.some((s) => s.mode === "MANAGED_BRACKET") ? (
             <div className="flex flex-wrap gap-2">

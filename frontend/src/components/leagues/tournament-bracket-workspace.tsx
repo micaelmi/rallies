@@ -87,7 +87,7 @@ export function TournamentBracketWorkspace({
   const categories = useMemo(
     () =>
       [...(season?.categories ?? [])].sort((a, b) =>
-        a.name.localeCompare(b.name, locale, { sensitivity: "base" })
+        a.code.localeCompare(b.code, "en", { sensitivity: "base" }) || a.id.localeCompare(b.id)
       ),
     [locale, season?.categories]
   );
@@ -98,6 +98,28 @@ export function TournamentBracketWorkspace({
       : getLatestStageId(stages)
   );
   const [categoryId, setCategoryId] = useState<string>(categories[0]?.id ?? "");
+  const [categoryUrlReady, setCategoryUrlReady] = useState(false);
+  const categoriesRef = useRef(categories);
+  categoriesRef.current = categories;
+
+  useEffect(() => {
+    const readCategory = () => {
+      const requested = new URL(window.location.href).searchParams.get("category");
+      setCategoryId(categoriesRef.current.find((category) => category.id === requested)?.id ?? categoriesRef.current[0]?.id ?? "");
+      setCategoryUrlReady(true);
+    };
+    readCategory();
+    window.addEventListener("popstate", readCategory);
+    return () => window.removeEventListener("popstate", readCategory);
+  }, [league.id]);
+
+  useEffect(() => {
+    if (!categoryUrlReady) return;
+    const url = new URL(window.location.href);
+    if (categoryId) url.searchParams.set("category", categoryId);
+    else url.searchParams.delete("category");
+    window.history.replaceState(window.history.state, "", url);
+  }, [categoryId, categoryUrlReady]);
   const [bracket, setBracket] = useState<TournamentBracketResponseView | null>(
     null
   );

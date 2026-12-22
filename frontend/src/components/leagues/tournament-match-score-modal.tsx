@@ -3,8 +3,9 @@
 import React, { useEffect, useState } from "react";
 import { AlertTriangle, CheckCircle2, Clock, ExternalLink, Plus, Radio, RefreshCw, Trash2, X } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import { Link } from "@/i18n/navigation";
+import { Link, useRouter } from "@/i18n/navigation";
 import { useOptionalAuthToken } from "@/components/shared/client-auth-token";
+import { MatchUmpirePicker } from "./match-umpire-picker";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -20,13 +21,20 @@ import type {
   TournamentParticipantView
 } from "./league-types";
 
+export type ScoreModalMatch = Pick<TournamentMatchView,
+  "id" | "status" | "player1Id" | "player2Id" | "player1Name" | "player2Name" |
+  "bestOfSets" | "tableNumber" | "matchTime" | "scoreboardSessionId" | "winnerId" | "setScores"
+>;
+
 type TournamentMatchScoreModalProps<T extends BracketEngineView = TournamentBracketResponseView> = {
   leagueId: string;
   stageId: string;
   categoryId: string;
   bracketBaseUrlOverride?: string | undefined;
   matchFormat: LeagueMatchFormat;
-  match: TournamentMatchView | null;
+  match: ScoreModalMatch | null;
+  umpireRevision?: number;
+  onUmpireSaved?: () => void;
   participants: TournamentParticipantView[];
   tournamentStartsAt?: string | null | undefined;
   onClose: () => void;
@@ -49,14 +57,19 @@ export function TournamentMatchScoreModal<T extends BracketEngineView = Tourname
   bracketBaseUrlOverride,
   matchFormat,
   match,
+  umpireRevision,
+  onUmpireSaved,
   participants,
   tournamentStartsAt,
   onClose,
   onUpdated
 }: TournamentMatchScoreModalProps<T>) {
   const t = useTranslations("leagues.bracket");
+  const tUmpire = useTranslations("matchUmpire");
+  const isUmpire = umpireRevision !== undefined;
   const locale = useLocale();
   const getToken = useOptionalAuthToken();
+  const router = useRouter();
 
   const setsToWin = match ? Math.floor(match.bestOfSets / 2) + 1 : 3;
 
@@ -120,6 +133,24 @@ export function TournamentMatchScoreModal<T extends BracketEngineView = Tourname
           p1: Math.max(0, Number(r.p1) || 0),
           p2: Math.max(0, Number(r.p2) || 0)
         }));
+
+      if (isUmpire) {
+        const url = `${getApiBaseUrl()}/tournaments/${encodeURIComponent(stageId)}/matches/${encodeURIComponent(match.id)}/umpire-result`;
+        const response = await fetch(url, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-locale": locale,
+            ...(token ? { Authorization: `Bearer ${token}` } : {})
+          },
+          body: JSON.stringify(isWalkover
+            ? { revision: umpireRevision, status: "WALKOVER", winnerId: walkoverWinnerId }
+            : { revision: umpireRevision, status: "COMPLETED", setScores: parsedSets })
+        });
+        if (response.ok) onUmpireSaved?.();
+        else setErrorMsg(tUmpire(response.status === 403 || response.status === 409 ? "conflict" : "resultError"));
+        return;
+      }
 
       const payload = isWalkover
         ? {
@@ -212,6 +243,20 @@ export function TournamentMatchScoreModal<T extends BracketEngineView = Tourname
     setErrorMsg(null);
     try {
       const token = await getToken();
+      if (isUmpire) {
+        const url = `${getApiBaseUrl()}/scoreboard/tournaments/${encodeURIComponent(stageId)}/matches/${encodeURIComponent(match.id)}/start`;
+        const response = await fetch(url, {
+          method: "POST",
+          headers: token ? { Authorization: `Bearer ${token}`, "x-locale": locale } : {}
+        });
+        if (!response.ok) {
+          setErrorMsg(tUmpire("liveError"));
+          return;
+        }
+        const room = await response.json() as { sessionId: string };
+        router.push(`/scoreboard/play/${encodeURIComponent(room.sessionId)}`);
+        return;
+      }
       const p1 = participants.find((p) => p.id === match.player1Id);
       const p2 = participants.find((p) => p.id === match.player2Id);
       const playerAIds =
@@ -338,7 +383,7 @@ export function TournamentMatchScoreModal<T extends BracketEngineView = Tourname
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
       data-testid="match-score-modal"
     >
-      <Card className="w-full max-w-lg p-5 sm:p-6 space-y-4 shadow-2xl">
+      <Card className="max-h-full w-full max-w-lg space-y-4 overflow-y-auto p-5 shadow-2xl sm:p-6">
         <div className="flex items-start justify-between gap-2">
           <div>
             <h3 className="font-semibold text-foreground text-lg">
@@ -365,8 +410,18 @@ export function TournamentMatchScoreModal<T extends BracketEngineView = Tourname
           </button>
         </div>
 
+        {!isUmpire && hasBothPlayers && (match.status === "PENDING" || match.status === "IN_PROGRESS") &&
+          <MatchUmpirePicker key={match.id} tournamentId={stageId} matchId={match.id}
+            hasLiveRoom={Boolean(match.scoreboardSessionId)} onLiveClosed={onClose} />}
         {/* Live Scoreboard integration */}
-        {hasBothPlayers ? (
+        {isUmpire && hasBothPlayers && (
+          <Button type="button" size="sm" variant="outline" disabled={isLaunchingScoreboard || isSaving}
+            onClick={() => void handleLaunchScoreboard()} className="gap-1.5">
+            <Radio className="h-3.5 w-3.5 text-rose-400" />
+            {t(match.scoreboardSessionId ? "openScoreboardLink" : "launchScoreboardCta")}
+          </Button>
+        )}
+        {!isUmpire && (hasBothPlayers ? (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-primary/25 bg-primary/5 p-3">
             {!match.scoreboardSessionId ? (
               <Button
@@ -385,7 +440,6 @@ export function TournamentMatchScoreModal<T extends BracketEngineView = Tourname
               <div className="flex flex-wrap items-center gap-2 w-full justify-between">
                 <Link
                   href={`/scoreboard/play/${encodeURIComponent(match.scoreboardSessionId)}`}
-                  target="_blank"
                   className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline"
                   data-testid="open-live-scoreboard-link"
                 >
@@ -414,7 +468,7 @@ export function TournamentMatchScoreModal<T extends BracketEngineView = Tourname
           <div className="rounded-xl border border-blue-500/30 bg-blue-500/10 px-3 py-2.5 text-xs text-blue-100">
             {t("scheduleOnlyTbdHint")}
           </div>
-        )}
+        ))}
 
         {/* Optional Table Number & Match Time */}
         <div className="grid gap-3 sm:grid-cols-2 sm:items-end">
@@ -428,6 +482,7 @@ export function TournamentMatchScoreModal<T extends BracketEngineView = Tourname
             <Input
               id="match-table-number-input"
               value={tableNumber}
+              readOnly={isUmpire}
               onChange={(e) => setTableNumber(e.target.value)}
               maxLength={32}
               placeholder={t("tableNumberPlaceholder")}
@@ -443,14 +498,14 @@ export function TournamentMatchScoreModal<T extends BracketEngineView = Tourname
               <Clock className="h-3 w-3 shrink-0" />
               <span>{t("matchTimeLabel")}</span>
             </label>
-            <DateTimePickerInput
+            {isUmpire ? <Input id="match-time-input" value={match.matchTime ?? ""} readOnly /> : <DateTimePickerInput
               id="match-time-input"
               value={matchTime}
               onChange={setMatchTime}
               min={tournamentStartsAt ?? undefined}
               defaultDate={tournamentStartsAt ?? undefined}
               testId="match-time-input"
-            />
+            />}
           </div>
         </div>
 
@@ -627,7 +682,7 @@ export function TournamentMatchScoreModal<T extends BracketEngineView = Tourname
           <Button type="button" variant="outline" size="sm" onClick={onClose}>
             {t("cancel")}
           </Button>
-          {!hasBothPlayers || match.status === "PENDING" || match.status === "IN_PROGRESS" ? (
+          {!isUmpire && (!hasBothPlayers || match.status === "PENDING" || match.status === "IN_PROGRESS") ? (
             <Button
               type="button"
               variant={hasBothPlayers ? "secondary" : "default"}
@@ -643,7 +698,7 @@ export function TournamentMatchScoreModal<T extends BracketEngineView = Tourname
             <Button
               type="button"
               size="sm"
-              disabled={isSaving || isSavingSchedule}
+              disabled={isSaving || isSavingSchedule || isLaunchingScoreboard || (isUmpire && Boolean(match.scoreboardSessionId))}
               onClick={() => void submitScore(false)}
               className="gap-1.5"
               data-testid="save-match-score-btn"

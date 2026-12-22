@@ -1,4 +1,34 @@
 {
+  "matchUmpire": {
+    "closeLive": "Encerrar placar ao vivo",
+    "closeLiveConfirm": "Encerrar este placar e descartar os pontos ao vivo ainda não confirmados?",
+    "takeover": "Assumir",
+    "liveError": "Não foi possível abrir o placar ao vivo. Atualize suas partidas ou peça ajuda à organização.",
+    "assignments": "Minhas partidas como árbitro",
+    "loadError": "Não foi possível carregar suas partidas.",
+    "empty": "Você não tem partidas para arbitrar.",
+    "table": "Mesa {number}",
+    "openMatch": "Abrir partida",
+    "more": "Carregar mais",
+    "resultError": "Não foi possível salvar o resultado. Confira os placares dos sets e tente novamente.",
+    "optional": "Árbitro (opcional)",
+    "assigned": "Árbitro: {name}",
+    "username": "Nome de usuário",
+    "assign": "Atribuir",
+    "replace": "Substituir",
+    "revoke": "Revogar",
+    "error": "Não foi possível atualizar o árbitro. Confira o nome de usuário e tente novamente.",
+    "conflict": "A partida mudou. Confira a atribuição atual antes de tentar novamente."
+  },
+  "tournamentManagers": {
+    "removeError": "Não foi possível remover este gestor. Tente novamente.",
+    "leagueTitle": "Gestores da liga",
+    "title": "Gestores do torneio",
+    "username": "Nome de usuário",
+    "add": "Adicionar gestor",
+    "remove": "Remover",
+    "error": "Não foi possível atualizar os gestores. Confira o nome de usuário e tente novamente."
+  },
   "metadata": {
     "title": "Rallies: Placar de Tênis de Mesa Online, Torneios, Ligas e Clubes",
     "description": "Marque pontos de tênis de mesa e ping pong no celular, crie chaves de torneios e rankings de ligas, monte seu cartão de atleta e encontre clubes perto de você.",
@@ -1771,6 +1801,7 @@
     }
   },
   "tournaments": {
+    "back": "Voltar",
     "eyebrow": "Torneios Independentes",
     "explorerTitle": "Explorar Torneios",
     "explorerSubtitle": "Descubra torneios abertos ou crie e gerencie seu próprio campeonato sem depender de uma liga.",
